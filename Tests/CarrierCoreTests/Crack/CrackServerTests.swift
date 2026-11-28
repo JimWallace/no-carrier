@@ -40,6 +40,15 @@ import Testing
         #expect(feedback.near == 1)
     }
 
+    @Test func aGuessIsBlankOnlyWhenTheFeedbackSaysNothingMatched() {
+        #expect(CrackFeedback.score(guess: ["X", "X"], code: ["A", "K"], style: .counts).isBlank)
+        #expect(CrackFeedback.score(guess: ["X", "X"], code: ["A", "K"], style: .slots).isBlank)
+        #expect(!CrackFeedback.score(guess: ["K", "X"], code: ["A", "K"], style: .counts).isBlank)
+        // Hits only: a nothing-hit guess may still have nears, so it is not
+        // known to be blank.
+        #expect(!CrackFeedback.score(guess: ["X", "X"], code: ["A", "K"], style: .hits).isBlank)
+    }
+
     @Test func escalationRaisesEachGuessByMore() throws {
         let root = try server("root") { $0.interference = [] }
         var (state, _) = engine.start(seed: 4, server: root)

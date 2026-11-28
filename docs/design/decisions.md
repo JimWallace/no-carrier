@@ -890,3 +890,38 @@ opens on the crack run.
   `crack-cards`, `crack-slots`, `crack-guesses`.
 - **`--hover X,Y`** moves the mouse for a tooltip screenshot.
 
+### Animation for tension (2026-11-28, the maintainer's direction)
+
+"Every choice and every placement matters. It needs to feel that way too."
+The Godot crack now animates each action's events (`CrackAnimator`).
+
+- **A guess is revealed slot by slot** (0.34 s a slot): the tile flashes as
+  the server reads it and the mark lands in the guess list; a 0.5 s pause;
+  then the counts, or NOTHING. The alarm bar then climbs, the screen
+  flashes red and shakes, harder the fuller the alarm. The new hand comes
+  after.
+- **Clicks wait while an animation plays,** so the verdict cannot be
+  skipped.
+- **Pressure between actions:** from 60% alarm the bar pulses, faster from
+  80%, where a red frame breathes round the screen and TRACE IMMINENT
+  blinks. A guess that would fill the alarm turns the GUESS button red with
+  LAST CHANCE (`CrackEngine.guessTraces`, so the frontend restates no
+  rule).
+- **The server's moves are banners:** SCRAMBLE jolts the two slots it swaps,
+  CODE ROTATED blinks what the probes found. Placing a card pops its tile;
+  a probe's answer blinks in.
+- **Endings:** a winning guess fills the bar quietly, then the board lights
+  up in a wave with ACCESS GRANTED; a traced line floods red, shakes hard,
+  and shows NO CARRIER. The reward or the end dialog follows.
+- **How:** the screen is still redrawn from the state after each action;
+  the animation starts from the new screen and works backwards from the
+  events (it hides the last guess's marks and puts the alarm bar back, then
+  replays them). Every tween is created on the node it moves, so a redraw
+  stops it.
+- **Recording:** `--live card:1,slot:0,guess` plays clicks one at a time
+  with the animations, then quits; with Godot's `--write-movie` and
+  `--fixed-fps 30` it records a crack frame by frame.
+- **No sound yet** (CLAUDE.md, "What Not To Do"). The timeline has the beats
+  a soundtrack would follow: a tick per slot, the pause, the verdict, the
+  alarm's pulse.
+

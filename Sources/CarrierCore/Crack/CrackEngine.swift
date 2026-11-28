@@ -158,6 +158,11 @@ public struct CrackEngine: Sendable {
         return base * (state.spoofPercent ?? 100) / 100
     }
 
+    /// Whether the next guess fills the alarm unless it cracks the code.
+    public func guessTraces(_ state: CrackState) -> Bool {
+        state.alarm + nextGuessCost(state) >= content.alarm.max
+    }
+
     /// What guess number `index` (from 0) adds to the alarm.
     public func alarmCost(ofGuess index: Int, server: CrackServer) -> Int {
         server.alarmPerGuess + server.escalation * index

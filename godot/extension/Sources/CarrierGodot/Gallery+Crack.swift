@@ -31,7 +31,7 @@ extension Gallery {
                 ("card picked", SlotView.Model(number: 7, target: true)),
             ]
             return sheet(
-                "CRACK SLOT: EVERY STATE", models.map { ($0.0, SlotView.make($0.1, click: {}, turn: { _ in })) })
+                "CRACK SLOT: EVERY STATE", models.map { ($0.0, SlotView.make($0.1, click: {}, turn: { _ in }).view) })
         case "crack-guesses":
             let code = ["A", "K", "E", "K"]
             let guesses: [[String?]] = [["A", "E", "K", nil], ["K", "K", "E", "A"], ["A", "K", "E", "K"]]
@@ -40,7 +40,7 @@ extension Gallery {
                     CrackGuess(
                         symbols: $0, feedback: CrackFeedback.score(guess: $0, code: code, style: style), style: style)
                 }
-                return GuessList.make(rows, legend: style.legend)
+                return GuessList.make(rows, legend: style.legend).view
             }
             return sheet(
                 "CRACK GUESSES: EACH FEEDBACK STYLE",

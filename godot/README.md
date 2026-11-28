@@ -67,6 +67,7 @@ run repeatable:
 | `--server ID` | One crack against that server (`kiosk`, `corporate`, `root`) instead of the run. |
 | `--crack-actions play:0:1,guess` | Sends these crack actions first (numbers from 0). Also `use:N`, `swap:A:B`, `turn:SLOT:SYMBOL`, `drop:N`, `hold`, `take:N`, `remove:N`, `skip`, `logout`. |
 | `--hover X,Y` | Moves the mouse there after the clicks, so a screenshot shows the tooltip. |
+| `--live card:1,slot:0,guess` | Plays these one at a time as a player would, with the animations, then quits. Also `dial:SLOT:1`, `drop` and any `--crack-actions` word. `--live-gap S` sets the pause between them. |
 | `--seed N` | Starts the run or the contract at seed `N`. |
 | `--actions attack:1,play:0,end` | Sends these actions first. Also `scan:N`, `claim`, `ghost`, `wait`, `take:N`, `skip`, `upgrade:N`, `logout`. |
 | `--click X,Y` | Clicks at that point in the window, through Godot's input. Repeatable. |
@@ -79,3 +80,13 @@ For example, a screenshot of the fight on node 1 at seed 1994:
 ```bash
 godot --path godot/project -- --mode contract --seed 1994 --actions attack:1 --screenshot fight.png
 ```
+
+## Recording a crack
+
+Godot's Movie Maker mode writes every frame at a fixed rate, so a recording
+is smooth even on a slow or headless machine (use `xvfb-run` on Linux):
+
+```bash
+godot --path godot/project --write-movie out/frame.png --fixed-fps 30 -- --seed 1994 --live card:1,slot:0,guess
+```
+

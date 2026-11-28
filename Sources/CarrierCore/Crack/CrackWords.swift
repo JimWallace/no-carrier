@@ -52,3 +52,12 @@ extension CrackCardKind {
         }
     }
 }
+
+extension CrackFeedback {
+    /// The guess matched nothing, as far as the feedback says: no hit and a
+    /// near count of zero. Under hits-only feedback, near is unknown, so a
+    /// guess is never known to be blank.
+    public var isBlank: Bool {
+        hits == 0 && near == 0
+    }
+}
