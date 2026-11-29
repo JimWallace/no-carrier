@@ -29,8 +29,8 @@ final class BreachTimeline {
     func strike(_ launch: CardFX.Launch, events: [BreachEvent]) {
         let (target, tone) = BreachAnimator.target(of: events, refs: refs, play: play)
         let impact = CardFX.strike(launch, target: target, tone: tone, stage: stage, at: 0.02, hand: hand)
-        struck = tone != .drop
-        time = impact + (struck ? CardFX.hitStop : 0)
+        struck = true
+        time = impact + CardFX.hitStop
     }
 
     /// END TURN lights up, and the turn's end takes the screen before the

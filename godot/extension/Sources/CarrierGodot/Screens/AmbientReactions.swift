@@ -42,8 +42,8 @@ extension AmbientText {
             return [(.tty, Line(text: "  \(slug(card)): RET ADDR SET, ARMED", tone: .bright))]
         case .pivoted:
             return [(.tty, Line(text: "  ROUTE VIA OWNED HOST: NOISE HALVED", tone: .normal))]
-        case .dropped(let card):
-            return [(.tty, Line(text: "$ RM " + slug(card), tone: .dim))]
+        case .handDiscarded(let count):
+            return [(.tty, Line(text: "$ FLUSH \(count)", tone: .dim))]
         case .sysopPlans(let plan, _):
             return [(.syslog, Line(text: "ROOT: " + plan, tone: .amber))]
         case .sysopActs(let plan, let removed, _):

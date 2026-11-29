@@ -375,4 +375,41 @@ import Testing
     @Test func theBundledBreachContentValidates() throws {
         #expect(try BundledContent.load().validateBreach(content).isEmpty)
     }
+
+    @Test func endingTheTurnDiscardsTheWholeHand() {
+        let (state, _) = engine.start(seed: 3, roleID: "corporate", owned: 0)
+        let hand = state.hand.map(\.uid)
+        let (next, events) = engine.apply(.endTurn, to: state)
+        #expect(events.contains(.handDiscarded(count: hand.count)))
+        #expect(hand.allSatisfy { uid in next.discardPile.contains { $0.uid == uid } })
+        #expect(next.hand.count == content.handSize)
+        #expect(next.hand.allSatisfy { card in !hand.contains(card.uid) })
+    }
+
+    @Test func aRewardOfferIsDistinctProgramsFromThePool() {
+        let offer = engine.rewardOffer(seed: 42)
+        #expect(offer.count == content.run.offered)
+        #expect(Set(offer).count == offer.count)
+        #expect(offer.allSatisfy(content.run.pool.contains))
+        #expect(engine.rewardOffer(seed: 42) == offer)
+    }
+
+    @Test func aRunNamesRealServersAndPrograms() throws {
+        var bad = content
+        bad.run.servers.append("mainframe")
+        bad.run.pool.append("no-such-program")
+        bad.run.offered = bad.run.pool.count + 1
+        let errors = try BundledContent.load().validateBreach(bad)
+        #expect(errors.contains(.unknownCard(id: "no-such-program", referencedBy: "breach.run.pool")))
+        #expect(errors.count >= 3)
+    }
+
+    @Test func theStarterDeckNeedsNoServiceOrSystem() throws {
+        // A starting deck that can reach ROOT on any server: no program in
+        // it depends on a service, an OS or a hidden property.
+        for id in content.starterDeck {
+            let card = try #require(content.card(id))
+            #expect(card.neededTags.isEmpty && card.oneOfTags.isEmpty && card.neededOwned == 0, "\(id)")
+        }
+    }
 }

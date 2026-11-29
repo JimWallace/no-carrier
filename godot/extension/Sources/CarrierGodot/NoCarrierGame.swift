@@ -34,7 +34,9 @@ final class NoCarrierGame: Control {
     private var session: ContractSession?
     private var crack: CrackPlay?
     private var breach: BreachPlay?
-    private var breachRole = "corporate"
+    /// The run of breaches: the deck and the next server.
+    var breachRun: BreachRun?
+    private var breachRole: String?
     private var breachOwned: Int?
     /// The breach screen's parts, for the card a click launches.
     private var breachRefs: BreachView.Refs?
@@ -104,7 +106,7 @@ final class NoCarrierGame: Control {
             CRTOverlay.attach(to: self)
         }
         if options.mode == "breach" {
-            breachRole = options.role ?? breachRole
+            breachRole = options.role
             breachOwned = options.owned
             newBreach(seed: options.seed)
             liveInputs = LaunchOptions.parseBreachLive(options.live ?? "").map { .breach($0) }
@@ -350,13 +352,20 @@ final class NoCarrierGame: Control {
     }
 
     private func newBreach(seed: UInt64?) {
-        guard let pack = content, let content = pack.breach, content.role(breachRole) != nil else {
-            show(message: "CONTENT ERROR\nBREACH.JSON IS MISSING OR HAS NO ROLE \(breachRole.uppercased())")
+        guard let pack = content, let content = pack.breach else {
+            show(message: "CONTENT ERROR\nBREACH.JSON IS MISSING")
+            return
+        }
+        let run = breachRun ?? BreachRun(content: content, fixedRole: breachRole)
+        breachRun = run
+        let role = run.role(content)
+        guard content.role(role) != nil else {
+            show(message: "CONTENT ERROR\nBREACH.JSON HAS NO ROLE \(role.uppercased())")
             return
         }
         let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
         let generator = BreachRigGenerator(content: pack)
-        let play = BreachPlay(content: content, seed: seed, roleID: breachRole, owned: breachOwned) {
+        let play = BreachPlay(content: content, seed: seed, roleID: role, deck: run.deck, owned: breachOwned) {
             generator.generate(seed: seed, server: $0)
         }
         consoleBooted = false
@@ -373,7 +382,6 @@ final class NoCarrierGame: Control {
         case .card(let index):
             breach?.clickCard(index)
             clicked = index
-        case .drop: breach?.dropping.toggle()
         case .end:
             breach?.send(.endTurn)
             endedTurn = before.state.turn
@@ -421,11 +429,13 @@ final class NoCarrierGame: Control {
         let reshuffled = events.reduce(0) { total, event in
             if case .reshuffled(let count) = event { total + count } else { total }
         }
+        let turnEnded = events.contains { if case .handDiscarded = $0 { true } else { false } }
         let board = withHand(
             view,
             HandSync(
                 deck: BreachView.deck(play),
-                change: HandLayer.Change(played: before.launch?.index, reshuffled: reshuffled), anchors: refs.anchors,
+                change: HandLayer.Change(played: before.launch?.index, turnEnded: turnEnded, reshuffled: reshuffled),
+                anchors: refs.anchors,
                 cardSize: BreachCardView.size, node: nil, schedule: animates ? .onCue : .now,
                 interactive: !play.state.isOver)
         ) { index in input(.card(index)) }
@@ -444,7 +454,7 @@ final class NoCarrierGame: Control {
             replace(
                 with: Overlay.over(
                     board,
-                    BreachOverlay.ended(play) { [weak self] in
+                    breachEnded(play) { [weak self] in
                         self?.newBreach(seed: nil)
                         self?.redraw()
                     }))
@@ -722,13 +732,12 @@ struct LaunchOptions {
         }
     }
 
-    /// `--live` for a breach: `card:N` (from 0), `drop`, `end`, `jack`.
+    /// `--live` for a breach: `card:N` (from 0), `end`, `jack`.
     static func parseBreachLive(_ text: String) -> [BreachView.Input] {
         text.split(separator: ",").compactMap { word in
             let parts = word.split(separator: ":").map(String.init)
             switch (parts.first, parts.count) {
             case ("card", 2): return Int(parts[1]).map { .card($0) }
-            case ("drop", 1): return .drop
             case ("end", 1): return .end
             case ("jack", 1): return .jackOut
             default: return nil

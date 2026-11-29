@@ -16,8 +16,8 @@ package struct BreachSession {
         append(events)
     }
 
-    /// A line the player typed: `2` runs hand card 2, `D 2` drops it, `E`
-    /// ends the turn, `J` jacks out.
+    /// A line the player typed: `2` runs hand card 2, `E` ends the turn
+    /// (the hand goes to the discard pile), `J` jacks out.
     @discardableResult
     package mutating func submit(_ text: String) -> Bool {
         let words = text.uppercased().split(separator: " ").map(String.init)
@@ -27,11 +27,10 @@ package struct BreachSession {
         switch (first, words.count) {
         case ("E", 1), ("END", 1): action = .endTurn
         case ("J", 1), ("JACK", 1), ("JACKOUT", 1): action = .jackOut
-        case ("D", 2), ("DROP", 2): action = Int(words[1]).map { .drop(handIndex: $0 - 1) }
         case ("QUIT", 1): return false
         case ("HELP", 1), ("?", 1):
-            note("N: RUN HAND CARD N. D N: DROP IT (\(engine.content.dropCost) EN).")
-            note("E: END TURN. J: JACK OUT WITH THE PRIZE SHOWN.")
+            note("N: RUN HAND CARD N.")
+            note("E: END TURN, DISCARD THE HAND. J: JACK OUT WITH THE PRIZE SHOWN.")
             note("REACH ROOT TO OWN IT. A TRACE LOSES ALL BUT BANKED PRIZES.")
             return true
         default: action = words.count == 1 ? Int(first).map { .play(handIndex: $0 - 1) } : nil

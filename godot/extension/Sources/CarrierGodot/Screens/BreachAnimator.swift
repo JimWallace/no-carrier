@@ -69,8 +69,7 @@ enum BreachAnimator {
     }
 
     /// What a played card flies at, read from what it did: the access it
-    /// gained, the password meter, RAM, what it found out; the discard for
-    /// a drop.
+    /// gained, the password meter, RAM, what it found out.
     static func target(of events: [BreachEvent], refs: BreachView.Refs, play: BreachPlay) -> (Control?, CardFX.Tone) {
         for event in events {
             switch event {
@@ -82,7 +81,6 @@ enum BreachAnimator {
             case .installed: return (refs.running, .install)
             case .revealed: return (refs.properties, .hit)
             case .pivoted: return (refs.alarmBar, .hit)
-            case .dropped: return (refs.discard, .drop)
             default: continue
             }
         }

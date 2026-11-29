@@ -14,7 +14,6 @@ extension BreachEngine {
         case .energy: "\(content.energy) ENERGY"
         case .ram: "\(content.ram) " + (content.ram == 1 ? "DAEMON" : "DAEMONS")
         case .handSize: "HAND \(content.handSize)"
-        case .dropCost: "DROP \(content.dropCost)"
         }
     }
 

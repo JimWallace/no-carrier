@@ -8,7 +8,6 @@ import SwiftGodot
 enum BreachView {
     enum Input {
         case card(Int)
-        case drop
         case end
         case jackOut
     }
@@ -230,7 +229,7 @@ enum BreachView {
         return BreachCardView.Model(
             card: card, rules: play.engine.rules(card),
             refusal: state.isOver ? nil : play.engine.refusal(card, in: state)?.label,
-            gamble: play.engine.gamble(card, in: state), dropping: play.dropping)
+            gamble: play.engine.gamble(card, in: state))
     }
 
     /// The hand as `HandLayer` shows it: each card's face, and the piles.
@@ -239,7 +238,7 @@ enum BreachView {
         let cards: [HandLayer.Deck.Card] = state.hand.compactMap { instance in
             guard let card = play.content.card(instance.cardID) else { return nil }
             let model = model(play, card: card)
-            let look = [model.refusal ?? "", model.rules, model.gamble.joined(separator: ","), "\(model.dropping)"]
+            let look = [model.refusal ?? "", model.rules, model.gamble.joined(separator: ",")]
             return HandLayer.Deck.Card(uid: instance.uid, look: look.joined(separator: "|")) {
                 BreachCardView.make(model) {}
             }
@@ -272,14 +271,9 @@ enum BreachView {
         let end = Phosphor.button("END TURN") { input(.end) }
         end.customMinimumSize = Vector2(x: 170, y: 56)
         end.addThemeFontSizeOverride(name: "font_size", fontSize: 20)
-        end.tooltipText = "THE SYSOP'S CLOCK MOVES. DRAW BACK UP."
+        end.tooltipText = "DISCARD THE HAND. THE SYSOP'S CLOCK MOVES. DRAW A NEW HAND."
         refs.endTurn = end
         buttons.addChild(node: end)
-        let drop = Phosphor.button(play.dropping ? "CANCEL DROP" : "DROP A CARD  \(play.content.dropCost)") {
-            input(.drop)
-        }
-        drop.tooltipText = "THEN CLICK A CARD TO DROP IT."
-        buttons.addChild(node: drop)
         row.addChild(node: buttons)
         return row
     }

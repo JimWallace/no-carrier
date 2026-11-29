@@ -20,7 +20,7 @@ final class HandLayer {
         struct Card {
             let uid: Int
             /// Changes when the face must be drawn again (a refusal came or
-            /// went, drop mode began).
+            /// went).
             let look: String
             let make: () -> Control
         }
@@ -328,31 +328,25 @@ extension HandLayer {
 
     /// Flies the card just played at `point`, `start` seconds from now: it
     /// gathers itself (`windUp`), snaps at the point (`flight`), hangs there
-    /// white-hot (`hold`), then goes to its pile. With `drop`, `point` is the
-    /// discard pile, and it lands there. Returns false when no played card
-    /// waits.
+    /// white-hot (`hold`), lingers there, then goes to its pile. Returns
+    /// false when no played card waits.
     @discardableResult
-    func strike(at point: Vector2, start: Double, windUp: Double, flight: Double, hold: Double, drop: Bool) -> Bool {
+    func strike(at point: Vector2, start: Double, windUp: Double, flight: Double, hold: Double) -> Bool {
         guard let sprite = sprites.first(where: { $0.played && $0.waitUntil != nil }) else { return false }
         sprite.waitUntil = nil
         sprite.legBegan = nil
         sprite.legFrom = nil
         let local = point - root.getGlobalPosition()
         let destination = sprite.legs.last ?? CardLeg(target: .dissolve, duration: Timing.dissolve)
-        var legs = [
+        // White-hot for the hit-stop, then it lingers on its target, cooling,
+        // while the hit plays out; then to its pile.
+        sprite.legs = [
             CardLeg(target: .grow(1.12, glow: 1), duration: windUp, delay: start, ease: .out),
-            CardLeg(
-                target: .point(local, scale: drop ? pileScale : 0.4, alpha: 1, glow: 1),
-                duration: flight, ease: .in, arrives: drop ? destination.arrives : nil),
+            CardLeg(target: .point(local, scale: 0.4, alpha: 1, glow: 1), duration: flight, ease: .in),
+            CardLeg(target: .grow(1, glow: 2), duration: hold),
+            CardLeg(target: .grow(1.15, glow: 0.5), duration: Timing.linger, ease: .out),
+            destination,
         ]
-        if !drop {
-            // White-hot for the hit-stop, then it lingers on its target,
-            // cooling, while the hit plays out; then to its pile.
-            legs.append(CardLeg(target: .grow(1, glow: 2), duration: hold))
-            legs.append(CardLeg(target: .grow(1.15, glow: 0.5), duration: Timing.linger, ease: .out))
-            legs.append(destination)
-        }
-        sprite.legs = legs
         return true
     }
 

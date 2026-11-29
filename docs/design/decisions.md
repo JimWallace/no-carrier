@@ -1201,24 +1201,26 @@ it is in the Godot frontend; no rule, tuning number or event changed.
   its own hand: its cards go into slots, not at a target. So the crack's
   piles stay `PileView` (a name and a count); the layer's piles are
   `PileCounter`, a card back whose count moves with the cards in flight.
-- **The fan.** The hand arcs and tilts (at most 4 degrees a card); each
-  card eases to its place every frame, so a hand that grows or shrinks
-  closes up smoothly. Under the mouse a card rises whole, straightens, grows
-  12% and its neighbours make room. The layer hit-tests the turned cards
-  itself, the hovered card first, so the hover never flickers.
-- **Drag to play, or click.** A card follows the mouse with a lean in the
-  direction it moves; let go above the hand and it runs, below and it goes
-  back. A click still runs it.
+- **The hand is one level row** (the maintainer, after the first video:
+  tilted cards do not suit the screen; everything stays aligned). No card
+  ever turns, in the hand or in flight. Each card eases to its place every
+  frame, so a hand that grows or shrinks closes up smoothly. Under the
+  mouse a card rises whole, grows 12% and its neighbours make room. The
+  layer hit-tests the cards itself, the hovered card first, so the hover
+  never flickers.
+- **Drag to play, or click.** A card follows the mouse, level; let go above
+  the hand and it runs, below and it goes back. A click still runs it.
 - **Draw.** Each card leaves the draw pile small, arcs up and lands in its
   place with a little overshoot, 0.085 s apart; the fan opens for it as it
   leaves the pile. The pile counts change as each card leaves or lands, and
   the number jumps.
 - **Play.** In the breach the card itself (no longer a copy) winds up, snaps
   at what it hits and hangs there white-hot (`CardFX` keeps the timings, the
-  ring, the burst, the flash and the kick); then it goes on to the discard
-  pile, or into RAM if it is a daemon. In the battle a played card shows on
-  the stage above the hand for a beat, then goes to its pile; an exhausted
-  or used-up card burns out where it is.
+  ring, the burst, the flash and the kick), then lingers on its target for
+  0.55 s while the hit plays out (the maintainer asked for longer); then it
+  goes on to the discard pile, or into RAM if it is a daemon. In the battle
+  a played card shows on the stage above the hand for 0.45 s, then goes to
+  its pile; an exhausted or used-up card burns out where it is.
 - **Discard and reshuffle.** At the end of a battle turn the hand goes to
   the discard pile from the right, one by one. A reshuffle sends card backs
   from the discard pile to the draw pile before the draw. The engine's
@@ -1235,6 +1237,44 @@ it is in the Godot frontend; no rule, tuning number or event changed.
   `--click`; the clicks and the screenshot wait for the cards to land.
 - **Every number is a first guess** (`HandLayer.Timing`, `HandLayer.Fan`).
   The playtest questions: does the draw feel quick enough at the start of
-  each turn, is drag-to-play wanted, and does the battle's stage beat
-  (0.42 s) slow play down?
+  each turn, is drag-to-play wanted, and does the linger slow play down?
+
+
+## The breach: a whole new hand each turn, and a run (2026-11-29, the maintainer's direction)
+
+"Players should cycle through the deck faster: they should discard their
+whole hand after each turn. The starting deck has too many different
+cards. We want to start simple and let the player control the direction
+and complexity of their deck." The maintainer chose, from the proposals:
+remove DROP, and a small generic deck with a pick after each breach.
+
+- **END TURN discards the whole hand** (`BreachEngine.endTurn`, event
+  `handDiscarded`), then the daemons run, the sysop acts and a new hand of
+  5 is drawn. A 10-card deck reshuffles every second turn. This changes the
+  breach's rule outright, without a flag: the breach has no `RuleSet`
+  (its numbers are all in `breach.json`), and it has no golden transcript.
+- **DROP is gone** (the action, `dropCost`, the button, the terminal's
+  `D N`): the end of the turn clears dead cards. The DISK rig part no
+  longer stands for a number.
+- **The starter deck is 10 cards of 5 kinds, all generic**: PORT KNOCK x2,
+  BRUTE FORCE x3, OVERFLOW x2, PAYLOAD x2, WAIT FOR ADMIN. None needs a
+  service, an OS, a hidden property or an owned neighbour, so it can reach
+  ROOT anywhere, slowly. **PORT KNOCK** is new: a foothold on any server,
+  cost 2, loud 2, where the service footholds cost 1. A test pins that the
+  starter needs nothing of the server.
+- **A run** (`breach.json`, `run`): a kiosk, then a corporate host, then a
+  sysop's root server. After a breach that was not traced, the player
+  picks one of 3 programs from the pool (every other card) or skips; the
+  offer draws from its own seed (`BreachEngine.rewardOffer`). A trace, or
+  the last server, ends the run, and the next starts from the starter deck.
+  The run is the Godot screen's (`BreachRun`); `carrier breach` still plays
+  one breach. `--role` keeps every breach of a run on one role.
+- **Why the run starts on a kiosk.** The sim (500 breaches, a bot that
+  never stops, no rewards) roots 60% of kiosks with the new starter (68%
+  with the old deck) but 4% of corporate hosts (26% with the old deck) and
+  2% of root servers. The generic deck is slow by design; the picks are
+  what should carry a run up the ladder. Untested: the bot takes no
+  rewards, so the sim cannot yet say how a run fares.
+- **Playtest questions:** is a corporate host winnable after one or two
+  picks; is 1 of 3 the right offer; does PORT KNOCK cost too much?
 

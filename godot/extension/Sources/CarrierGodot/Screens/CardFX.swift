@@ -23,7 +23,7 @@ enum CardFX {
     }
 
     enum Tone {
-        case hit, chip, fail, install, drop
+        case hit, chip, fail, install
 
         var color: Color {
             switch self {
@@ -31,7 +31,6 @@ enum CardFX {
             case .chip: Phosphor.amber
             case .fail: Phosphor.red
             case .install: Phosphor.green
-            case .drop: Phosphor.dim
             }
         }
     }
@@ -72,11 +71,8 @@ enum CardFX {
         let screenCentre = layer.getGlobalRect().getCenter()
         let point = target?.getGlobalRect().getCenter() ?? screenCentre
         let impact = start + windUp + flight
-        let drop = tone == .drop
-        let flown =
-            hand?.strike(at: point, start: start, windUp: windUp, flight: flight, hold: hitStop, drop: drop) ?? false
-        if !flown { ghost(launch, to: point, at: start, drop: drop, layer: layer) }
-        guard !drop else { return impact }
+        let flown = hand?.strike(at: point, start: start, windUp: windUp, flight: flight, hold: hitStop) ?? false
+        if !flown { ghost(launch, to: point, at: start, layer: layer) }
 
         let power = Double(launch.power)
         let hit = impact + hitStop
@@ -88,7 +84,7 @@ enum CardFX {
     }
 
     /// A copy of the card flies from where it was to `point` and fades there.
-    private static func ghost(_ launch: Launch, to point: Vector2, at start: Double, drop: Bool, layer: Control) {
+    private static func ghost(_ launch: Launch, to point: Vector2, at start: Double, layer: Control) {
         let ghost = BreachCardView.make(launch.model) {}
         ignoreMouse(ghost)
         layer.addChild(node: ghost)
@@ -107,20 +103,14 @@ enum CardFX {
         _ = tween.tweenProperty(
             object: ghost, property: "position", finalVal: destination.toVariant(), duration: flight
         ).setTrans(.expo).setEase(.in)
-        let small: Float = drop ? 0.45 : 0.25
         _ = tween.parallel().tweenProperty(
-            object: ghost, property: "scale", finalVal: Vector2(x: small, y: small).toVariant(), duration: flight
+            object: ghost, property: "scale", finalVal: Vector2(x: 0.25, y: 0.25).toVariant(), duration: flight
         ).setTrans(.expo).setEase(.in)
-        let tilt = point.x < launch.rect.getCenter().x ? -0.25 : 0.25
-        _ = tween.parallel().tweenProperty(
-            object: ghost, property: "rotation", finalVal: tilt.toVariant(), duration: flight)
-        if !drop {
-            // Hit-stop: the card hangs on its target, white-hot, for a beat
-            // before the hit goes off.
-            _ = tween.tweenProperty(
-                object: ghost, property: "modulate", finalVal: Color(r: 3, g: 3, b: 3, a: 1).toVariant(),
-                duration: hitStop)
-        }
+        // Hit-stop: the card hangs on its target, white-hot, for a beat
+        // before the hit goes off.
+        _ = tween.tweenProperty(
+            object: ghost, property: "modulate", finalVal: Color(r: 3, g: 3, b: 3, a: 1).toVariant(),
+            duration: hitStop)
         _ = tween.tweenProperty(
             object: ghost, property: "modulate", finalVal: CrackAnimator.clear.toVariant(), duration: 0.06)
         _ = tween.tweenCallback(Callable({ () in ghost.queueFree() }))

@@ -12,7 +12,8 @@ public enum BreachEvent: Codable, Sendable, Equatable {
     case revealed([String])
     /// Specs of the server's hardware the player has just learned.
     case specsLearned([String])
-    case dropped(card: String)
+    /// The end of the turn sent the whole hand to the discard pile.
+    case handDiscarded(count: Int)
     /// The chain reached a new depth; jacking out now is worth this prize.
     case reachedDepth(Int, prize: String)
     /// A prize kept whatever happens next.
@@ -48,7 +49,7 @@ public enum BreachEvent: Codable, Sendable, Equatable {
                 ? "\(card). ALARM \(alarm)" : "\(card): " + gained.joined(separator: ", ") + ". ALARM \(alarm)"
         case .fizzled(let card, let because, let alarm): "\(card) FAILS: \(because). ALARM \(alarm)"
         case .revealed(let tags): "FOUND: " + tags.joined(separator: ", ")
-        case .dropped(let card): "DROP \(card)"
+        case .handDiscarded(let count): "DISCARD \(count)"
         case .reachedDepth(_, let prize): "JACK OUT NOW FOR \(prize)"
         case .banked(let prize): "\(prize) BANKED"
         case .sysopPlans(let plan, let turns): "SYSOP: \(plan) " + BreachEngine.when(turns: turns)

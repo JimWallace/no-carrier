@@ -1,4 +1,20 @@
 extension ContentPack {
+    /// The run: real servers, real programs, and an offer the pool can fill.
+    func validateBreachRun(_ breach: BreachContent) -> [ContentError] {
+        var errors: [ContentError] = []
+        for id in breach.run.pool where breach.card(id) == nil {
+            errors.append(.unknownCard(id: id, referencedBy: "breach.run.pool"))
+        }
+        if breach.run.offered < 1 || breach.run.offered > breach.run.pool.count {
+            errors.append(.invalidValue(field: "breach.run", reason: "offered must be from 1 to the size of the pool"))
+        }
+        if breach.run.servers.isEmpty { errors.append(.emptyList(field: "breach.run.servers")) }
+        for role in breach.run.servers where breach.role(role) == nil {
+            errors.append(.invalidValue(field: "breach.run.servers", reason: "\"\(role)\" does not exist"))
+        }
+        return errors
+    }
+
     /// `breach.json`: every name a role, an OS, a card or the sysop uses
     /// must exist, and every card's text must fit in ten words.
     public func validateBreach(_ breach: BreachContent) -> [ContentError] {
@@ -46,14 +62,15 @@ extension ContentPack {
         for id in breach.starterDeck where breach.card(id) == nil {
             errors.append(.unknownCard(id: id, referencedBy: "breach.starterDeck"))
         }
+        errors += validateBreachRun(breach)
         if breach.prizes.isEmpty { errors.append(.emptyList(field: "breach.prizes")) }
         if breach.starterDeck.isEmpty { errors.append(.emptyList(field: "breach.starterDeck")) }
-        if breach.energy < 1 || breach.handSize < 1 || breach.ram < 1 || breach.dropCost < 0 || breach.loudAlarm < 0
+        if breach.energy < 1 || breach.handSize < 1 || breach.ram < 1 || breach.loudAlarm < 0
             || breach.password.weak < 1 || breach.password.strong < 1
         {
             errors.append(
                 .invalidValue(
-                    field: "breach", reason: "energy, handSize, ram and passwords at least 1, costs not negative"))
+                    field: "breach", reason: "energy, handSize, ram and passwords at least 1, loudAlarm not negative"))
         }
         if breach.aftermath.quietAlarm > breach.aftermath.loudAlarm {
             errors.append(.invalidValue(field: "breach.aftermath", reason: "quietAlarm <= loudAlarm"))

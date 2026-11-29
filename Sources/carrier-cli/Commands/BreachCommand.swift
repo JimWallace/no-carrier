@@ -10,7 +10,7 @@ struct BreachCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "breach",
         abstract: "Break into one server, link by link (prototype).",
-        discussion: "N runs hand card N; D N drops it; E ends the turn; J jacks out with the prize shown; HELP."
+        discussion: "N runs hand card N; E ends the turn and discards the hand; J jacks out with the prize shown; HELP."
     )
 
     @OptionGroup var seedOption: SeedOption

@@ -20,7 +20,7 @@ public struct BreachRigPart: Codable, Sendable, Equatable {
 
 /// A number of the breach rules a rig part stands for.
 public enum BreachRigStat: String, Codable, Sendable, Equatable {
-    case energy, ram, handSize, dropCost
+    case energy, ram, handSize
 }
 
 /// How a server's hardware is drawn and when the player learns it
