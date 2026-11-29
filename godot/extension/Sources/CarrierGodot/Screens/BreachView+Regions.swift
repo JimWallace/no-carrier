@@ -53,7 +53,7 @@ extension BreachView {
     }
 
     /// A card's size on the board: small, but a card.
-    static var boardCard: Vector2 { Vector2(x: 54, y: 66) }
+    static var boardCard: Vector2 { Vector2(x: 54, y: 70) }
 
     private static func regionPanel(
         _ play: BreachPlay, index: Int, refs: Refs, input: @escaping (Input) -> Void
@@ -169,12 +169,14 @@ extension BreachView {
         let card = PanelContainer()
         card.customMinimumSize = boardCard
         card.addThemeStyleboxOverride(
-            name: "panel", stylebox: Phosphor.box(fill: Phosphor.background, border: color, width: 2, padding: 2))
+            name: "panel", stylebox: Phosphor.box(fill: Phosphor.background, border: color, width: 1, padding: 1))
         let face = Phosphor.vbox(separation: 0)
-        let title = Phosphor.label(name, color: color, size: 10)
+        // Sized by the name's longest word so it fits on one line of the
+        // card; two lines high, so every name in the content shows whole.
+        let longest = name.split(separator: " ").map(\.count).max() ?? 0
+        let title = Phosphor.label(name, color: color, size: longest <= 9 ? 9 : (longest == 10 ? 8 : 7))
         title.autowrapMode = .wordSmart
         title.horizontalAlignment = .center
-        title.clipText = true
         title.customMinimumSize = Vector2(x: 0, y: 24)
         face.addChild(node: title)
         let value = Phosphor.label("\(power)", color: color, size: 22)
