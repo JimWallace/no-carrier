@@ -1423,4 +1423,12 @@ several play styles ([addendum 05](addendum-05-region-breach.md)).
   chain's draw (5 a turn, discard, reshuffle) six turns saw a 10-card deck
   three times, so no card was scarce. The bot over 200 seeds: kiosk 51%,
   corporate 3%, sysop root 1% (the chain's starter: 60%, 4%, 2%).
+- **Cards built for regions** (the maintainer: "we want cards to feel
+  unique and powerful"). WORM (every unheld lock -2 a turn), ROOTKIT (the
+  sysop cannot take regions back), PRIV ESC (+3 per region held), ZERO DAY
+  (every lock -10), offered only in a region run (`regions.pool`). The
+  YOUR RIG panel and the pick overlay now speak the region breach's words.
+  Godot's `--deck` starts a run with a chosen deck, for testing and
+  recording. The four are too strong (a corporate host goes from 3% to
+  75% with them); tuning comes next.
 

@@ -38,6 +38,8 @@ public enum BreachEvent: Codable, Sendable, Equatable {
     case regionTaken(region: String)
     /// The sysop took a region back; its lock is whole again.
     case regionLost(region: String)
+    /// A running guard kept the sysop from taking a region back.
+    case regionGuarded(region: String, by: String)
     /// The connection window closed with these regions held.
     case windowClosed(held: [String], needed: Int)
     /// What how you got in left behind.
@@ -77,6 +79,7 @@ public enum BreachEvent: Codable, Sendable, Equatable {
         case .regionHit(let region, let by, let amount, let left): "\(by): \(region) -\(amount), \(left) LEFT"
         case .regionTaken(let region): "\(region) IS YOURS"
         case .regionLost(let region): "\(region) LOST. LOCK RESET"
+        case .regionGuarded(let region, let by): "\(by): \(region) HOLDS"
         case .windowClosed(let held, let needed):
             "WINDOW CLOSED. HELD \(held.count), NEEDED \(needed): "
                 + (held.isEmpty ? "NONE" : held.joined(separator: ", "))

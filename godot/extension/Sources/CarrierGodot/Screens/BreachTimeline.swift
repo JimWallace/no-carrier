@@ -135,6 +135,11 @@ final class BreachTimeline {
                 CrackAnimator.flashTile(panel, color: Phosphor.red, at: time)
             }
             banner("\(region) LOST", Phosphor.red, size: 52, hold: 0.4)
+        case .regionGuarded(let region, let by):
+            if let panel = refs.regions.first(where: { $0.name == region })?.panel {
+                CrackAnimator.flashTile(panel, color: Phosphor.bright, at: time)
+            }
+            banner("\(by): \(region) HOLDS", Phosphor.bright, size: 48, hold: 0.4)
         case .windowClosed(let held, let needed):
             CrackAnimator.blink(refs.window, at: time, times: 3)
             banner(

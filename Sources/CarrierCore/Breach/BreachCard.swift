@@ -37,6 +37,9 @@ public struct BreachCard: Codable, Sendable, Equatable {
     /// What it does to the regions' locks in the region breach (addendum
     /// 05). The chain ignores it.
     public var hits: [BreachHit]?
+    /// Each hit is this much bigger for every region already held (region
+    /// breach).
+    public var bonusPerHeld: Int?
     /// How it looks on the wire in a frontend. No rule reads it.
     public var net: BreachNetPattern?
 
@@ -60,6 +63,13 @@ public struct BreachDaemonSpec: Codable, Sendable, Equatable {
     public var chipPerTurn: Int?
     public var afterTurns: Int?
     public var gives: [String]?
+    /// Region breach: these hits land at every end of turn while it runs.
+    public var hitsPerTurn: [BreachHit]?
+    /// Region breach: while it runs, the sysop cannot take a region back.
+    public var guardsRegions: Bool?
+
+    public var isGuard: Bool { guardsRegions ?? false }
+    public var turnHits: [BreachHit] { hitsPerTurn ?? [] }
 }
 
 /// A program running in RAM, and the turns it has left to wait.

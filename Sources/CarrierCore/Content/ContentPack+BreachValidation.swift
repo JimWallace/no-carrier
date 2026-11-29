@@ -46,7 +46,7 @@ extension ContentPack {
             check(card.neededTags + card.oneOfTags, in: tags, field: field)
             let acts =
                 !card.given.isEmpty || card.isReveal || card.chips || card.isPrimer || card.isPivot
-                || card.daemon != nil
+                || card.daemon != nil || !card.regionHits.isEmpty
             if !acts {
                 errors.append(.invalidValue(field: field, reason: "a program must do something"))
             }
@@ -160,8 +160,18 @@ extension ContentPack {
             errors.append(
                 .invalidValue(field: "breach.regions.\(region.id)", reason: "\"\(region.access)\" does not exist"))
         }
+        let engine = BreachEngine(content: breach)
+        if regions.pool.isEmpty { errors.append(.emptyList(field: "breach.regions.pool")) }
+        for id in regions.pool where breach.card(id) == nil {
+            errors.append(.unknownCard(id: id, referencedBy: "breach.regions.pool"))
+        }
         for card in breach.cards {
-            for hit in card.regionHits where !ids.contains(hit.region) || hit.amount < 1 {
+            if engine.regionRules(card).split(separator: " ").count > 10 {
+                errors.append(
+                    .invalidValue(field: "breach.cards.\(card.id)", reason: "its region text is over ten words"))
+            }
+            for hit in card.regionHits + (card.daemon?.turnHits ?? []) where !ids.contains(hit.region) || hit.amount < 1
+            {
                 errors.append(
                     .invalidValue(field: "breach.cards.\(card.id)", reason: "a hit on \"\(hit.region)\" is not valid"))
             }

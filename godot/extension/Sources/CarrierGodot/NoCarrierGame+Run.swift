@@ -35,7 +35,11 @@ extension NoCarrierGame {
             show(message: "CONTENT ERROR\nBREACH.JSON IS MISSING")
             return
         }
-        let run = breachRun ?? BreachRun(content: content, fixedRole: breachRole)
+        if let unknown = breachDeck?.first(where: { content.card($0) == nil }) {
+            show(message: "CONTENT ERROR\nNO CARD \(unknown.uppercased()) FOR --DECK")
+            return
+        }
+        let run = breachRun ?? BreachRun(content: content, fixedRole: breachRole, deck: breachDeck)
         breachRun = run
         let role = run.role(content)
         guard content.role(role) != nil else {

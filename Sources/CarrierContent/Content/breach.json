@@ -288,6 +288,39 @@
   },
   "cards": [
     {
+      "id": "worm",
+      "name": "WORM",
+      "cost": 3,
+      "loud": 1,
+      "net": "flood",
+      "daemon": { "hitsPerTurn": [{ "region": "network", "amount": 2 }, { "region": "accounts", "amount": 2 }, { "region": "system", "amount": 2 }] }
+    },
+    {
+      "id": "rootkit",
+      "name": "ROOTKIT",
+      "cost": 4,
+      "loud": 0,
+      "net": "quiet",
+      "daemon": { "guardsRegions": true }
+    },
+    {
+      "id": "priv-esc",
+      "name": "PRIV ESC",
+      "cost": 2,
+      "loud": 1,
+      "net": "inject",
+      "hits": [{ "region": "system", "amount": 2 }],
+      "bonusPerHeld": 3
+    },
+    {
+      "id": "zero-day",
+      "name": "ZERO DAY",
+      "cost": 5,
+      "loud": 0,
+      "net": "inject",
+      "hits": [{ "region": "network", "amount": 10 }, { "region": "accounts", "amount": 10 }, { "region": "system", "amount": 10 }]
+    },
+    {
       "id": "nmap",
       "name": "NMAP",
       "cost": 1,
@@ -738,6 +771,7 @@
     "maxHand": 7,
     "startEnergy": 1,
     "maxEnergy": 6,
+    "pool": ["nmap", "ftp-anon", "smb-null", "telnet", "web-shell", "dictionary", "rainbow-table", "keylogger", "botnet", "phish", "password-reuse", "pivot", "sudo-misuse", "kernel-exploit", "token-forge", "trust-hop", "worm", "rootkit", "priv-esc", "zero-day"],
     "list": [
       { "id": "network", "name": "NETWORK", "access": "foothold", "strength": 4, "shows": "svc", "showsName": "PORTS" },
       { "id": "accounts", "name": "ACCOUNTS", "access": "login", "strength": 0, "usesPassword": true, "shows": "policy", "showsName": "POLICY" },

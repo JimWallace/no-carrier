@@ -175,6 +175,68 @@ import Testing
         #expect(state.energy == min(regions.startEnergy + 2, regions.maxEnergy))
     }
 
+    @Test func aWormHitsEveryLockYouDoNotHoldEachTurn() throws {
+        let (engine, state) = start(["worm"])
+        let before = try #require(state.regionLeft)
+        let running = try play("worm", engine, state).0
+        let (after, events) = engine.apply(.endTurn, to: running)
+        let hits = events.filter { if case .regionHit(_, "WORM", 2, _) = $0 { true } else { false } }
+        #expect(hits.count == 2)
+        #expect(after.regionLeft?.first == (before.first ?? 0) - 2)
+        #expect(after.password == state.password - 2)
+    }
+
+    @Test(arguments: 1...60 as ClosedRange<UInt64>)
+    func aRootkitKeepsTheSysopFromTakingRegions(seed: UInt64) throws {
+        var deck = ["rootkit"] + Array(repeating: "port-knock", count: 3)
+        deck += ["overflow", "payload"]
+        var (engine, state) = start(deck, role: "corporate", seed: seed)
+        state = try play("rootkit", engine, state).0
+        state = try play("port-knock", engine, state).0
+        state = try play("overflow", engine, state).0
+        state = try play("payload", engine, state).0
+        while !state.isOver {
+            let (next, events) = engine.apply(.endTurn, to: state)
+            #expect(!events.contains { if case .regionLost = $0 { true } else { false } })
+            state = next
+        }
+    }
+
+    @Test func privEscHitsHarderForEveryRegionHeld() throws {
+        let (engine, state) = start(["port-knock", "brute-force", "brute-force", "priv-esc"])
+        var held = try play("port-knock", engine, state).0
+        held = try play("brute-force", engine, held).0
+        held = try play("brute-force", engine, held).0
+        let count = engine.heldRegions(held).count
+        let (_, events) = try play("priv-esc", engine, held)
+        let card = try #require(content.card("priv-esc"))
+        let expected = 2 + (card.bonusPerHeld ?? 0) * count
+        #expect(events.contains { if case .regionHit("SYSTEM", _, expected, _) = $0 { true } else { false } })
+    }
+
+    @Test func zeroDayHitsEveryLock() throws {
+        let (engine, state) = start(["zero-day"])
+        let (after, _) = try play("zero-day", engine, state)
+        #expect(after.access.contains("foothold"))
+        #expect(after.access.contains("shell"))
+        let card = try #require(content.card("zero-day"))
+        #expect(engine.regionRules(card) == "EVERY LOCK -10.")
+    }
+
+    @Test func aRegionBreachOffersFromItsOwnPool() throws {
+        let engine = BreachEngine(content: content)
+        let pool = try #require(content.regions?.pool)
+        #expect(engine.rewardOffer(seed: 9, regions: true).allSatisfy(pool.contains))
+    }
+
+    @Test func theRigSaysTheRegionBreachRampsAndKeepsItsHand() throws {
+        let engine = BreachEngine(content: content)
+        let state = engine.start(seed: 3, roleID: "kiosk", regions: true).0
+        let regions = try #require(content.regions)
+        let effects = engine.rigSpecs(for: state).map(\.effect)
+        #expect(effects.contains("ENERGY \(regions.startEnergy)-\(regions.maxEnergy)"))
+    }
+
     @Test func noProgramGivesRootInARegionBreach() throws {
         let (engine, state) = start(["wait-for-admin"])
         let (after, _) = try play("wait-for-admin", engine, state)

@@ -40,6 +40,8 @@ final class NoCarrierGame: Control {
     var breachOwned: Int?
     /// `--mode regions`: the region breach (addendum 05) instead of the chain.
     var breachRegions = false
+    /// `--deck`: the run starts with these programs instead of the starter.
+    var breachDeck: [String]?
     /// The breach screen's parts, for the card a click launches.
     private var breachRefs: BreachView.Refs?
     /// The ambient activity round the breach; it outlives each redraw.
@@ -113,6 +115,7 @@ final class NoCarrierGame: Control {
         }
         if options.mode == "breach" || options.mode == "regions" {
             breachRegions = options.mode == "regions"
+            breachDeck = options.deck
             breachRole = options.role
             breachOwned = options.owned
             newBreach(seed: options.seed)
@@ -620,6 +623,8 @@ struct LaunchOptions {
     var role: String?
     /// `--owned` for a breach: the owned neighbours, instead of the roll.
     var owned: Int?
+    /// `--deck a,b,c` for a breach: the run's starting deck, by card id.
+    var deck: [String]?
     var liveGap: Double?
     var server: String?
     /// `--no-crt`: no scan lines or glow over the screen.
@@ -650,6 +655,7 @@ struct LaunchOptions {
             case "--objective": objective = rest.popFirst() ?? objective
             case "--role": role = rest.popFirst()
             case "--owned": owned = rest.popFirst().flatMap { Int($0) }
+            case "--deck": deck = rest.popFirst().map { $0.split(separator: ",").map(String.init) }
             case "--server": server = rest.popFirst()
             case "--crack-actions": crackActions = rest.popFirst().map(Self.parseCrack) ?? []
             case "--live": live = rest.popFirst()

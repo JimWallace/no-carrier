@@ -19,6 +19,8 @@ public struct BreachRegions: Codable, Sendable, Equatable {
     /// Energy on turn 1; it rises by 1 a turn up to `maxEnergy`.
     public var startEnergy: Int
     public var maxEnergy: Int
+    /// The programs offered after a region breach, instead of `run.pool`.
+    public var pool: [String]
 }
 
 /// One region: the access holding it stands for, and its lock's strength.

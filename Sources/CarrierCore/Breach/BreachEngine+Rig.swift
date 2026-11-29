@@ -9,6 +9,22 @@ extension BreachEngine {
         }
     }
 
+    /// The rig as `state` plays it: the region breach ramps its energy and
+    /// keeps its hand.
+    public func rigSpecs(for state: BreachState) -> [BreachSpec] {
+        guard isRegionBreach(state), let regions = content.regions else { return rigSpecs() }
+        return content.rig.parts.map { part in
+            let effect: String
+            switch part.sets {
+            case .energy: effect = "ENERGY \(regions.startEnergy)-\(regions.maxEnergy)"
+            case .handSize: effect = "HAND \(regions.openingHand) +\(regions.drawPerTurn)"
+            case .some(let stat): effect = self.effect(of: stat)
+            case nil: effect = ""
+            }
+            return BreachSpec(label: part.slot, value: part.name, effect: effect)
+        }
+    }
+
     private func effect(of stat: BreachRigStat) -> String {
         switch stat {
         case .energy: "\(content.energy) ENERGY"

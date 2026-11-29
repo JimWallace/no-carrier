@@ -28,7 +28,8 @@ alarm 84.
 
 - On a corporate host the sysop acts every turn, and from the starter
   deck the bot never roots one. It may feel like a treadmill.
-- The pick after a breach still describes programs in the chain's words.
+- The four region cards (WORM, ROOTKIT, PRIV ESC, ZERO DAY) are far too
+  strong: with them a corporate host goes from 3% to 75%.
 
 ## Questions
 
@@ -37,3 +38,11 @@ alarm 84.
 3. Is the sysop retaking a region a fair opponent, or a chore?
 4. Are 6 turns and an alarm of 100 the right clock and budget together?
 5. Which play style shows up: rush two locks, or hold and rebuild?
+6. Do WORM, ROOTKIT, PRIV ESC and ZERO DAY each feel like a different
+   plan? Which would you build a deck around?
+
+To try them from the start of a run:
+
+```bash
+godot --path godot/project -- --mode regions --seed 49 --role corporate --deck port-knock,port-knock,brute-force,brute-force,overflow,payload,worm,rootkit,priv-esc,zero-day
+```

@@ -93,9 +93,9 @@ public struct BreachEngine: Sendable {
     /// The programs offered after a breach of `seed` that was not traced:
     /// `run.offered` different ones from the pool. They draw from
     /// their own seed, so the breach's draws do not move.
-    public func rewardOffer(seed: UInt64) -> [String] {
+    public func rewardOffer(seed: UInt64, regions: Bool = false) -> [String] {
         var rng = Xoshiro256StarStar(seed: Seed.derive(seed, "reward"))
-        var pool = content.run.pool
+        var pool = regions ? (content.regions?.pool ?? content.run.pool) : content.run.pool
         rng.shuffle(&pool)
         return Array(pool.prefix(content.run.offered))
     }
@@ -429,6 +429,7 @@ public struct BreachEngine: Sendable {
         for var daemon in state.daemons {
             guard !state.isOver, let card = content.card(daemon.cardID), let spec = card.daemon else { continue }
             var done = false
+            if isRegionBreach(state) && !spec.turnHits.isEmpty { hitRegions(spec.turnHits, by: card, &state, &events) }
             if let chip = spec.chipPerTurn {
                 self.chip(chip, by: card.name, &state, &events)
                 done = state.access.contains("login")
@@ -467,7 +468,8 @@ public struct BreachEngine: Sendable {
 
     private func act(_ intent: BreachIntent, _ state: inout BreachState, _ events: inout [BreachEvent]) {
         state.alarm += intent.alarm ?? 0
-        let removed = (intent.removes ?? []).filter(state.access.contains)
+        let guarded = guardedAccess(intent, in: state)
+        let removed = (intent.removes ?? []).filter { state.access.contains($0) && !guarded.contains($0) }
         state.access.removeAll { removed.contains($0) }
         // A new password: the meter is full again.
         if intent.resetsPassword ?? false { state.password = state.passwordMax }
@@ -480,6 +482,12 @@ public struct BreachEngine: Sendable {
         }
         events.append(.sysopActs(intent.label, removed: removed.map { content.label(access: $0) }, alarm: state.alarm))
         for region in lost { events.append(.regionLost(region: region)) }
+        if let guardian = guardName(state) {
+            for access in guarded {
+                guard let region = regionList.first(where: { $0.access == access }) else { continue }
+                events.append(.regionGuarded(region: region.name, by: guardian))
+            }
+        }
     }
 
     /// The sysop's next move, from those the depth has woken; and its clock

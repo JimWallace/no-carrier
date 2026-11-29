@@ -71,6 +71,12 @@ extension BreachEngine {
         if card.isPivot { return !state.halfLoud }
         if card.isPrimer { return !state.primed }
         if card.chips && !state.access.contains("login") { return true }
+        if let daemon = card.daemon {
+            if daemon.isGuard { return !state.daemons.contains { content.card($0.cardID)?.daemon?.isGuard ?? false } }
+            if !daemon.turnHits.isEmpty {
+                return daemon.turnHits.contains { hit in index(of: hit.region).map { !holds($0, in: state) } ?? false }
+            }
+        }
         return card.regionHits.contains { hit in
             guard let index = index(of: hit.region) else { return false }
             return !holds(index, in: state)
@@ -83,17 +89,26 @@ extension BreachEngine {
 
     /// The card's hits on the regions' locks; a lock at 0 gives its access.
     func hitRegions(_ card: BreachCard, _ state: inout BreachState, _ events: inout [BreachEvent]) {
-        for hit in card.regionHits {
+        hitRegions(card.regionHits, by: card, &state, &events)
+    }
+
+    /// `hits` from `card`, each bigger by the card's bonus for every region
+    /// held before it landed.
+    func hitRegions(_ hits: [BreachHit], by card: BreachCard, _ state: inout BreachState, _ events: inout [BreachEvent])
+    {
+        let bonus = (card.bonusPerHeld ?? 0) * heldRegions(state).count
+        for hit in hits {
             guard let index = index(of: hit.region), !holds(index, in: state) else { continue }
             let region = regionList[index]
+            let amount = hit.amount + bonus
             if region.isPassword {
-                chip(hit.amount, by: card.name, &state, &events)
+                chip(amount, by: card.name, &state, &events)
                 continue
             }
             let before = depth(state)
-            let left = max(0, (state.regionLeft?[index] ?? 0) - hit.amount)
+            let left = max(0, (state.regionLeft?[index] ?? 0) - amount)
             state.regionLeft?[index] = left
-            events.append(.regionHit(region: region.name, by: card.name, amount: hit.amount, left: left))
+            events.append(.regionHit(region: region.name, by: card.name, amount: amount, left: left))
             if left == 0 {
                 state.access.append(region.access)
                 events.append(.regionTaken(region: region.name))
@@ -122,7 +137,10 @@ extension BreachEngine {
     func sysopMoveMatters(_ intent: BreachIntent, in state: BreachState) -> Bool {
         guard isRegionBreach(state) else { return true }
         let removes = intent.removes ?? []
-        if !removes.isEmpty { return removes.contains(where: state.access.contains) }
+        if !removes.isEmpty {
+            let guarded = guardedAccess(intent, in: state)
+            return removes.contains { state.access.contains($0) && !guarded.contains($0) }
+        }
         if let tag = intent.patches { return state.server.has(tag) }
         return true
     }
@@ -163,17 +181,17 @@ extension BreachEngine {
         if let chip = card.chipPerOwned, chip > 0 { does.append("PASSWORD -\(chip) PER NEIGHBOUR.") }
         if card.isPrimer { does.append("SETS UP A PAYLOAD.") }
         if let daemon = card.daemon {
+            if daemon.isGuard { does.append("RUNS: THE SYSOP CANNOT TAKE YOUR REGIONS.") }
+            if !daemon.turnHits.isEmpty { does.append("RUNS: " + hitText(daemon.turnHits) + " A TURN.") }
             if let chip = daemon.chipPerTurn { does.append("RUNS: PASSWORD -\(chip) A TURN.") }
             if let turns = daemon.afterTurns {
                 let hits = card.regionHits.compactMap { hit in index(of: hit.region).map { regionList[$0].name } }
                 does.append("RUNS: BREAKS \(hits.joined(separator: ", ")) IN \(turns) TURNS.")
             }
-        } else {
-            for hit in card.regionHits {
-                guard let index = index(of: hit.region) else { continue }
-                does.append("\(regionList[index].name) -\(hit.amount).")
-            }
+        } else if !card.regionHits.isEmpty {
+            does.append(hitText(card.regionHits) + ".")
         }
+        if let bonus = card.bonusPerHeld, bonus > 0 { does.append("+\(bonus) PER REGION HELD.") }
         let needText = needs.isEmpty ? "" : "NEEDS " + needs.joined(separator: ", ") + ". "
         return needText + does.joined(separator: " ")
     }
@@ -192,5 +210,29 @@ extension BreachEngine {
             drawn.append(name(card))
         }
         if !drawn.isEmpty { events.append(.drew(cards: drawn)) }
+    }
+
+    /// The region access a running guard keeps from the sysop's `intent`.
+    func guardedAccess(_ intent: BreachIntent, in state: BreachState) -> [String] {
+        guard isRegionBreach(state), guardName(state) != nil else { return [] }
+        let regionAccess = regionList.map(\.access)
+        return (intent.removes ?? []).filter { regionAccess.contains($0) && state.access.contains($0) }
+    }
+
+    /// The running guard's name, if one runs.
+    func guardName(_ state: BreachState) -> String? {
+        state.daemons.compactMap { content.card($0.cardID) }.first { $0.daemon?.isGuard ?? false }?.name
+    }
+
+    /// Hits as the player reads them: `SYSTEM -6`, or `EVERY LOCK -10` when
+    /// they hit every region alike.
+    func hitText(_ hits: [BreachHit]) -> String {
+        if let amount = hits.first?.amount, hits.count == regionList.count, hits.allSatisfy({ $0.amount == amount }),
+            regionList.allSatisfy({ region in hits.contains { $0.region == region.id } })
+        {
+            return "EVERY LOCK -\(amount)"
+        }
+        return hits.compactMap { hit in index(of: hit.region).map { "\(regionList[$0].name) -\(hit.amount)" } }
+            .joined(separator: ". ")
     }
 }
