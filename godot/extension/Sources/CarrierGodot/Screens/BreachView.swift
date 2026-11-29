@@ -35,6 +35,9 @@ enum BreachView {
         var password = ProgressBar()
         var passwordLabel = Label()
         var running = Control()
+        /// The rig panels' lines, for the console to type out.
+        var rigRows: [BreachRigPanels.Row] = []
+        var serverRows: [BreachRigPanels.Row] = []
 
         var ambient: AmbientView.Refs? {
             AmbientView.refs(tty: ttyLines, syslog: syslogLines, wire: wireLines)
@@ -50,7 +53,7 @@ enum BreachView {
         middle.sizeFlagsVertical = .expandFill
         middle.addChild(node: side(play, refs: refs))
         middle.addChild(node: chain(play, refs: refs, input: input))
-        middle.addChild(node: serverSide(refs: refs))
+        middle.addChild(node: serverSide(play, refs: refs))
         root.addChild(node: middle)
         let log = LogPanel.make(play.log, lines: 4)
         refs.log = log
@@ -95,57 +98,14 @@ enum BreachView {
         return Phosphor.panel(row)
     }
 
-    /// What is known of the server, and what the sysop will do.
+    /// The player's side: the rig, and the terminal under it.
     private static func side(_ play: BreachPlay, refs: Refs) -> Control {
-        let state = play.state
-        let column = Phosphor.vbox(separation: 12)
+        let column = Phosphor.vbox(separation: 10)
         column.customMinimumSize = Vector2(x: 300, y: 0)
-        let properties = Phosphor.vbox(separation: 4)
-        properties.addChild(node: Phosphor.label("THE SERVER", color: Phosphor.bright, size: 18))
-        for line in play.engine.describe(state) {
-            let unknown = line.hasPrefix("?")
-            properties.addChild(
-                node: Phosphor.label(
-                    unknown ? line + " (UNKNOWN)" : line, color: unknown ? Phosphor.amber : Phosphor.green))
-        }
-        let propertiesPanel = Phosphor.panel(properties)
-        refs.properties = propertiesPanel
-        column.addChild(node: propertiesPanel)
-
-        let sysop = Phosphor.vbox(separation: 4)
-        sysop.addChild(node: Phosphor.label("SYSOP", color: Phosphor.bright, size: 18))
-        if let plan = state.sysopPlan {
-            let when = BreachEngine.when(turns: state.sysopIn)
-            let line = Phosphor.label(
-                "\(plan.label)\n\(when)", color: state.sysopIn == 0 ? Phosphor.red : Phosphor.amber, size: 18)
-            line.autowrapMode = .wordSmart
-            sysop.addChild(node: line)
-        }
-        let sysopPanel = Phosphor.panel(sysop)
-        refs.sysop = sysopPanel
-        column.addChild(node: sysopPanel)
-
-        let running = Phosphor.vbox(separation: 4)
-        running.addChild(
-            node: Phosphor.label(
-                "RUNNING  \(state.daemons.count)/\(play.content.ram) RAM", color: Phosphor.bright, size: 18))
-        if state.daemons.isEmpty {
-            running.addChild(node: Phosphor.label("NOTHING", color: Phosphor.dim))
-        }
-        for daemon in state.daemons {
-            let name = play.content.card(daemon.cardID)?.name ?? daemon.cardID
-            let wait = daemon.turnsLeft.map { "  \($0) TURNS" } ?? ""
-            running.addChild(node: Phosphor.label(name + wait, color: Phosphor.green))
-        }
-        let runningPanel = Phosphor.panel(running)
-        refs.running = runningPanel
-        column.addChild(node: runningPanel)
+        column.addChild(node: BreachRigPanels.player(play, refs: refs))
         let tty = AmbientView.feed(title: "TTY0  YOUR TERMINAL", lines: 16, minimumLines: 3)
         refs.ttyLines = tty.labels
         column.addChild(node: tty.panel)
-        let note = Phosphor.label("DEEPER ACCESS WAKES THE SYSOP.", color: Phosphor.dim, size: 12)
-        note.autowrapMode = .wordSmart
-        column.addChild(node: note)
         return column
     }
 
@@ -200,7 +160,7 @@ enum BreachView {
                 box.addChild(node: tag)
             }
             let panel = PanelContainer()
-            panel.customMinimumSize = Vector2(x: 168, y: 118)
+            panel.customMinimumSize = Vector2(x: 150, y: 118)
             let fill = reached ? (prize.depth == content.maxDepth ? Phosphor.amber : Phosphor.bright) : Phosphor.panel
             panel.addThemeStyleboxOverride(
                 name: "panel",
@@ -231,15 +191,31 @@ enum BreachView {
         return column
     }
 
-    /// The server's side: its log, under the corner kept free for a rig
-    /// panel.
-    private static func serverSide(refs: Refs) -> Control {
-        let column = Phosphor.vbox(separation: 8)
-        column.customMinimumSize = Vector2(x: 270, y: 0)
-        let corner = Control()
-        corner.customMinimumSize = Vector2(x: 0, y: 96)
-        column.addChild(node: corner)
-        let log = AmbientView.feed(title: "SYSLOG  THE SERVER", lines: 32, minimumLines: 4)
+    /// The server's side: its rig, the sysop's next move, and its log.
+    private static func serverSide(_ play: BreachPlay, refs: Refs) -> Control {
+        let state = play.state
+        let column = Phosphor.vbox(separation: 10)
+        column.customMinimumSize = Vector2(x: 320, y: 0)
+        column.addChild(node: BreachRigPanels.server(play, refs: refs))
+        let sysop = Phosphor.vbox(separation: 2)
+        let every = play.content.role(state.server.roleID)?.sysopEvery ?? 1
+        let head = Phosphor.hbox(separation: 8)
+        head.addChild(node: Phosphor.label("SYSOP", color: Phosphor.bright, size: 18))
+        head.addChild(node: Phosphor.spacer())
+        head.addChild(
+            node: Phosphor.label(every <= 1 ? "EVERY TURN" : "EVERY \(every) TURNS", color: Phosphor.dim, size: 12))
+        sysop.addChild(node: head)
+        if let plan = state.sysopPlan {
+            let when = BreachEngine.when(turns: state.sysopIn)
+            let line = Phosphor.label(
+                "\(plan.label) \(when)", color: state.sysopIn == 0 ? Phosphor.red : Phosphor.amber, size: 16)
+            line.autowrapMode = .wordSmart
+            sysop.addChild(node: line)
+        }
+        let sysopPanel = Phosphor.panel(sysop)
+        refs.sysop = sysopPanel
+        column.addChild(node: sysopPanel)
+        let log = AmbientView.feed(title: "SYSLOG  THE SERVER", lines: 32, minimumLines: 3)
         refs.syslogLines = log.labels
         column.addChild(node: log.panel)
         return column

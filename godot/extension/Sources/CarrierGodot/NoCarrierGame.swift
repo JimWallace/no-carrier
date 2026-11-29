@@ -1,5 +1,6 @@
 import CarrierContent
 import CarrierCore
+import CarrierGen
 import Foundation
 import SwiftGodot
 
@@ -36,6 +37,10 @@ final class NoCarrierGame: Control {
     private var breachRefs: BreachView.Refs?
     /// The ambient activity round the breach; it outlives each redraw.
     private var ambient: AmbientFeed?
+    /// Types the rig panels' new lines out; it outlives each redraw.
+    private let console = Console()
+    /// Whether the breach on screen has typed its panels in yet.
+    private var consoleBooted = false
     private var crackServer: String?
     /// The page inside the screen, which a shake moves; the background
     /// behind it stays, so the window's edge never shows.
@@ -138,7 +143,10 @@ final class NoCarrierGame: Control {
             pendingAnimation = nil
             pending()
         }
-        if breach != nil { ambient?.tick(delta) }
+        if breach != nil {
+            ambient?.tick(delta)
+            console.tick(delta)
+        }
         if liveMode {
             playLive(delta: delta)
             return
@@ -309,12 +317,16 @@ final class NoCarrierGame: Control {
     }
 
     private func newBreach(seed: UInt64?) {
-        guard let content = content?.breach, content.role(breachRole) != nil else {
+        guard let pack = content, let content = pack.breach, content.role(breachRole) != nil else {
             show(message: "CONTENT ERROR\nBREACH.JSON IS MISSING OR HAS NO ROLE \(breachRole.uppercased())")
             return
         }
         let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
-        let play = BreachPlay(content: content, seed: seed, roleID: breachRole, owned: breachOwned)
+        let generator = BreachRigGenerator(content: pack)
+        let play = BreachPlay(content: content, seed: seed, roleID: breachRole, owned: breachOwned) {
+            generator.generate(seed: seed, server: $0)
+        }
+        consoleBooted = false
         breach = play
         ambient = AmbientFeed(play: play)
     }
@@ -337,20 +349,42 @@ final class NoCarrierGame: Control {
             BreachView.launch(index, play: before, refs: breachRefs, events: events, feed: ambient)
         }
         ambient?.react(events, play: after, after: launch == nil ? 0.1 : CardFX.windUp + CardFX.flight)
+        let learned = Self.learned(before: before, after: after)
         redrawBreach(
             after, events: events,
-            before: BreachAnimator.Before(alarm: before.state.alarm, password: before.state.password, launch: launch))
+            before: BreachAnimator.Before(alarm: before.state.alarm, password: before.state.password, launch: launch),
+            learned: learned)
+    }
+
+    /// The server panel's lines whose value the action just showed.
+    private static func learned(before: BreachPlay, after: BreachPlay) -> [String] {
+        let old = before.engine.serverPanel(before.state)
+        return after.engine.serverPanel(after.state).compactMap { spec in
+            guard spec.value != nil, old.first(where: { $0.label == spec.label })?.value != spec.value else {
+                return nil
+            }
+            return spec.label
+        }
     }
 
     /// Draws the breach; with `events`, plays them out first, and the end
     /// dialog comes after.
     private func redrawBreach(
         _ play: BreachPlay, events: [BreachEvent] = [],
-        before: BreachAnimator.Before = BreachAnimator.Before(alarm: 0, password: 0)
+        before: BreachAnimator.Before = BreachAnimator.Before(alarm: 0, password: 0), learned: [String] = []
     ) {
         let input: (BreachView.Input) -> Void = { [weak self] input in self?.handle(input) }
         let (board, refs) = BreachView.make(play, input: input)
         breachRefs = refs
+        console.clear()
+        if !consoleBooted {
+            // The dial-up: both rigs type themselves in.
+            consoleBooted = true
+            console.type(refs.rigRows, after: 0.3)
+            console.type(refs.serverRows, after: 0.3)
+        } else if !learned.isEmpty {
+            console.type(refs.serverRows.filter { learned.contains($0.label) }, after: 0.5)
+        }
         ambient?.bind(refs.ambient, alarm: play.state.alarm, max: play.content.alarm.max)
         if play.state.isOver && events.isEmpty {
             replace(
