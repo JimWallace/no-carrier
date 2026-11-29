@@ -58,7 +58,7 @@ and the brief disagree, this file wins.
 - **ICE patterns are lists of steps, each a list of intents** (§4), so
   BLACKICE's "ATTACK 5 + HARDEN 3" is one step.
 - **Each OS family names the CPUs it runs on** (§6): PANES and LINNET on
-  M486DX2/66 and PENTAGON 90, LUNARIS on SPARK-10, CORTLAND on 68040/33 and
+  TETRA 66 and PENTAGON 90, LUNARIS on SPARK-10, CORTLAND on 68040/33 and
   POWERCHIP 601, OPENVAULT on OMEGA 21064. Flavour, and it ties CPU tier to
   the family.
 - **Each role has its own RAM, modem, layer-HP and ICE pools** in
@@ -635,3 +635,11 @@ modes, a map and a battle.
   shutdown). The import itself completes, and every later run is clean. The
   Mac download ships an imported project so a playtester does not hit it.
 
+
+## The 486 CPU renamed (2026-11-29)
+
+- **M486DX2/66 is now TETRA 66** (tier 1, in `hardware.json` and the
+  PANES and LINNET `cpus` lists). The old name echoed a real processor too
+  closely; content names must only allude to real products, like PENTAGON 90.
+  The list order is unchanged, so generation draws the same CPU slot for
+  every seed. No snapshot names this CPU, so none changed.

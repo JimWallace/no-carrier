@@ -1,7 +1,7 @@
 [
   { "id": "panes", "name": "PANES", "versions": ["3.11", "95", "NT 4.0"],
     "weak": ["overflow"], "resist": [],
-    "cpus": ["M486DX2/66", "PENTAGON 90"],
+    "cpus": ["TETRA 66", "PENTAGON 90"],
     "filesystem": {
       "fixed": ["C:\\AUTOEXEC.BAT", "C:\\CONFIG.SYS", "C:\\PANES\\SYSTEM32\\", "C:\\PANES\\WIN.INI", "C:\\TEMP\\~DF0391.TMP"],
       "home": "C:\\USERS\\{USER}\\",
@@ -10,7 +10,7 @@
     } },
   { "id": "linnet", "name": "LINNET", "versions": ["1.2", "2.0"],
     "weak": ["privesc"], "resist": ["social"],
-    "cpus": ["M486DX2/66", "PENTAGON 90"],
+    "cpus": ["TETRA 66", "PENTAGON 90"],
     "filesystem": {
       "fixed": ["/etc/passwd", "/etc/inetd.conf", "/var/log/messages", "/var/spool/mail/", "/tmp/core"],
       "home": "/home/{user}/",

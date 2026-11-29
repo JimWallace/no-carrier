@@ -1,6 +1,6 @@
 {
   "cpus": [
-    { "name": "M486DX2/66", "tier": 1 },
+    { "name": "TETRA 66", "tier": 1 },
     { "name": "68040/33", "tier": 1 },
     { "name": "PENTAGON 90", "tier": 2 },
     { "name": "POWERCHIP 601", "tier": 2 },
