@@ -19,6 +19,10 @@ holds the region; the sysop holds a tie. When the **connection window**
 with only what was banked. JACK OUT keeps the prize for the number of
 regions held. The alarm stays the budget: a trace ends the breach.
 
+**Four slots a side.** Each region holds at most 4 of your cards and 4 of
+the sysop's (`slots`), as in a card game with locations. A full side
+refuses another card; the sysop does not plan ICE into a full region.
+
 ## 2. Your side
 
 - **The draw.** 3 cards to start, 1 a turn, the hand kept, no reshuffle.
@@ -116,6 +120,14 @@ picked up shows its result in each region (`PWR 5 (OPEN PORT +2)`, or
 
 ## 6. The screen
 
+After the third video (the maintainer): the banners and pop-up text that
+called out every action are gone in the region breach; the board does
+the talking with flashes, shakes and card motion. Cards on the board look
+like cards: each side of a region is a row of 4 card-sized slots, empty
+ones drawn as outlines, so a region never grows. The NET panel is not
+shown in this mode (it took the room the board needs).
+
+
 - **Middle:** the turn boxes and the goal, then the three regions. Each
   shows its rule, the sysop's ICE and total, the sysop's next move there,
   a tug bar, your programs and total, who holds it, and the preview of the
@@ -130,13 +142,35 @@ picked up shows its result in each region (`PWR 5 (OPEN PORT +2)`, or
   slams into its region, deleted cards flash red, steals flash bright,
   and each sysop card is called out as it lands.
 
-## 7. First numbers
+## 7. Difficulty
+
+The first fight of a run is a kiosk; it should be easy to win and still
+possible to lose. The kiosk's sysop rig is tuned for that: energy 1 to 2,
+a deck of mostly PACKET FILTER (ICE +2, a kiosk card), one FIREWALL, two
+TRACE, a HONEYPOT and a ROTATE PASSWORDS, and one trait from LAZY ADMIN
+or IDS.
+
+Measured over 500 seeds with the starter deck:
+
+| Server | Careful player | Careless player |
+|---|---|---|
+| KIOSK | 82% | 63% |
+| CORPORATE HOST | 36% | 12% |
+| SYSOP ROOT | 10% | 3% |
+
+The careful player is a planner that reads the sysop's shown moves and
+plays one card at a time for the best board after them; a person who
+plans combos should do better. The careless player plays every card it
+can afford into a random region. Corporate and root are meant to be won
+with picks from earlier fights.
+
+## 8. First numbers
 
 A planner that keeps its two best regions ahead, with the starter deck:
 a corporate host rooted 111 of 200 seeds. With the hidden traits: 82 of
 300. Untuned.
 
-## 8. Open
+## 9. Open
 
 - Intel is cheap on turn 1: an empty region falls to one card and gives
   its intel at once. Intel could wait for the end of the turn.

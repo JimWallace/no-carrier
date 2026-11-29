@@ -57,7 +57,7 @@ extension BreachEngine {
     func addTraitICE(
         _ trait: BreachSysopTrait, region: Int, _ state: inout BreachState, _ events: inout [BreachEvent]
     ) {
-        guard var board = state.board else { return }
+        guard var board = state.board, board.regions[region].ice.count < content.regions?.slots ?? 0 else { return }
         let uid = board.nextUID
         board.nextUID += 1
         let power = trait.amount ?? 0

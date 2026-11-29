@@ -7,6 +7,8 @@ public struct BreachContest: Codable, Sendable, Equatable {
     public var hold: Int
     /// The regions, left to right.
     public var regions: [String]
+    /// Cards each side can have in one region.
+    public var slots: Int
     /// The player's draw: an opening hand, one card a turn, the hand kept,
     /// no reshuffle. Energy ramps from `startEnergy` to `maxEnergy`.
     public var openingHand: Int

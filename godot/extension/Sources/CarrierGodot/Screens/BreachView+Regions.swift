@@ -21,9 +21,7 @@ extension BreachView {
         column.addChild(node: row)
         let jack = jackOutButton(play, refs: refs, input: input)
         column.addChild(node: jack)
-        let wire = AmbientView.wire(&refs.wireLines)
-        wire.modulate = ambientDim
-        column.addChild(node: wire)
+        // No NET panel here: the board needs the room, and the wire is mood.
         return column
     }
 
@@ -54,76 +52,84 @@ extension BreachView {
         return row
     }
 
+    /// A card's size on the board: small, but a card.
+    static var boardCard: Vector2 { Vector2(x: 54, y: 66) }
+
     private static func regionPanel(
         _ play: BreachPlay, index: Int, refs: Refs, input: @escaping (Input) -> Void
     ) -> Control {
         let state = play.state
         let engine = play.engine
         guard let region = state.board?.regions[index] else { return Control() }
+        let slots = play.content.regions?.slots ?? 4
         let holding = engine.holds(index, in: state)
         let selected = play.selectedCard
         let preview = selected.map { engine.preview($0, into: index, in: state) }
         let legal =
             selected.map { engine.rejection(of: .playInto(handIndex: $0, region: index), in: state) == nil } ?? false
 
-        let box = Phosphor.vbox(separation: 5)
-        box.addChild(node: centred(region.name, color: Phosphor.bright, size: 24))
+        let box = Phosphor.vbox(separation: 4)
+        box.addChild(node: centred(region.name, color: Phosphor.bright, size: 22))
         box.addChild(node: rule(play, index: index))
 
-        // The sysop's side.
+        // The sysop's side: its total, its cards in their slots, and what
+        // it will do here next.
         box.addChild(node: total("SYSOP", engine.power(of: index, player: false, in: state), Phosphor.amber))
-        for unit in region.ice {
-            let name = engine.sysopName(unit)
-            let chip = chipView(name, "\(unit.power)", Phosphor.amber, note: nil)
-            refs.units.append((unit.uid, chip))
-            box.addChild(node: chip)
+        let iceCards = region.ice.map { unit in
+            (unit.uid, boardCardView(engine.sysopName(unit), power: unit.power, keyword: nil, color: Phosphor.amber))
         }
-        if region.trapped {
-            box.addChild(node: chipView("HONEYPOT", "!", Phosphor.red, note: "YOUR NEXT CARD HERE DIES"))
+        box.addChild(node: slotRow(iceCards, slots: slots, refs: refs))
+        let next = Phosphor.vbox(separation: 2)
+        next.customMinimumSize = Vector2(x: 0, y: 40)
+        if region.trapped { next.addChild(node: plate("HONEYPOT: YOUR NEXT CARD HERE DIES", Phosphor.red)) }
+        for move in state.board?.sysopNext ?? [] where move.region == index {
+            guard let card = engine.content.regions?.sysopCard(move.card.cardID) else { continue }
+            next.addChild(node: plate("NEXT: \(card.name): \(card.text)", Phosphor.red))
         }
-        for play in state.board?.sysopNext ?? [] where play.region == index {
-            guard let card = engine.content.regions?.sysopCard(play.card.cardID) else { continue }
-            box.addChild(node: plate("NEXT: \(card.name)  \(card.text)", Phosphor.red))
-        }
-        box.addChild(node: Phosphor.spacer())
+        box.addChild(node: next)
 
+        // The tug between the two sides, then yours.
         box.addChild(
             node: tug(
                 player: engine.power(of: index, player: true, in: state),
                 ice: engine.power(of: index, player: false, in: state)))
-        box.addChild(node: total("YOU", engine.power(of: index, player: true, in: state), Phosphor.bright))
-        for unit in region.programs {
+        let programs = region.programs.map { unit in
             let card = engine.content.card(unit.cardID)
             let name = unit.stolen ? engine.sysopName(unit) : (card?.name ?? unit.cardID)
-            let note = unit.stolen ? "STOLEN" : card?.ability.map(\.keyword)
-            let chip = chipView(
-                name + (unit.hidden ? " (HIDDEN)" : ""), "\(engine.unitPower(unit, in: index, state: state))",
-                Phosphor.green, note: note)
-            refs.units.append((unit.uid, chip))
-            box.addChild(node: chip)
+            let keyword = unit.stolen ? "STOLEN" : (unit.hidden ? "HIDDEN" : card?.ability?.keyword)
+            return (
+                unit.uid,
+                boardCardView(
+                    name, power: engine.unitPower(unit, in: index, state: state), keyword: keyword,
+                    color: unit.hidden ? Phosphor.dim : Phosphor.green)
+            )
         }
+        box.addChild(node: slotRow(programs, slots: slots, refs: refs))
+        box.addChild(node: total("YOU", engine.power(of: index, player: true, in: state), Phosphor.bright))
         let status = Phosphor.label(
-            holding ? "YOU HOLD IT" : "SYSOP HOLDS IT", color: holding ? Phosphor.background : Phosphor.red, size: 18)
+            holding ? "YOU HOLD IT" : "SYSOP HOLDS IT", color: holding ? Phosphor.background : Phosphor.red, size: 16)
         status.horizontalAlignment = .center
         status.addThemeStyleboxOverride(
             name: "normal",
             stylebox: Phosphor.box(
                 fill: holding ? Phosphor.bright : Phosphor.background, border: holding ? Phosphor.bright : Phosphor.red,
-                padding: 3))
+                padding: 2))
         box.addChild(node: status)
-        if let preview {
-            box.addChild(node: plate("PLAY HERE: " + preview, legal ? Phosphor.bright : Phosphor.red))
-        }
+        // Always there, so the panel never changes height.
+        let hint = centred(
+            preview.map { "PLAY HERE: " + $0 } ?? " ", color: legal ? Phosphor.bright : Phosphor.red, size: 13)
+        hint.customMinimumSize = Vector2(x: 0, y: 20)
+        box.addChild(node: hint)
 
         let panel = PanelContainer()
         panel.sizeFlagsHorizontal = .expandFill
-        panel.customMinimumSize = Vector2(x: 230, y: 0)
+        panel.customMinimumSize = Vector2(x: 236, y: 0)
         let border =
             selected != nil ? (legal ? Phosphor.bright : Phosphor.dim) : (holding ? Phosphor.green : Phosphor.dim)
         panel.addThemeStyleboxOverride(
             name: "panel",
             stylebox: Phosphor.box(
-                fill: Phosphor.panel, border: border, width: selected != nil && legal ? 4 : 2, padding: 8))
+                fill: Phosphor.panel, border: border, width: selected != nil && legal ? 4 : 2, padding: 6))
         panel.addChild(node: box)
         let button = Button()
         button.flat = true
@@ -134,6 +140,51 @@ extension BreachView {
         panel.addChild(node: button)
         refs.regions.append((region.name, panel))
         return panel
+    }
+
+    /// A side's cards in a fixed row of slots; empty slots show as outlines,
+    /// so a region never grows.
+    private static func slotRow(_ cards: [(Int, Control)], slots: Int, refs: Refs) -> Control {
+        let row = Phosphor.hbox(separation: 4)
+        row.alignment = .center
+        for slot in 0..<slots {
+            if slot < cards.count {
+                refs.units.append((cards[slot].0, cards[slot].1))
+                row.addChild(node: cards[slot].1)
+            } else {
+                let empty = Panel()
+                empty.customMinimumSize = boardCard
+                empty.addThemeStyleboxOverride(
+                    name: "panel",
+                    stylebox: Phosphor.box(fill: Color(r: 0, g: 0, b: 0, a: 0), border: Phosphor.dim, padding: 0))
+                empty.modulate = Color(r: 1, g: 1, b: 1, a: 0.5)
+                row.addChild(node: empty)
+            }
+        }
+        return row
+    }
+
+    /// A card on the board: its name, its power big, its keyword.
+    private static func boardCardView(_ name: String, power: Int, keyword: String?, color: Color) -> Control {
+        let card = PanelContainer()
+        card.customMinimumSize = boardCard
+        card.addThemeStyleboxOverride(
+            name: "panel", stylebox: Phosphor.box(fill: Phosphor.background, border: color, width: 2, padding: 2))
+        let face = Phosphor.vbox(separation: 0)
+        let title = Phosphor.label(name, color: color, size: 10)
+        title.autowrapMode = .wordSmart
+        title.horizontalAlignment = .center
+        title.clipText = true
+        title.customMinimumSize = Vector2(x: 0, y: 24)
+        face.addChild(node: title)
+        let value = Phosphor.label("\(power)", color: color, size: 22)
+        value.horizontalAlignment = .center
+        face.addChild(node: value)
+        let tag = Phosphor.label(keyword ?? "", color: Phosphor.dim, size: 8)
+        tag.horizontalAlignment = .center
+        face.addChild(node: tag)
+        card.addChild(node: face)
+        return card
     }
 
     /// The region's rule in big words, once revealed; until then, when.
@@ -158,20 +209,6 @@ extension BreachView {
         row.addChild(node: Phosphor.spacer())
         row.addChild(node: Phosphor.label("\(value)", color: color, size: 26))
         return row
-    }
-
-    private static func chipView(_ name: String, _ power: String, _ color: Color, note: String?) -> Control {
-        let row = Phosphor.hbox(separation: 6)
-        let label = Phosphor.label(name, color: color, size: 15)
-        label.sizeFlagsHorizontal = .expandFill
-        label.clipText = true
-        row.addChild(node: label)
-        if let note { row.addChild(node: Phosphor.label(note, color: Phosphor.dim, size: 11)) }
-        row.addChild(node: Phosphor.label(power, color: color, size: 18))
-        let panel = Phosphor.panel(row)
-        panel.addThemeStyleboxOverride(
-            name: "panel", stylebox: Phosphor.box(fill: Phosphor.panel, border: color, padding: 3))
-        return panel
     }
 
     private static func plate(_ text: String, _ color: Color) -> Control {

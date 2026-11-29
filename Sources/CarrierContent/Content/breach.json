@@ -732,6 +732,7 @@
   "regions": {
     "window": 6,
     "hold": 2,
+    "slots": 4,
     "regions": [
       "NETWORK",
       "ACCOUNTS",
@@ -805,6 +806,13 @@
     ],
     "sysopCards": [
       {
+        "id": "packet-filter",
+        "name": "PACKET FILTER",
+        "cost": 1,
+        "op": "ice",
+        "amount": 2
+      },
+      {
         "id": "firewall",
         "name": "FIREWALL",
         "cost": 1,
@@ -850,26 +858,25 @@
         "role": "kiosk",
         "cpu": "PENTAGON 60",
         "startEnergy": 1,
-        "maxEnergy": 3,
+        "maxEnergy": 2,
         "openingHand": 3,
         "drawPerTurn": 1,
         "deck": [
+          "packet-filter",
+          "packet-filter",
+          "packet-filter",
+          "packet-filter",
+          "packet-filter",
           "firewall",
-          "firewall",
-          "firewall",
-          "firewall",
-          "honeypot",
-          "honeypot",
           "trace",
           "trace",
-          "kill-session",
+          "honeypot",
           "rotate"
         ],
         "traits": 1,
         "traitPool": [
           "lazy-admin",
-          "ids",
-          "backup-tapes"
+          "ids"
         ]
       },
       {

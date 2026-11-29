@@ -1503,4 +1503,10 @@ several play styles ([addendum 05](addendum-05-region-breach.md)).
   SECOND ADMIN, LAZY ADMIN) are hidden: one, two or three by role. They
   are found by firing, by holding a region (`intel`), or by FINGERPRINT
   and SNIFFER. The rules are in `BreachEngine+Traits.swift`.
+- **The board talks, cards look like cards, the first fight is easy**
+  (the maintainer, after the third video). No banners or pop-up text in
+  the region breach; each region side is 4 fixed card slots (`slots`),
+  enforced by the rules; the kiosk's sysop is softened (energy 1 to 2,
+  PACKET FILTER, a gentler trait pool) so a careful player wins about 82%
+  of kiosks and a careless one about 63%.
 

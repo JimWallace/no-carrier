@@ -254,13 +254,23 @@ final class BreachTimeline {
         alarm = Swift.max(alarm, value)
     }
 
+    /// The region breach lets the board speak: no banners or pop-up text,
+    /// only the cards, the flashes and the motion (the maintainer, after the
+    /// third video).
+    private var quiet: Bool { play.state.board != nil }
+
     private func banner(_ text: String, _ color: Color, size: Int32 = 48, hold: Double = 0.35) {
+        guard !quiet else {
+            time += 0.25
+            return
+        }
         CrackAnimator.show(banner: text, color: color, size: size, stage: stage, at: time, hold: hold)
         time += CrackAnimator.bannerTime(hold: hold)
     }
 
     /// A result popping out of the control it changed, above it.
     private func pop(_ text: String, on control: Control, _ color: Color, size: Int32) {
+        guard !quiet else { return }
         let rect = control.getGlobalRect()
         let point = Vector2(x: rect.getCenter().x, y: rect.position.y - Float(size) / 2)
         CardFX.pop(text, at: point, color: color, size: size, layer: stage.layer, at: time)

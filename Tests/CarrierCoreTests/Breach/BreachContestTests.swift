@@ -279,6 +279,18 @@ import Testing
         #expect(!pack.validateBreachContest(broken).isEmpty)
     }
 
+    @Test func aRegionHoldsAtMostItsSlotsPerSide() {
+        let cards = Array(repeating: "r-tunnel", count: contest.slots + 1)
+        var (engine, state) = start(cards)
+        for _ in 0..<contest.slots { state = state.placing("r-tunnel", 0, engine) }
+        #expect(engine.apply(.playInto(handIndex: 0, region: 0), to: state).1 == [.rejected(.regionFull)])
+        var full = state
+        full.board?.sysopNext = [BreachSysopPlay(card: CardInstance(uid: 1500, cardID: "firewall"), region: 0)]
+        for slot in 0..<contest.slots { full = ice(1, at: 0, uid: 900 + slot, full) }
+        let after = engine.apply(.endTurn, to: full).0
+        #expect(after.board?.regions[0].ice.count == contest.slots)
+    }
+
     @Test func theSameSeedGivesTheSameFight() {
         let engine = BreachEngine(content: content)
         var first = engine.start(seed: 11, roleID: "corporate", regions: true).0

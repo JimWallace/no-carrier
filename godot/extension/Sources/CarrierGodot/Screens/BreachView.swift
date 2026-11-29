@@ -65,7 +65,7 @@ enum BreachView {
         middle.addChild(node: chain)
         middle.addChild(node: serverSide(play, refs: refs))
         root.addChild(node: middle)
-        let log = LogPanel.make(play.log, lines: 4)
+        let log = LogPanel.make(play.log, lines: play.state.board != nil ? 3 : 4)
         refs.log = log
         root.addChild(node: log)
         root.addChild(node: hand(play, state: state, refs: refs, stage: chain, input: input))

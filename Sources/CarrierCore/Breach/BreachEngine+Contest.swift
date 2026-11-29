@@ -155,6 +155,7 @@ extension BreachEngine {
             }
             guard card.power != nil else { return .wrongSystem }
             guard let board = state.board, board.regions.indices.contains(region) else { return .needsRegion }
+            if board.regions[region].programs.count >= content.regions?.slots ?? 0 { return .regionFull }
             if let rule = activeRule(of: region, in: state) {
                 if rule.op == .quiet && card.loud > 0 { return .tooLoud }
                 if rule.op == .cap && board.regions[region].programs.count >= (rule.amount ?? 0) { return .regionFull }
@@ -229,6 +230,7 @@ extension BreachEngine {
             let limit = ability.amount ?? 0
             let able = ice.indices.filter { ice[$0].power <= limit }
             guard let weakest = able.min(by: { ice[$0].power < ice[$1].power }) else { return }
+            guard board.regions[region].programs.count < content.regions?.slots ?? 0 else { return }
             let taken = board.regions[region].ice.remove(at: weakest)
             board.regions[region].programs.append(
                 BreachUnit(uid: taken.uid, cardID: taken.cardID, power: taken.power, hidden: false, stolen: true))
@@ -293,6 +295,7 @@ extension BreachEngine {
         if let region = play.region, let name = regionName {
             switch card.op {
             case .ice:
+                guard board.regions[region].ice.count < content.regions?.slots ?? 0 else { break }
                 board.regions[region].ice.append(
                     BreachUnit(uid: play.card.uid, cardID: card.id, power: amount, hidden: false, stolen: false))
                 state.board = board

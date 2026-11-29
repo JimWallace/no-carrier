@@ -7,6 +7,8 @@ extension BreachEngine {
         guard let board = state.board, let contest = content.regions else { return [] }
         var energy = board.sysopEnergy
         var extraICE = Array(repeating: 0, count: board.regions.count)
+        var plannedICE = Array(repeating: 0, count: board.regions.count)
+        let slots = contest.slots
         var trapped = board.regions.map(\.trapped)
         var plays: [BreachSysopPlay] = []
         let order: [BreachSysopCard.Operation] = [.kill, .ice, .weaken, .trap, .alarm]
@@ -30,6 +32,7 @@ extension BreachEngine {
                 best = (nil, 1)
             } else {
                 for region in board.regions.indices {
+                    if card.op == .ice && board.regions[region].ice.count + plannedICE[region] >= slots { continue }
                     let score = sysopScore(
                         card, region: region, margin: margin(region), trapped: trapped[region], state)
                     if score > 0, score > (best?.score ?? 0) { best = (region, score) }
@@ -39,7 +42,10 @@ extension BreachEngine {
             plays.append(BreachSysopPlay(card: instance, region: choice.region))
             energy -= card.cost
             if let region = choice.region {
-                if card.op == .ice { extraICE[region] += card.amount ?? 0 }
+                if card.op == .ice {
+                    extraICE[region] += card.amount ?? 0
+                    plannedICE[region] += 1
+                }
                 if card.op == .trap { trapped[region] = true }
             }
         }
@@ -52,8 +58,10 @@ extension BreachEngine {
     ) -> Int {
         guard let programs = state.board?.regions[region].programs else { return 0 }
         let seen = programs.filter { !$0.hidden }
+        let slots = content.regions?.slots ?? 0
         switch card.op {
         case .ice:
+            guard (state.board?.regions[region].ice.count ?? 0) < slots else { return 0 }
             // Where the player leads, the closer the race the better; where
             // the sysop already leads, a little to keep it.
             return margin >= 0 ? 60 - margin + ((card.amount ?? 0) > margin ? 30 : 0) : max(1, 10 + margin)
