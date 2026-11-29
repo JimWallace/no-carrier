@@ -15,6 +15,8 @@ enum BreachAnimator {
         var alarm: Int
         var password: Int
         var launch: CardFX.Launch?
+        /// The turn that END TURN just ended, if the action was END TURN.
+        var endedTurn: Int?
     }
 
     /// Hides what the events will reveal, before the first frame shows it.
@@ -59,6 +61,9 @@ enum BreachAnimator {
         let timeline = BreachTimeline(refs: refs, play: play, stage: stage, before: before)
         if let launch = before.launch {
             timeline.strike(launch, events: events)
+        }
+        if let turn = before.endedTurn {
+            timeline.endTurn(turn)
         }
         for event in events {
             timeline.play(event)

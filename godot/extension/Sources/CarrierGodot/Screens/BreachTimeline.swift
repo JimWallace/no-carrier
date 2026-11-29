@@ -13,6 +13,7 @@ final class BreachTimeline {
     private var alarm: Int
     private var password: Int
     private var struck = false
+    private var endingTurn = false
 
     init(refs: BreachView.Refs, play: BreachPlay, stage: CrackAnimator.Stage, before: BreachAnimator.Before) {
         self.refs = refs
@@ -28,6 +29,15 @@ final class BreachTimeline {
         let impact = CardFX.strike(launch, target: target, tone: tone, stage: stage, at: 0.02)
         struck = tone != .drop
         time = impact + (struck ? CardFX.hitStop : 0)
+    }
+
+    /// END TURN lights up, and the turn's end takes the screen before the
+    /// sysop moves; the new turn is called out when it starts.
+    func endTurn(_ turn: Int) {
+        endingTurn = true
+        CrackAnimator.flashTile(refs.endTurn, color: Phosphor.bright, at: time)
+        CrackAnimator.blink(refs.endTurn, at: time + 0.35, times: 2)
+        banner("END OF TURN \(turn)", Phosphor.amber, size: 64, hold: 0.4)
     }
 
     func play(_ event: BreachEvent) {
@@ -85,6 +95,8 @@ final class BreachTimeline {
     /// The sysop, the end of the breach, and the turn's draw.
     private func playServer(_ event: BreachEvent) {
         switch event {
+        case .turnStarted(let turn, let energy) where endingTurn:
+            banner("TURN \(turn)  ENERGY \(energy)", Phosphor.bright, size: 48, hold: 0.3)
         case .sysopPlans:
             CrackAnimator.blink(refs.sysop, at: time, times: 2)
         case .sysopActs(let label, let removed, let value):

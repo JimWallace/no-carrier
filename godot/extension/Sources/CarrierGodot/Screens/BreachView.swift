@@ -23,6 +23,7 @@ enum BreachView {
         var properties = Control()
         var sysop = Control()
         var jackOut = Button()
+        var endTurn = Button()
         var log = Control()
         /// Each card's holder (which a draw fades in) and the card itself
         /// (which lifts, flies and shakes).
@@ -255,6 +256,7 @@ enum BreachView {
         end.customMinimumSize = Vector2(x: 170, y: 56)
         end.addThemeFontSizeOverride(name: "font_size", fontSize: 20)
         end.tooltipText = "THE SYSOP'S CLOCK MOVES. DRAW BACK UP."
+        refs.endTurn = end
         buttons.addChild(node: end)
         let drop = Phosphor.button(play.dropping ? "CANCEL DROP" : "DROP A CARD  \(play.content.dropCost)") {
             input(.drop)
