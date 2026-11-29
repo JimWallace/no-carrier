@@ -22,7 +22,8 @@ import SwiftGodot
 /// `--screenshot out.png` (saves the window after the clicks, then quits)
 /// `--quit` (quits after the first frame, for a headless check) and
 /// `--gallery NAME` (shows one component sheet instead of the game; see
-/// `Gallery`).
+/// `Gallery`) and `--no-music` (starts without the soundtrack; M mutes it
+/// in play).
 @Godot
 final class NoCarrierGame: Control {
     private var content: ContentPack?
@@ -52,6 +53,8 @@ final class NoCarrierGame: Control {
     private var liveMode = false
     private var liveWait = 1.0
     private var liveGap = 0.6
+    /// The soundtrack (`Audio/`), told the state and events after each action.
+    private var music: MusicPlayer?
 
     override func _ready() {
         theme = Phosphor.theme()
@@ -74,6 +77,7 @@ final class NoCarrierGame: Control {
             show(message: "CONTENT ERROR\n\(error.description.uppercased())")
             return
         }
+        if options.music, let content { music = MusicPlayer(parent: self, content: content) }
         liveGap = options.liveGap ?? liveGap
         if options.mode == "breach" {
             breachRole = options.role ?? breachRole
@@ -124,6 +128,7 @@ final class NoCarrierGame: Control {
     }
 
     override func _process(delta: Double) {
+        music?.pump()
         if let pending = pendingAnimation {
             pendingAnimation = nil
             pending()
@@ -219,6 +224,7 @@ final class NoCarrierGame: Control {
     /// Draws the crack. With `events`, the board is drawn alone and they
     /// play out on it first; a reward or the end of the run comes after.
     private func redrawCrack(_ play: CrackPlay, events: [CrackRunEvent] = [], previousAlarm: Int = 0) {
+        music?.follow(crack: play, events: events)
         let input: (CrackView.Input) -> Void = { [weak self] input in self?.handle(input) }
         guard let crack = play.crack else {
             replace(with: Phosphor.label("NO CRACK"))
@@ -313,6 +319,7 @@ final class NoCarrierGame: Control {
     private func redrawBreach(
         _ play: BreachPlay, events: [BreachEvent] = [], previous: (alarm: Int, password: Int) = (0, 0)
     ) {
+        music?.follow(breach: play, events: events)
         let input: (BreachView.Input) -> Void = { [weak self] input in self?.handle(input) }
         let (board, refs) = BreachView.make(play, input: input)
         if play.state.isOver && events.isEmpty {
@@ -363,6 +370,7 @@ final class NoCarrierGame: Control {
             return
         }
         guard let session else { return }
+        music?.follow(contract: session)
         let send: (ContractAction) -> Void = { [weak self] action in self?.send(action) }
         let page: Control
         switch session.state.phase {
@@ -462,6 +470,8 @@ struct LaunchOptions {
     var owned: Int?
     var liveGap: Double?
     var server: String?
+    /// `--no-music` turns the soundtrack off.
+    var music = true
 
     init(arguments: [String]) {
         var rest = arguments[...]
@@ -470,6 +480,7 @@ struct LaunchOptions {
             case "--seed": seed = rest.popFirst().flatMap { UInt64($0) }
             case "--screenshot": screenshot = rest.popFirst()
             case "--quit": quit = true
+            case "--no-music": music = false
             case "--gallery": gallery = rest.popFirst()
             case "--actions": actions = rest.popFirst().map(Self.parse) ?? []
             case "--mode":
