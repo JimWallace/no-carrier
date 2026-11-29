@@ -4,18 +4,35 @@ import SwiftGodot
 /// One card in hand: cost, name and type on top, then every ability in
 /// words, and why it cannot run when it cannot.
 enum CardView {
+    /// The card with a flat button over the whole of it, for the click and
+    /// the hover border (the gallery's cards; the hand in a fight is
+    /// `HandLayer`, which moves faces by hand).
     static func make(_ card: CardDefinition, refusal: RejectReason?, play: @escaping () -> Void) -> Control {
+        let holder = face(card, refusal: refusal)
+        holder.tooltipText = card.abilities.map(\.long).joined(separator: "\n")
+        let button = Button()
+        button.flat = true
+        button.mouseDefaultCursorShape = .pointingHand
+        button.addThemeStyleboxOverride(name: "normal", stylebox: StyleBoxEmpty())
+        button.addThemeStyleboxOverride(name: "pressed", stylebox: StyleBoxEmpty())
+        let hover = Phosphor.box(fill: Color(r: 0, g: 0, b: 0, a: 0), border: Phosphor.bright, width: 3)
+        hover.setExpandMarginAll(size: 8)
+        button.addThemeStyleboxOverride(name: "hover", stylebox: hover)
+        button.pressed.connect(play)
+        holder.addChild(node: button)
+        return holder
+    }
+
+    /// The face alone: a panel that grows to fit its text.
+    static func face(_ card: CardDefinition, refusal: RejectReason?) -> PanelContainer {
         let playable = refusal == nil
-        // The card is a panel that grows to fit its text, with a flat button
-        // over the whole of it for the click and the hover border.
         let holder = PanelContainer()
         holder.customMinimumSize = BattleView.cardSize
-        holder.tooltipText = card.abilities.map(\.long).joined(separator: "\n")
         let border = playable ? Phosphor.green : Phosphor.dim
         holder.addThemeStyleboxOverride(
             name: "panel", stylebox: Phosphor.box(fill: Phosphor.panel, border: border, width: 2, padding: 8))
 
-        let face = Phosphor.vbox(separation: 4)
+        let column = Phosphor.vbox(separation: 4)
         let top = Phosphor.hbox(separation: 8)
         let cost = Phosphor.label(card.cost.label, color: Phosphor.background, size: 18)
         cost.horizontalAlignment = .center
@@ -29,33 +46,39 @@ enum CardView {
         name.clipText = true
         name.sizeFlagsHorizontal = .expandFill
         top.addChild(node: name)
-        face.addChild(node: top)
-        face.addChild(node: Phosphor.label(card.type.label + tags(card), color: Phosphor.dim, size: 12))
+        column.addChild(node: top)
+        column.addChild(node: Phosphor.label(card.type.label + tags(card), color: Phosphor.dim, size: 12))
 
         let headline = Phosphor.label(card.headline, color: Phosphor.bright, size: 18)
         headline.autowrapMode = .wordSmart
-        face.addChild(node: headline)
+        column.addChild(node: headline)
         for ability in card.abilities {
             let line = Phosphor.label(ability.long, size: 12)
             line.autowrapMode = .wordSmart
-            face.addChild(node: line)
+            column.addChild(node: line)
         }
-        face.addChild(node: Phosphor.spacer())
+        column.addChild(node: Phosphor.spacer())
         if let refusal {
-            face.addChild(node: Phosphor.label(refusal.shortLabel, color: Phosphor.red, size: 14))
+            column.addChild(node: Phosphor.label(refusal.shortLabel, color: Phosphor.red, size: 14))
         }
-        holder.addChild(node: face)
+        holder.addChild(node: column)
+        return holder
+    }
 
-        let button = Button()
-        button.flat = true
-        button.mouseDefaultCursorShape = .pointingHand
-        button.addThemeStyleboxOverride(name: "normal", stylebox: StyleBoxEmpty())
-        button.addThemeStyleboxOverride(name: "pressed", stylebox: StyleBoxEmpty())
-        let hover = Phosphor.box(fill: Color(r: 0, g: 0, b: 0, a: 0), border: Phosphor.bright, width: 3)
-        hover.setExpandMarginAll(size: 8)
-        button.addThemeStyleboxOverride(name: "hover", stylebox: hover)
-        button.pressed.connect(play)
-        holder.addChild(node: button)
+    /// The back of a card, for one that crosses between the piles.
+    /// `caption` writes the name on it, for a back seen at full size.
+    static func back(size: Vector2, caption: Bool = true) -> PanelContainer {
+        let holder = PanelContainer()
+        holder.customMinimumSize = size
+        holder.addThemeStyleboxOverride(
+            name: "panel", stylebox: Phosphor.box(fill: Phosphor.panel, border: Phosphor.green, width: 6, padding: 14))
+        let inner = PanelContainer()
+        inner.addThemeStyleboxOverride(
+            name: "panel", stylebox: Phosphor.box(fill: Phosphor.background, border: Phosphor.dim, width: 4))
+        let center = CenterContainer()
+        if caption { center.addChild(node: Phosphor.label("NO\nCARRIER", color: Phosphor.dim, size: 22)) }
+        inner.addChild(node: center)
+        holder.addChild(node: inner)
         return holder
     }
 

@@ -24,6 +24,12 @@ public struct CardDefinition: Codable, Sendable, Equatable, Identifiable {
     public var noise: Int
     /// More Alert for each cycle an X cost spent (DICTIONARY).
     public var noisePerCycle: Int
+    /// A line the terminal prints when the card runs, with `{user}` and
+    /// `{host}` filled from the machine (`CardFlavor`). Words only.
+    public var flavor: String?
+    /// Refused while FIREWALL is the current layer and no port is open (the
+    /// `services` flag): OVERFLOW, INJECT.
+    public var needsOpenPort: Bool
 
     public init(
         id: String,
@@ -39,7 +45,9 @@ public struct CardDefinition: Codable, Sendable, Equatable, Identifiable {
         endOfTurnInHand: [Effect] = [],
         temporary: Bool = false,
         noise: Int = 0,
-        noisePerCycle: Int = 0
+        noisePerCycle: Int = 0,
+        flavor: String? = nil,
+        needsOpenPort: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -55,11 +63,13 @@ public struct CardDefinition: Codable, Sendable, Equatable, Identifiable {
         self.temporary = temporary
         self.noise = noise
         self.noisePerCycle = noisePerCycle
+        self.flavor = flavor
+        self.needsOpenPort = needsOpenPort
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, type, cost, tags, effects, daemon, exhaust, consumed
-        case requiresLayer, endOfTurnInHand, temporary, noise, noisePerCycle
+        case requiresLayer, endOfTurnInHand, temporary, noise, noisePerCycle, flavor, needsOpenPort
     }
 
     public init(from decoder: any Decoder) throws {
@@ -78,6 +88,8 @@ public struct CardDefinition: Codable, Sendable, Equatable, Identifiable {
         temporary = try container.decodeIfPresent(Bool.self, forKey: .temporary) ?? false
         noise = try container.decodeIfPresent(Int.self, forKey: .noise) ?? 0
         noisePerCycle = try container.decodeIfPresent(Int.self, forKey: .noisePerCycle) ?? 0
+        flavor = try container.decodeIfPresent(String.self, forKey: .flavor)
+        needsOpenPort = try container.decodeIfPresent(Bool.self, forKey: .needsOpenPort) ?? false
     }
 
     /// The Alert a play adds, with `cycles` spent on an X cost.

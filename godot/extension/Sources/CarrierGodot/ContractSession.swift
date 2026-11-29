@@ -3,13 +3,15 @@ import CarrierGen
 
 /// One contract, for the Godot screens. It holds the state and the log, and
 /// changes the state only by sending actions to the engine: the rules stay
-/// in CarrierCore, as they do for `carrier play`.
+/// in CarrierCore.
 struct ContractSession {
     let content: ContentPack
     let engine: ContractEngine
     private(set) var state: ContractState
     /// Every event line so far, oldest first.
     private(set) var log: [String] = []
+    /// The last action's events, for the soundtrack.
+    private(set) var lastEvents: [ContractEvent] = []
 
     init(content: ContentPack, seed: UInt64, objectiveID: String) throws(SessionError) {
         guard let objective = content.objective(objectiveID) else { throw .unknownObjective(objectiveID) }
@@ -31,6 +33,7 @@ struct ContractSession {
     mutating func send(_ action: ContractAction) {
         let (next, events) = engine.apply(action, to: state)
         state = next
+        lastEvents = events
         record(events)
     }
 

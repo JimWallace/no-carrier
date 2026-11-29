@@ -7,6 +7,11 @@
       "home": "C:\\USERS\\{USER}\\",
       "orgDir": "C:\\{ORG}\\",
       "upperCaseFiles": true
+    },
+    "terminal": {
+      "services": ["139 SHARES", "21 FTP", "80 WEB"],
+      "login": "PASSWORD:", "superuser": "ADMIN",
+      "kernel": ["SYSTEM LOCKED", "DRIVER LOADED", "SYSTEM OWNED"]
     } },
   { "id": "linnet", "name": "LINNET", "versions": ["1.2", "2.0"],
     "weak": ["privesc"], "resist": ["social"],
@@ -16,6 +21,11 @@
       "home": "/home/{user}/",
       "orgDir": "/srv/{org}/",
       "upperCaseFiles": false
+    },
+    "terminal": {
+      "services": ["79 FINGER", "21 FTP", "23 TELNET"],
+      "login": "LOGIN:", "superuser": "ROOT",
+      "kernel": ["KERNEL LOCKED", "MODULE LOADED", "KERNEL OWNED"]
     } },
   { "id": "lunaris", "name": "LUNARIS", "versions": ["2.5", "7"],
     "weak": ["inject"], "resist": ["overflow"],
@@ -25,6 +35,11 @@
       "home": "/export/home/{user}/",
       "orgDir": "/usr/local/{org}/",
       "upperCaseFiles": false
+    },
+    "terminal": {
+      "services": ["111 RPC", "25 MAIL", "23 TELNET"],
+      "login": "CONSOLE LOGIN", "superuser": "ROOT",
+      "kernel": ["KERNEL LOCKED", "MODULE LOADED", "KERNEL OWNED"]
     } },
   { "id": "cortland", "name": "CORTLAND SYSTEM", "versions": ["7", "7.5"],
     "weak": ["social"], "resist": ["privesc"],
@@ -34,6 +49,11 @@
       "home": "Users:{user}:",
       "orgDir": "{Org}:",
       "upperCaseFiles": false
+    },
+    "terminal": {
+      "services": ["548 SHARING", "80 WEB", "21 FTP"],
+      "login": "NAME:", "superuser": "OWNER",
+      "kernel": ["SYSTEM LOCKED", "INIT LOADED", "SYSTEM OWNED"]
     } },
   { "id": "openvault", "name": "OPENVAULT", "versions": ["6.2"],
     "weak": ["social"], "resist": ["overflow", "privesc"],
@@ -43,5 +63,10 @@
       "home": "DUA0:[USERS.{USER}]",
       "orgDir": "DUA1:[{ORG}]",
       "upperCaseFiles": true
+    },
+    "terminal": {
+      "services": ["23 TELNET", "21 FTP", "25 MAIL"],
+      "login": "USERNAME:", "superuser": "SYSTEM",
+      "kernel": ["EXEC LOCKED", "IMAGE LOADED", "EXEC OWNED"]
     } }
 ]
