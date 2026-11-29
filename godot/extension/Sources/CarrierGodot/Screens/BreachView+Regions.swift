@@ -1,44 +1,40 @@
 import CarrierCore
 import SwiftGodot
 
-/// The region breach (addendum 05) in the middle of the breach screen: the
-/// connection window, then the server's three regions side by side, each
-/// with its lock, what the server's properties do to it, what holding it
-/// is worth and whether the sysop is coming for it; then JACK OUT and the
-/// wire. The rigs, the feeds, the sysop and the hand are the breach's own.
+/// The region breach (addendum 05) on the breach screen: the window, then
+/// the three regions, each a fight between the sysop's ICE (top) and your
+/// programs (bottom), with the region's rule and the sysop's next moves on
+/// it; the sysop's rig on the right, mirroring yours. The ambient feeds
+/// recede: they are mood, not information.
 extension BreachView {
+    static var ambientDim: Color { Color(r: 1, g: 1, b: 1, a: 0.35) }
+
     static func regions(_ play: BreachPlay, refs: Refs, input: @escaping (Input) -> Void) -> Control {
-        let state = play.state
-        let engine = play.engine
-        let column = Phosphor.vbox(separation: 14)
+        let column = Phosphor.vbox(separation: 10)
         column.sizeFlagsHorizontal = .expandFill
-        column.alignment = .center
-        column.addChild(node: Phosphor.spacer())
         column.addChild(node: window(play, refs: refs))
         let row = Phosphor.hbox(separation: 10)
-        row.alignment = .center
-        for (index, region) in engine.regionList.enumerated() {
-            let panel = regionPanel(play, index: index, region: region, refs: refs)
-            row.addChild(node: panel)
+        row.sizeFlagsVertical = .expandFill
+        for index in play.state.board?.regions.indices ?? 0..<0 {
+            row.addChild(node: regionPanel(play, index: index, refs: refs, input: input))
         }
         column.addChild(node: row)
-        if state.primed {
-            column.addChild(node: Phosphor.label("SET UP: FIRE A PAYLOAD AT SYSTEM", color: Phosphor.bright, size: 16))
-        }
-        column.addChild(node: jackOut(play, refs: refs, input: input))
-        column.addChild(node: Phosphor.spacer())
-        column.addChild(node: AmbientView.wire(&refs.wireLines))
+        let jack = jackOutButton(play, refs: refs, input: input)
+        column.addChild(node: jack)
+        let wire = AmbientView.wire(&refs.wireLines)
+        wire.modulate = ambientDim
+        column.addChild(node: wire)
         return column
     }
 
-    /// The window as a box per turn, this one lit, and the goal.
+    /// A box per turn of the window, this one lit, and the goal.
     private static func window(_ play: BreachPlay, refs: Refs) -> Control {
         let state = play.state
-        let engine = play.engine
+        let window = play.content.regions?.window ?? 0
         let row = Phosphor.hbox(separation: 6)
         row.alignment = .center
-        row.addChild(node: Phosphor.label("WINDOW", color: Phosphor.green, size: 16))
-        for turn in 1...max(engine.window, 1) {
+        row.addChild(node: Phosphor.label("TURN", color: Phosphor.green, size: 16))
+        for turn in 1...max(window, 1) {
             let current = turn == state.turn
             let box = Phosphor.label("\(turn)", color: current ? Phosphor.background : Phosphor.green, size: 16)
             box.horizontalAlignment = .center
@@ -48,90 +44,155 @@ extension BreachView {
                 name: "normal", stylebox: Phosphor.box(fill: fill, border: Phosphor.green, padding: 2))
             row.addChild(node: box)
         }
-        let held = engine.heldRegions(state).count
+        let held = play.engine.heldRegions(state).count
         let needed = play.content.regions?.hold ?? 0
-        let goal = Phosphor.label(
-            "  HOLD \(needed) OF \(engine.regionList.count) FOR ROOT: \(held) HELD",
-            color: held >= needed ? Phosphor.bright : Phosphor.amber, size: 18)
-        row.addChild(node: goal)
+        row.addChild(
+            node: Phosphor.label(
+                "   HOLD \(needed) OF 3 WHEN TURN \(window) ENDS.  YOU HOLD \(held)",
+                color: held >= needed ? Phosphor.bright : Phosphor.amber, size: 18))
         refs.window = row
         return row
     }
 
     private static func regionPanel(
-        _ play: BreachPlay, index: Int, region: BreachRegionDefinition, refs: Refs
+        _ play: BreachPlay, index: Int, refs: Refs, input: @escaping (Input) -> Void
     ) -> Control {
         let state = play.state
         let engine = play.engine
-        let held = engine.holds(index, in: state)
-        let box = Phosphor.vbox(separation: 6)
-        let title = Phosphor.label(region.name, color: held ? Phosphor.background : Phosphor.bright, size: 24)
-        title.horizontalAlignment = .center
-        box.addChild(node: title)
-        let depth = play.content.accessDefinition(region.access)?.depth ?? 0
-        let prize = play.content.prize(atDepth: depth)?.name ?? ""
-        box.addChild(node: centred("HOLD FOR " + prize, color: held ? Phosphor.background : Phosphor.dim, size: 13))
+        guard let region = state.board?.regions[index] else { return Control() }
+        let holding = engine.holds(index, in: state)
+        let selected = play.selectedCard
+        let preview = selected.map { engine.preview($0, into: index, in: state) }
+        let legal =
+            selected.map { engine.rejection(of: .playInto(handIndex: $0, region: index), in: state) == nil } ?? false
+
+        let box = Phosphor.vbox(separation: 5)
+        box.addChild(node: centred(region.name, color: Phosphor.bright, size: 24))
+        box.addChild(node: rule(play, index: index))
+
+        // The sysop's side.
+        box.addChild(node: total("SYSOP", engine.power(of: index, player: false, in: state), Phosphor.amber))
+        for unit in region.ice {
+            let name = engine.sysopName(unit)
+            let chip = chipView(name, "\(unit.power)", Phosphor.amber, note: nil)
+            refs.units.append((unit.uid, chip))
+            box.addChild(node: chip)
+        }
+        if region.trapped {
+            box.addChild(node: chipView("HONEYPOT", "!", Phosphor.red, note: "YOUR NEXT CARD HERE DIES"))
+        }
+        for play in state.board?.sysopNext ?? [] where play.region == index {
+            guard let card = engine.content.regions?.sysopCard(play.card.cardID) else { continue }
+            box.addChild(node: plate("NEXT: \(card.name)  \(card.text)", Phosphor.red))
+        }
+        box.addChild(node: Phosphor.spacer())
+
         box.addChild(
-            node: centred(rule(play, region: region), color: held ? Phosphor.background : Phosphor.green, size: 14))
-
-        let bar = ProgressBar()
-        let full = state.regionMax?[safe: index] ?? 1
-        let left = held ? 0 : (state.regionLeft?[safe: index] ?? 0)
-        bar.maxValue = Double(max(full, 1))
-        bar.value = Double(left)
-        bar.showPercentage = false
-        bar.customMinimumSize = Vector2(x: 200, y: 22)
-        bar.addThemeStyleboxOverride(name: "fill", stylebox: Phosphor.box(fill: Phosphor.amber, border: Phosphor.amber))
-        bar.addThemeStyleboxOverride(
-            name: "background", stylebox: Phosphor.box(fill: Phosphor.background, border: Phosphor.dim))
-        let unknown = region.isPassword && engine.passwordLeft(state) == nil && !held
-        if unknown { bar.modulate = Color(r: 1, g: 1, b: 1, a: 0.35) }
-        box.addChild(node: bar)
-        let lock = held ? "LOCK BROKEN" : (unknown ? "LOCK ??" : "LOCK \(left)/\(full)")
-        box.addChild(node: centred(lock, color: held ? Phosphor.background : Phosphor.amber, size: 16))
-
-        let status = Phosphor.label(held ? "HELD" : "LOCKED", color: held ? Phosphor.bright : Phosphor.dim, size: 20)
+            node: tug(
+                player: engine.power(of: index, player: true, in: state),
+                ice: engine.power(of: index, player: false, in: state)))
+        box.addChild(node: total("YOU", engine.power(of: index, player: true, in: state), Phosphor.bright))
+        for unit in region.programs {
+            let card = engine.content.card(unit.cardID)
+            let name = unit.stolen ? engine.sysopName(unit) : (card?.name ?? unit.cardID)
+            let note = unit.stolen ? "STOLEN" : card?.ability.map(\.keyword)
+            let chip = chipView(
+                name + (unit.hidden ? " (HIDDEN)" : ""), "\(engine.unitPower(unit, in: index, state: state))",
+                Phosphor.green, note: note)
+            refs.units.append((unit.uid, chip))
+            box.addChild(node: chip)
+        }
+        let status = Phosphor.label(
+            holding ? "YOU HOLD IT" : "SYSOP HOLDS IT", color: holding ? Phosphor.background : Phosphor.red, size: 18)
         status.horizontalAlignment = .center
         status.addThemeStyleboxOverride(
             name: "normal",
             stylebox: Phosphor.box(
-                fill: held ? Phosphor.background : Phosphor.panel, border: Phosphor.green, padding: 3))
+                fill: holding ? Phosphor.bright : Phosphor.background, border: holding ? Phosphor.bright : Phosphor.red,
+                padding: 3))
         box.addChild(node: status)
-        if let plan = state.sysopPlan, engine.region(hitBy: plan) == index {
-            let threat = Phosphor.label(
-                "SYSOP: \(plan.label)\n\(BreachEngine.when(turns: state.sysopIn))",
-                color: state.sysopIn == 0 ? Phosphor.red : Phosphor.amber, size: 13)
-            threat.horizontalAlignment = .center
-            threat.autowrapMode = .wordSmart
-            // A dark plate, so the warning reads on a held (lit) panel too.
-            threat.addThemeStyleboxOverride(
-                name: "normal", stylebox: Phosphor.box(fill: Phosphor.background, border: Phosphor.red, padding: 3))
-            box.addChild(node: threat)
+        if let preview {
+            box.addChild(node: plate("PLAY HERE: " + preview, legal ? Phosphor.bright : Phosphor.red))
         }
+
         let panel = PanelContainer()
-        panel.customMinimumSize = Vector2(x: 236, y: 250)
+        panel.sizeFlagsHorizontal = .expandFill
+        panel.customMinimumSize = Vector2(x: 230, y: 0)
+        let border =
+            selected != nil ? (legal ? Phosphor.bright : Phosphor.dim) : (holding ? Phosphor.green : Phosphor.dim)
         panel.addThemeStyleboxOverride(
             name: "panel",
             stylebox: Phosphor.box(
-                fill: held ? Phosphor.bright : Phosphor.panel, border: held ? Phosphor.bright : Phosphor.green,
-                width: 2, padding: 10))
+                fill: Phosphor.panel, border: border, width: selected != nil && legal ? 4 : 2, padding: 8))
         panel.addChild(node: box)
-        refs.regions.append((region.name, panel, bar))
-        refs.stages.append((depth, panel))
-        if region.isPassword {
-            refs.password = bar
+        let button = Button()
+        button.flat = true
+        for name in ["normal", "pressed", "hover", "focus"] {
+            button.addThemeStyleboxOverride(name: StringName(name), stylebox: StyleBoxEmpty())
         }
+        button.pressed.connect { input(.region(index)) }
+        panel.addChild(node: button)
+        refs.regions.append((region.name, panel))
         return panel
     }
 
-    /// The server's properties of the kind this region shows, as far as
-    /// known: `PORTS FTP SMB`, `WEAK POLICY`, `KERNEL ??`.
-    private static func rule(_ play: BreachPlay, region: BreachRegionDefinition) -> String {
-        guard let kind = region.shows else { return "" }
-        let known = play.state.known.filter { BreachEngine.kind(of: $0) == kind }.map { play.content.label(tag: $0) }
-        let name = region.showsName ?? kind.uppercased()
-        if known.isEmpty { return name + " ??" }
-        return kind == "svc" ? name + ": " + known.joined(separator: " ") : known.joined(separator: " ")
+    /// The region's rule in big words, once revealed; until then, when.
+    private static func rule(_ play: BreachPlay, index: Int) -> Control {
+        let box = Phosphor.vbox(separation: 1)
+        if let rule = play.engine.activeRule(of: index, in: play.state) {
+            box.addChild(node: centred(rule.name, color: Phosphor.amber, size: 20))
+            box.addChild(node: centred(rule.text, color: Phosphor.green, size: 14))
+        } else {
+            box.addChild(node: centred("???", color: Phosphor.dim, size: 20))
+            box.addChild(node: centred("ITS RULE SHOWS ON TURN \(index + 1)", color: Phosphor.dim, size: 13))
+        }
+        let panel = Phosphor.panel(box)
+        panel.addThemeStyleboxOverride(
+            name: "panel", stylebox: Phosphor.box(fill: Phosphor.background, border: Phosphor.amber, padding: 6))
+        return panel
+    }
+
+    private static func total(_ side: String, _ value: Int, _ color: Color) -> Control {
+        let row = Phosphor.hbox(separation: 6)
+        row.addChild(node: Phosphor.label(side, color: color, size: 15))
+        row.addChild(node: Phosphor.spacer())
+        row.addChild(node: Phosphor.label("\(value)", color: color, size: 26))
+        return row
+    }
+
+    private static func chipView(_ name: String, _ power: String, _ color: Color, note: String?) -> Control {
+        let row = Phosphor.hbox(separation: 6)
+        let label = Phosphor.label(name, color: color, size: 15)
+        label.sizeFlagsHorizontal = .expandFill
+        label.clipText = true
+        row.addChild(node: label)
+        if let note { row.addChild(node: Phosphor.label(note, color: Phosphor.dim, size: 11)) }
+        row.addChild(node: Phosphor.label(power, color: color, size: 18))
+        let panel = Phosphor.panel(row)
+        panel.addThemeStyleboxOverride(
+            name: "panel", stylebox: Phosphor.box(fill: Phosphor.panel, border: color, padding: 3))
+        return panel
+    }
+
+    private static func plate(_ text: String, _ color: Color) -> Control {
+        let label = centred(text, color: color, size: 13)
+        label.addThemeStyleboxOverride(
+            name: "normal", stylebox: Phosphor.box(fill: Phosphor.background, border: color, padding: 3))
+        return label
+    }
+
+    /// Your share of the region's power: past the middle, you hold it.
+    private static func tug(player: Int, ice: Int) -> Control {
+        let bar = ProgressBar()
+        bar.maxValue = Double(max(player + ice, 1))
+        bar.value = Double(player)
+        bar.showPercentage = false
+        bar.customMinimumSize = Vector2(x: 0, y: 14)
+        bar.addThemeStyleboxOverride(
+            name: "background", stylebox: Phosphor.box(fill: Phosphor.amber, border: Phosphor.amber))
+        bar.addThemeStyleboxOverride(
+            name: "fill", stylebox: Phosphor.box(fill: Phosphor.bright, border: Phosphor.bright))
+        return bar
     }
 
     private static func centred(_ text: String, color: Color, size: Int32) -> Label {
@@ -139,5 +200,52 @@ extension BreachView {
         label.horizontalAlignment = .center
         label.autowrapMode = .wordSmart
         return label
+    }
+
+    /// The sysop's side: its rig, mirroring yours, its hand as card backs,
+    /// its next moves, and its log, dimmed.
+    static func sysopSide(_ play: BreachPlay, refs: Refs) -> Control {
+        let state = play.state
+        let column = Phosphor.vbox(separation: 10)
+        column.customMinimumSize = Vector2(x: 300, y: 0)
+        let rig = Phosphor.vbox(separation: 4)
+        rig.addChild(node: Phosphor.label("SYSOP RIG", color: Phosphor.amber, size: 18))
+        for spec in play.engine.sysopSpecs(state) {
+            let row = Phosphor.hbox(separation: 6)
+            row.addChild(node: Phosphor.label(spec.label, color: Phosphor.dim, size: 13))
+            row.addChild(node: Phosphor.label(spec.value ?? "", color: Phosphor.amber, size: 13))
+            row.addChild(node: Phosphor.spacer())
+            row.addChild(node: Phosphor.label(spec.effect, color: Phosphor.amber, size: 13))
+            rig.addChild(node: row)
+        }
+        let backs = Phosphor.hbox(separation: 4)
+        for _ in 0..<(state.board?.sysopHand.count ?? 0) {
+            let back = ColorRect()
+            back.color = Phosphor.amber
+            back.customMinimumSize = Vector2(x: 22, y: 30)
+            backs.addChild(node: back)
+        }
+        rig.addChild(node: backs)
+        rig.addChild(node: Phosphor.label("NEXT MOVES", color: Phosphor.amber, size: 15))
+        let next = state.board?.sysopNext ?? []
+        if next.isEmpty { rig.addChild(node: Phosphor.label("NOTHING", color: Phosphor.dim, size: 13)) }
+        for move in next {
+            guard let card = play.content.regions?.sysopCard(move.card.cardID) else { continue }
+            let place = move.region.flatMap { state.board?.regions[$0].name } ?? "THE LINE"
+            let line = Phosphor.label("\(card.name) > \(place)\n  \(card.text)", color: Phosphor.red, size: 13)
+            rig.addChild(node: line)
+        }
+        let panel = Phosphor.panel(rig)
+        panel.addThemeStyleboxOverride(
+            name: "panel", stylebox: Phosphor.box(fill: Phosphor.panel, border: Phosphor.amber, padding: 8))
+        refs.sysopRig = panel
+        refs.sysop = panel
+        refs.properties = panel
+        column.addChild(node: panel)
+        let log = AmbientView.feed(title: "SYSLOG  THE SERVER", lines: 32, minimumLines: 3)
+        refs.syslogLines = log.labels
+        log.panel.modulate = ambientDim
+        column.addChild(node: log.panel)
+        return column
     }
 }

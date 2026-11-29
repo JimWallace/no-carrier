@@ -42,9 +42,10 @@ enum BreachOverlay {
     /// The programs offered after this breach, each a card to click.
     private static func offer(_ play: BreachPlay, pick: @escaping (String?) -> Void) -> Control {
         let row = Phosphor.hbox(separation: 16)
-        for id in play.engine.rewardOffer(seed: play.state.seed, regions: play.engine.isRegionBreach(play.state)) {
+        let regions = play.state.board != nil
+        for id in play.engine.rewardOffer(seed: play.state.seed, regions: regions) {
             guard let card = play.content.card(id) else { continue }
-            let rules = play.engine.isRegionBreach(play.state) ? play.engine.regionRules(card) : play.engine.rules(card)
+            let rules = regions ? play.engine.regionRules(card) : play.engine.rules(card)
             let model = BreachCardView.Model(card: card, rules: rules, refusal: nil)
             row.addChild(node: BreachCardView.make(model) { pick(id) })
         }

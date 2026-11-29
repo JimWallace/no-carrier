@@ -39,7 +39,8 @@ extension NoCarrierGame {
             show(message: "CONTENT ERROR\nNO CARD \(unknown.uppercased()) FOR --DECK")
             return
         }
-        let run = breachRun ?? BreachRun(content: content, fixedRole: breachRole, deck: breachDeck)
+        let startDeck = breachDeck ?? (breachRegions ? content.regions?.starterDeck : nil)
+        let run = breachRun ?? BreachRun(content: content, fixedRole: breachRole, deck: startDeck)
         breachRun = run
         let role = run.role(content)
         guard content.role(role) != nil else {

@@ -1,0 +1,197 @@
+import TestSupport
+import Testing
+
+@testable import CarrierCore
+
+/// The region breach's rules (addendum 05), one test each.
+@Suite struct BreachContestTests {
+    let content: BreachContent
+    let contest: BreachContest
+
+    init() throws {
+        content = try #require(try BundledContent.load().breach)
+        contest = try #require(content.regions)
+    }
+
+    /// A region breach with `cards` in hand, energy to spare, no rules in
+    /// force and nothing on the board.
+    func start(_ cards: [String], seed: UInt64 = 3, role: String = "corporate") -> (BreachEngine, BreachState) {
+        let engine = BreachEngine(content: content)
+        var state = engine.start(seed: seed, roleID: role, deck: cards, regions: true).0
+        state.hand = cards.enumerated().map { CardInstance(uid: $0.offset, cardID: $0.element) }
+        state.drawPile = []
+        state.energy = 30
+        for index in state.board?.regions.indices ?? 0..<0 {
+            state.board?.regions[index].revealed = false
+        }
+        state.board?.sysopNext = []
+        return (engine, state)
+    }
+
+    func withRule(_ id: String, at region: Int, _ state: BreachState) -> BreachState {
+        var next = state
+        guard let board = next.board else { return next }
+        var regions = board.regions
+        let old = regions[region]
+        regions[region] = BreachRegionState(
+            name: old.name, ruleID: id, revealed: true, programs: old.programs, ice: old.ice, trapped: old.trapped)
+        next.board?.regions = regions
+        return next
+    }
+
+    func ice(_ power: Int, at region: Int, uid: Int = 900, _ state: BreachState) -> BreachState {
+        var next = state
+        next.board?.regions[region].ice.append(
+            BreachUnit(uid: uid, cardID: "firewall", power: power, hidden: false, stolen: false))
+        return next
+    }
+
+    @Test func aRegionBreachHasABoardAndAChainBreachDoesNot() {
+        let engine = BreachEngine(content: content)
+        let regions = engine.start(seed: 3, roleID: "kiosk", regions: true).0
+        #expect(regions.board?.regions.map(\.name) == contest.regions)
+        #expect(engine.start(seed: 3, roleID: "kiosk").0.board == nil)
+    }
+
+    @Test func aProgramNeedsARegion() {
+        let (engine, state) = start(["r-brute"])
+        #expect(engine.apply(.play(handIndex: 0), to: state).1 == [.rejected(.needsRegion)])
+        let after = engine.apply(.playInto(handIndex: 0, region: 1), to: state).0
+        #expect(engine.power(of: 1, player: true, in: after) == 2)
+    }
+
+    @Test func theSysopHoldsATie() {
+        let (engine, state) = start(["r-brute"])
+        let played = engine.apply(.playInto(handIndex: 0, region: 0), to: ice(2, at: 0, state)).0
+        #expect(!engine.holds(0, in: played))
+        #expect(engine.holds(0, in: ice(1, at: 0, start(["r-brute"]).1).placing("r-brute", 0, engine)))
+    }
+
+    @Test func aRuleAppliesOnlyOnceRevealed() {
+        let (engine, state) = start(["r-brute"])
+        var hidden = withRule("open-port", at: 0, state)
+        hidden.board?.regions[0].revealed = false
+        #expect(engine.power(of: 0, player: true, in: hidden.placing("r-brute", 0, engine)) == 2)
+        #expect(
+            engine.power(of: 0, player: true, in: withRule("open-port", at: 0, state).placing("r-brute", 0, engine))
+                == 4)
+    }
+
+    @Test func anAirGapRefusesLoudCards() {
+        let (engine, state) = start(["r-brute", "r-tunnel"])
+        let gapped = withRule("air-gap", at: 0, state)
+        #expect(engine.apply(.playInto(handIndex: 0, region: 0), to: gapped).1 == [.rejected(.tooLoud)])
+        #expect(engine.rejection(of: .playInto(handIndex: 1, region: 0), in: gapped) == nil)
+    }
+
+    @Test func aSlowModemCapsPrograms() {
+        let (engine, state) = start(["r-tunnel", "r-tunnel", "r-tunnel"])
+        var capped = withRule("slow-modem", at: 0, state)
+        capped = engine.apply(.playInto(handIndex: 0, region: 0), to: capped).0
+        capped = engine.apply(.playInto(handIndex: 0, region: 0), to: capped).0
+        #expect(engine.apply(.playInto(handIndex: 0, region: 0), to: capped).1 == [.rejected(.regionFull)])
+    }
+
+    @Test func aDiskCacheRunsOnPlayTwice() {
+        let (engine, state) = start(["r-kill"])
+        let board = ice(3, at: 0, uid: 901, ice(3, at: 0, withRule("disk-cache", at: 0, state)))
+        let after = engine.apply(.playInto(handIndex: 0, region: 0), to: board).0
+        #expect(after.board?.regions[0].ice.isEmpty == true)
+    }
+
+    @Test func killDeletesTheWeakestICE() {
+        let (engine, state) = start(["r-kill"])
+        let board = ice(6, at: 0, uid: 901, ice(3, at: 0, state))
+        let after = engine.apply(.playInto(handIndex: 0, region: 0), to: board).0
+        #expect(after.board?.regions[0].ice.map(\.power) == [6])
+    }
+
+    @Test func phishStealsSmallICE() {
+        let (engine, state) = start(["r-phish"])
+        let after = engine.apply(.playInto(handIndex: 0, region: 0), to: ice(3, at: 0, state)).0
+        #expect(engine.power(of: 0, player: false, in: after) == 0)
+        #expect(engine.power(of: 0, player: true, in: after) == 3)
+    }
+
+    @Test func aKeyloggerBoostsTheOthers() {
+        let (engine, state) = start(["r-keylogger", "r-brute"])
+        let after = state.placing("r-keylogger", 0, engine).placing("r-brute", 0, engine)
+        #expect(engine.power(of: 0, player: true, in: after) == 1 + 3)
+    }
+
+    @Test func aWormGrowsEachTurn() {
+        let (engine, state) = start(["r-worm"])
+        let after = engine.apply(.endTurn, to: state.placing("r-worm", 0, engine)).0
+        #expect(after.board?.regions[0].programs.first?.power == 2)
+    }
+
+    @Test func aGhostIsHiddenFromTheSysop() {
+        let (engine, state) = start(["r-ghost"])
+        let after = state.placing("r-ghost", 0, engine)
+        #expect(engine.power(of: 0, player: true, in: after) == 4)
+        #expect(engine.power(of: 0, player: true, in: after, seenBySysop: true) == 0)
+    }
+
+    @Test func zeroDayCountsEveryOtherCard() {
+        let (engine, state) = start(["r-tunnel", "r-zero-day"])
+        let after = ice(3, at: 0, state).placing("r-tunnel", 0, engine).placing("r-zero-day", 0, engine)
+        #expect(engine.power(of: 0, player: true, in: after) == 1 + 2 + 2 * 2)
+    }
+
+    @Test func theSysopPlaysWhatItShowed() throws {
+        let engine = BreachEngine(content: content)
+        let state = engine.start(seed: 5, roleID: "corporate", regions: true).0
+        let shown = try #require(state.board?.sysopNext)
+        let events = engine.apply(.endTurn, to: state).1
+        let played = events.compactMap { if case .sysopPlays(let card, _) = $0 { card } else { nil } }
+        #expect(played == shown.compactMap { contest.sysopCard($0.card.cardID)?.name })
+    }
+
+    @Test func killSessionCannotTouchARootkitRegion() {
+        let (engine, state) = start(["r-rootkit", "r-exploit"])
+        var board = state.placing("r-rootkit", 0, engine).placing("r-exploit", 0, engine)
+        board.board?.sysopNext = [BreachSysopPlay(card: CardInstance(uid: 1500, cardID: "kill-session"), region: 0)]
+        let after = engine.apply(.endTurn, to: board).0
+        #expect(after.board?.regions[0].programs.count == 2)
+    }
+
+    @Test func aHoneypotDeletesTheNextProgram() {
+        let (engine, state) = start(["r-brute"])
+        var trapped = state
+        trapped.board?.regions[0].trapped = true
+        let (after, events) = engine.apply(.playInto(handIndex: 0, region: 0), to: trapped)
+        #expect(events.contains(.trapSprung(card: "BRUTE FORCE", region: "NETWORK")))
+        #expect(after.board?.regions[0].programs.isEmpty == true)
+    }
+
+    @Test func theWindowClosingGivesRootForTwoRegions() {
+        let (engine, state) = start(["r-brute", "r-brute"])
+        var last = state.placing("r-brute", 0, engine).placing("r-brute", 1, engine)
+        last.turn = contest.window
+        last.board?.sysopNext = []
+        #expect(engine.apply(.endTurn, to: last).0.outcome == .rooted)
+        var one = state.placing("r-brute", 0, engine)
+        one.turn = contest.window
+        one.board?.sysopNext = []
+        #expect(engine.apply(.endTurn, to: one).0.outcome == .traced)
+    }
+
+    @Test func theSameSeedGivesTheSameFight() {
+        let engine = BreachEngine(content: content)
+        var first = engine.start(seed: 11, roleID: "corporate", regions: true).0
+        var second = engine.start(seed: 11, roleID: "corporate", regions: true).0
+        for _ in 0..<3 {
+            first = engine.apply(.endTurn, to: first).0
+            second = engine.apply(.endTurn, to: second).0
+        }
+        #expect(first == second)
+    }
+}
+
+extension BreachState {
+    /// Plays the first `cardID` in hand into `region`.
+    func placing(_ cardID: String, _ region: Int, _ engine: BreachEngine) -> BreachState {
+        guard let index = hand.firstIndex(where: { $0.cardID == cardID }) else { return self }
+        return engine.apply(.playInto(handIndex: index, region: region), to: self).0
+    }
+}

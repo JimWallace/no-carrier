@@ -1484,4 +1484,16 @@ several play styles ([addendum 05](addendum-05-region-breach.md)).
   Godot's `--deck` starts a run with a chosen deck, for testing and
   recording. The four are too strong (a corporate host goes from 3% to
   75% with them); tuning comes next.
+- **The region breach becomes a contest** (the maintainer, after the
+  second video: the regions' rules were not obvious, the sysop felt like
+  background, and all cards felt the same). Locks are gone: each region is
+  a fight between your programs and the sysop's ICE, and the higher power
+  holds it. The sysop is a second player with its own deck, hand, energy
+  and rig (`sysopRigs`, per role, to scale difficulty), and shows its next
+  moves before you commit. Cards carry a power and one ability (ON PLAY,
+  ONGOING, EACH TURN, HIDDEN, FINISHER). One rule per region, revealed a
+  turn at a time, with a preview on every region when a card is picked
+  up. Ambient feeds dim; words that mean nothing to the player go. The
+  rules are in `BreachEngine+Contest.swift` and `+Sysop.swift`; the chain
+  breach's code is back to what it was.
 

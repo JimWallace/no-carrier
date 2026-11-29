@@ -34,17 +34,14 @@ public struct BreachCard: Codable, Sendable, Equatable {
     public var social: Bool?
     /// It keeps running in RAM after it is played.
     public var daemon: BreachDaemonSpec?
-    /// What it does to the regions' locks in the region breach (addendum
-    /// 05). The chain ignores it.
-    public var hits: [BreachHit]?
-    /// Each hit is this much bigger for every region already held (region
-    /// breach).
-    public var bonusPerHeld: Int?
+    /// Its power in the region breach (addendum 05). The chain ignores it.
+    public var power: Int?
+    /// Its one ability in the region breach.
+    public var ability: BreachAbility?
     /// How it looks on the wire in a frontend. No rule reads it.
     public var net: BreachNetPattern?
 
     public var needed: [String] { needs ?? [] }
-    public var regionHits: [BreachHit] { hits ?? [] }
     public var neededTags: [String] { needsTags ?? [] }
     public var oneOfTags: [String] { anyTags ?? [] }
     public var neededOwned: Int { needsOwned ?? 0 }
@@ -63,13 +60,6 @@ public struct BreachDaemonSpec: Codable, Sendable, Equatable {
     public var chipPerTurn: Int?
     public var afterTurns: Int?
     public var gives: [String]?
-    /// Region breach: these hits land at every end of turn while it runs.
-    public var hitsPerTurn: [BreachHit]?
-    /// Region breach: while it runs, the sysop cannot take a region back.
-    public var guardsRegions: Bool?
-
-    public var isGuard: Bool { guardsRegions ?? false }
-    public var turnHits: [BreachHit] { hitsPerTurn ?? [] }
 }
 
 /// A program running in RAM, and the turns it has left to wait.

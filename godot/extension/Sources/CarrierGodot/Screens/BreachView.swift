@@ -8,6 +8,8 @@ import SwiftGodot
 enum BreachView {
     enum Input {
         case card(Int)
+        /// Region breach: a click on a region.
+        case region(Int)
         case end
         case jackOut
     }
@@ -36,12 +38,15 @@ enum BreachView {
         var password = ProgressBar()
         var passwordLabel = Label()
         var running = Control()
-        /// The region breach's panels and lock bars, in screen order.
-        var regions: [(name: String, panel: Control, bar: ProgressBar)] = []
-        var window = Control()
         /// The rig panels' lines, for the console to type out.
         var rigRows: [BreachRigPanels.Row] = []
         var serverRows: [BreachRigPanels.Row] = []
+        /// Region breach: each region's panel, each card on the board by
+        /// uid, the window row and the sysop's rig.
+        var regions: [(name: String, panel: Control)] = []
+        var units: [(uid: Int, view: Control)] = []
+        var window = Control()
+        var sysopRig = Control()
 
         var ambient: AmbientView.Refs? {
             AmbientView.refs(tty: ttyLines, syslog: syslogLines, wire: wireLines)
@@ -110,6 +115,7 @@ enum BreachView {
         column.addChild(node: BreachRigPanels.player(play, refs: refs))
         let tty = AmbientView.feed(title: "TTY0  YOUR TERMINAL", lines: 16, minimumLines: 3)
         refs.ttyLines = tty.labels
+        if play.state.board != nil { tty.panel.modulate = ambientDim }
         column.addChild(node: tty.panel)
         return column
     }
@@ -117,7 +123,7 @@ enum BreachView {
     /// The access held as chips, the depths as stages with their prizes,
     /// and JACK OUT with what it would keep.
     private static func chain(_ play: BreachPlay, refs: Refs, input: @escaping (Input) -> Void) -> Control {
-        if play.engine.isRegionBreach(play.state) { return regions(play, refs: refs, input: input) }
+        if play.state.board != nil { return regions(play, refs: refs, input: input) }
         let state = play.state
         let content = play.content
         let depth = play.engine.depth(state)
@@ -179,14 +185,14 @@ enum BreachView {
         column.addChild(node: stages)
         column.addChild(node: passwordMeter(play, refs: refs))
 
-        column.addChild(node: jackOut(play, refs: refs, input: input))
+        column.addChild(node: jackOutButton(play, refs: refs, input: input))
         column.addChild(node: Phosphor.spacer())
         column.addChild(node: AmbientView.wire(&refs.wireLines))
         return column
     }
 
     /// JACK OUT, with what it would keep.
-    static func jackOut(_ play: BreachPlay, refs: Refs, input: @escaping (Input) -> Void) -> Control {
+    static func jackOutButton(_ play: BreachPlay, refs: Refs, input: @escaping (Input) -> Void) -> Control {
         let prize = play.engine.prize(of: play.state)
         let jack = Phosphor.button(prize.map { "JACK OUT WITH \($0.name)" } ?? "JACK OUT EMPTY-HANDED") {
             input(.jackOut)
@@ -204,6 +210,7 @@ enum BreachView {
 
     /// The server's side: its rig, the sysop's next move, and its log.
     private static func serverSide(_ play: BreachPlay, refs: Refs) -> Control {
+        if play.state.board != nil { return sysopSide(play, refs: refs) }
         let state = play.state
         let column = Phosphor.vbox(separation: 10)
         column.customMinimumSize = Vector2(x: 320, y: 0)
@@ -233,13 +240,18 @@ enum BreachView {
     }
 
     /// A hand card as the hand shows it.
-    static func model(_ play: BreachPlay, card: BreachCard) -> BreachCardView.Model {
+    static func model(_ play: BreachPlay, card: BreachCard, selected: Bool = false) -> BreachCardView.Model {
         let state = play.state
+        guard state.board != nil else {
+            return BreachCardView.Model(
+                card: card, rules: play.engine.rules(card),
+                refusal: state.isOver ? nil : play.engine.refusal(card, in: state)?.label,
+                gamble: play.engine.gamble(card, in: state))
+        }
+        let rules = play.engine.regionRules(card)
         return BreachCardView.Model(
-            card: card,
-            rules: play.engine.isRegionBreach(state) ? play.engine.regionRules(card) : play.engine.rules(card),
-            refusal: state.isOver ? nil : play.engine.refusal(card, in: state)?.label,
-            gamble: play.engine.gamble(card, in: state))
+            card: card, rules: selected ? "PICKED UP: CLICK A REGION. " + rules : rules,
+            refusal: state.isOver ? nil : play.engine.contestRefusal(card, in: state)?.label)
     }
 
     /// The hand as `HandLayer` shows it: each card's face, and the piles.
@@ -247,7 +259,8 @@ enum BreachView {
         let state = play.state
         let cards: [HandLayer.Deck.Card] = state.hand.compactMap { instance in
             guard let card = play.content.card(instance.cardID) else { return nil }
-            let model = model(play, card: card)
+            let selected = play.selectedCard.map { state.hand[safe: $0]?.uid == instance.uid } ?? false
+            let model = model(play, card: card, selected: selected)
             let look = [model.refusal ?? "", model.rules, model.gamble.joined(separator: ",")]
             return HandLayer.Deck.Card(uid: instance.uid, look: look.joined(separator: "|")) {
                 BreachCardView.make(model) {}
@@ -282,8 +295,8 @@ enum BreachView {
         end.customMinimumSize = Vector2(x: 170, y: 56)
         end.addThemeFontSizeOverride(name: "font_size", fontSize: 20)
         end.tooltipText =
-            play.engine.isRegionBreach(state)
-            ? "KEEP THE HAND. THE SYSOP'S CLOCK MOVES. DRAW ONE CARD."
+            state.board != nil
+            ? "THE SYSOP PLAYS WHAT IT SHOWED. YOU KEEP YOUR HAND AND DRAW ONE."
             : "DISCARD THE HAND. THE SYSOP'S CLOCK MOVES. DRAW A NEW HAND."
         refs.endTurn = end
         buttons.addChild(node: end)

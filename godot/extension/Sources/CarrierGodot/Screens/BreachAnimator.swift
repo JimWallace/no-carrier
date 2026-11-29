@@ -17,8 +17,6 @@ enum BreachAnimator {
         var launch: CardFX.Launch?
         /// The turn that END TURN just ended, if the action was END TURN.
         var endedTurn: Int?
-        /// The region breach's locks before the action.
-        var regionLeft: [Int]?
     }
 
     /// Hides what the events will reveal, before the first frame shows it.
@@ -34,12 +32,8 @@ enum BreachAnimator {
             case .reachedDepth(let depth, _): depths.append(depth)
             case .fizzled, .sysopActs: noisy = true
             case .chipped: refs.password.value = Double(before.password)
-            case .regionHit(let region, _, _, _):
-                if let index = refs.regions.firstIndex(where: { $0.name == region }),
-                    let left = before.regionLeft?[safe: index]
-                {
-                    refs.regions[index].bar.value = Double(left)
-                }
+            case .programRun(let uid, _, _, _), .iceUp(let uid, _, _, _):
+                for unit in refs.units where unit.uid == uid { unit.view.modulate = CrackAnimator.clear }
             default: break
             }
         }
@@ -86,8 +80,8 @@ enum BreachAnimator {
                 let chip = refs.chips.first { gained.contains(play.content.label(access: $0.id)) }
                 return (chip?.view, .hit)
             case .chipped, .primed: return (refs.password, .chip)
-            case .regionHit(let region, _, _, _):
-                return (refs.regions.first { $0.name == region }?.bar, .chip)
+            case .programRun(_, _, let region, _), .trapSprung(_, let region):
+                return (refs.regions.first { $0.name == region }?.panel, .hit)
             case .installed: return (refs.running, .install)
             case .revealed: return (refs.properties, .hit)
             case .pivoted: return (refs.alarmBar, .hit)

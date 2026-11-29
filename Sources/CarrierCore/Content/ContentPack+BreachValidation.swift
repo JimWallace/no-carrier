@@ -46,7 +46,7 @@ extension ContentPack {
             check(card.neededTags + card.oneOfTags, in: tags, field: field)
             let acts =
                 !card.given.isEmpty || card.isReveal || card.chips || card.isPrimer || card.isPivot
-                || card.daemon != nil || !card.regionHits.isEmpty
+                || card.daemon != nil || card.power != nil
             if !acts {
                 errors.append(.invalidValue(field: field, reason: "a program must do something"))
             }
@@ -63,7 +63,7 @@ extension ContentPack {
             errors.append(.unknownCard(id: id, referencedBy: "breach.starterDeck"))
         }
         errors += validateBreachRun(breach)
-        errors += validateBreachRegions(breach)
+        errors += validateBreachContest(breach)
         if breach.prizes.isEmpty { errors.append(.emptyList(field: "breach.prizes")) }
         if breach.starterDeck.isEmpty { errors.append(.emptyList(field: "breach.starterDeck")) }
         if breach.energy < 1 || breach.handSize < 1 || breach.ram < 1 || breach.loudAlarm < 0
@@ -149,43 +149,46 @@ extension ContentPack {
         return errors
     }
 
-    /// The region breach (addendum 05): each region's access exists, every
-    /// card's hits name a region, and the window can be won.
-    func validateBreachRegions(_ breach: BreachContent) -> [ContentError] {
-        guard let regions = breach.regions else { return [] }
+    /// The region breach (addendum 05): its decks name cards that exist and
+    /// have power, each sysop rig names a role and real sysop cards, and the
+    /// numbers can be played.
+    func validateBreachContest(_ breach: BreachContent) -> [ContentError] {
+        guard let contest = breach.regions else { return [] }
         var errors: [ContentError] = []
-        let ids = regions.list.map(\.id)
-        errors += duplicates(ids, kind: "breach region")
-        for region in regions.list where breach.accessDefinition(region.access) == nil {
-            errors.append(
-                .invalidValue(field: "breach.regions.\(region.id)", reason: "\"\(region.access)\" does not exist"))
+        let field = "breach.regions"
+        errors += duplicates(contest.rules.map(\.id), kind: "region rule")
+        errors += duplicates(contest.sysopCards.map(\.id), kind: "sysop card")
+        for id in contest.starterDeck + contest.pool where breach.card(id)?.power == nil {
+            errors.append(.invalidValue(field: field, reason: "\"\(id)\" is not a card with power"))
+        }
+        for rig in contest.sysopRigs {
+            if breach.role(rig.role) == nil {
+                errors.append(.invalidValue(field: field, reason: "sysop rig role \"\(rig.role)\" does not exist"))
+            }
+            for id in rig.deck where contest.sysopCard(id) == nil {
+                errors.append(.invalidValue(field: field, reason: "sysop card \"\(id)\" does not exist"))
+            }
+            if rig.startEnergy < 0 || rig.maxEnergy < rig.startEnergy {
+                errors.append(.invalidValue(field: field, reason: "sysop rig \(rig.role): energy must ramp up"))
+            }
+        }
+        for role in breach.roles where contest.sysopRig(role.id) == nil {
+            errors.append(.invalidValue(field: field, reason: "no sysop rig for role \"\(role.id)\""))
         }
         let engine = BreachEngine(content: breach)
-        if regions.pool.isEmpty { errors.append(.emptyList(field: "breach.regions.pool")) }
-        for id in regions.pool where breach.card(id) == nil {
-            errors.append(.unknownCard(id: id, referencedBy: "breach.regions.pool"))
-        }
-        for card in breach.cards {
-            if engine.regionRules(card).split(separator: " ").count > 10 {
-                errors.append(
-                    .invalidValue(field: "breach.cards.\(card.id)", reason: "its region text is over ten words"))
-            }
-            for hit in card.regionHits + (card.daemon?.turnHits ?? []) where !ids.contains(hit.region) || hit.amount < 1
-            {
-                errors.append(
-                    .invalidValue(field: "breach.cards.\(card.id)", reason: "a hit on \"\(hit.region)\" is not valid"))
+        for card in breach.cards where card.power != nil {
+            if engine.regionRules(card).split(separator: " ").count > 12 {
+                errors.append(.invalidValue(field: "breach.cards.\(card.id)", reason: "its text is over twelve words"))
             }
         }
-        if regions.openingHand < 0 || regions.drawPerTurn < 0 || regions.maxHand < 1
-            || regions.maxHand < regions.openingHand + regions.drawPerTurn || regions.startEnergy < 1
-            || regions.maxEnergy < regions.startEnergy
+        if contest.window < 1 || contest.hold < 1 || contest.hold > contest.regions.count
+            || contest.rules.count < contest.regions.count || contest.openingHand < 0 || contest.drawPerTurn < 0
+            || contest.maxHand < contest.openingHand + contest.drawPerTurn || contest.startEnergy < 1
+            || contest.maxEnergy < contest.startEnergy
         {
-            errors.append(
-                .invalidValue(field: "breach.regions", reason: "the hand and energy numbers must be playable"))
+            errors.append(.invalidValue(field: field, reason: "the window, hand and energy numbers must be playable"))
         }
-        if regions.window < 1 || regions.hold < 1 || regions.hold > regions.list.count {
-            errors.append(.invalidValue(field: "breach.regions", reason: "window and hold must be winnable"))
-        }
+        if contest.pool.isEmpty { errors.append(.emptyList(field: "breach.regions.pool")) }
         return errors
     }
 }

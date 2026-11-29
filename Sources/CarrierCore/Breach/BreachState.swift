@@ -35,11 +35,8 @@ public struct BreachState: Codable, Sendable, Equatable {
     /// The deepest depth reached: what the player has learned of the
     /// server stays learned when access is lost.
     public internal(set) var deepest = 0
-    /// The region breach (addendum 05): what is left of each region's lock,
-    /// in `BreachRegions.list` order, and what it started at. Nil in the
-    /// chain. ACCOUNTS mirrors the password meter.
-    public internal(set) var regionLeft: [Int]?
-    public internal(set) var regionMax: [Int]?
+    /// The region breach's board (addendum 05). Nil in the chain.
+    public internal(set) var board: BreachBoard?
     var rng: Xoshiro256StarStar
 
     public var isOver: Bool { outcome != nil }

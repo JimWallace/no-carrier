@@ -30,6 +30,9 @@ public struct BreachEngine: Sendable {
         seed: UInt64, roleID: String, deck: [String]? = nil, owned: Int? = nil, regions: Bool = false,
         rig: (BreachServer) -> BreachServerRig? = { _ in nil }
     ) -> (BreachState, [BreachEvent]) {
+        if regions, content.regions != nil {
+            return startContest(seed: seed, roleID: roleID, deck: deck, owned: owned, rig: rig)
+        }
         var rng = Xoshiro256StarStar(seed: Seed.derive(seed, "breach"))
         var server = generate(roleID: roleID, owned: owned, rng: &rng)
         server.rig = rig(server)
@@ -39,7 +42,6 @@ public struct BreachEngine: Sendable {
         let password = server.has("policy:weak") ? content.password.weak : content.password.strong
         var state = BreachState(
             seed: seed, server: server, known: known, drawPile: cards, password: password, rng: rng)
-        if regions { startRegions(&state) }
         let roleName = content.role(roleID)?.name ?? roleID.uppercased()
         var events: [BreachEvent] = [.started(server: server.name, role: roleName)]
         plan(&state, &events)
@@ -49,7 +51,7 @@ public struct BreachEngine: Sendable {
 
     /// The server's OS from the role, some of its services, a roll for its
     /// password policy and kernel, and its owned neighbours.
-    private func generate(roleID: String, owned: Int?, rng: inout Xoshiro256StarStar) -> BreachServer {
+    func generate(roleID: String, owned: Int?, rng: inout Xoshiro256StarStar) -> BreachServer {
         guard let role = content.role(roleID), let osID = rng.pick(role.osFamilies), let os = content.os(osID) else {
             return BreachServer(roleID: roleID, name: "UNKNOWN", osID: "", tags: [])
         }
@@ -71,6 +73,7 @@ public struct BreachEngine: Sendable {
     // MARK: - Actions
 
     public func apply(_ action: BreachAction, to state: BreachState) -> (BreachState, [BreachEvent]) {
+        if state.board != nil { return applyContest(action, to: state) }
         if let reason = rejection(of: action, in: state) {
             return (state, [.rejected(reason)])
         }
@@ -86,6 +89,8 @@ public struct BreachEngine: Sendable {
             next.outcome = .jackedOut(depth: depth)
             events.append(.ended(.jackedOut(depth: depth), prize: prize(of: next)?.name))
             finish(&next, &events)
+        case .playInto:
+            break
         }
         return (next, events)
     }
@@ -103,6 +108,7 @@ public struct BreachEngine: Sendable {
     /// Why `action` cannot run in `state`, or nil when it can.
     public func rejection(of action: BreachAction, in state: BreachState) -> BreachRejectReason? {
         guard !state.isOver else { return .over }
+        if state.board != nil { return contestRejection(of: action, in: state) }
         switch action {
         case .play(let index):
             guard state.hand.indices.contains(index), let card = content.card(state.hand[index].cardID) else {
@@ -111,6 +117,8 @@ public struct BreachEngine: Sendable {
             return refusal(card, in: state)
         case .endTurn, .jackOut:
             return nil
+        case .playInto:
+            return .noSuchCard
         }
     }
 
@@ -123,8 +131,7 @@ public struct BreachEngine: Sendable {
             return .wrongSystem
         }
         guard state.server.ownedNeighbours >= card.neededOwned else { return .needsOwned }
-        // The region breach has no chain: any region can be hit first.
-        guard isRegionBreach(state) || card.needed.allSatisfy(state.access.contains) else { return .missingAccess }
+        guard card.needed.allSatisfy(state.access.contains) else { return .missingAccess }
         if (card.needsPrimed ?? false) && !state.primed { return .needsSetup }
         if card.daemon != nil && state.daemons.count >= content.ram { return .ramFull }
         guard state.energy >= card.cost else { return .noEnergy }
@@ -133,7 +140,6 @@ public struct BreachEngine: Sendable {
 
     /// Whether running `card` now could change anything.
     private func gains(_ card: BreachCard, in state: BreachState) -> Bool {
-        if isRegionBreach(state) { return regionGains(card, in: state) }
         if card.isReveal { return state.server.tags.contains { !state.known.contains($0) } }
         if card.isPivot { return !state.halfLoud }
         if card.isPrimer { return !state.primed && !state.access.contains("shell") }
@@ -146,7 +152,8 @@ public struct BreachEngine: Sendable {
 
     /// The deepest access held: 0 before a foothold.
     public func depth(_ state: BreachState) -> Int {
-        state.access.compactMap { content.accessDefinition($0)?.depth }.max() ?? 0
+        if state.board != nil { return heldRegions(state).count }
+        return state.access.compactMap { content.accessDefinition($0)?.depth }.max() ?? 0
     }
 
     public func status(_ tag: String, in state: BreachState) -> TagStatus {
@@ -291,9 +298,7 @@ public struct BreachEngine: Sendable {
             checkAlarm(&state, &events)
             return
         }
-        // In the region breach a region's access comes only from breaking its
-        // lock; a program still gives the rest (FILES, HASHES).
-        let gained = card.given.filter { !state.access.contains($0) && !regionGuards($0, in: state) }
+        let gained = card.given.filter { !state.access.contains($0) }
         state.access += gained
         if card.isSocial && gained.contains("login") { state.socialLogin = true }
         events.append(.ran(card: card.name, gained: gained.map { content.label(access: $0) }, alarm: state.alarm))
@@ -309,8 +314,6 @@ public struct BreachEngine: Sendable {
         }
         let chip = (card.chip ?? 0) + (card.chipPerOwned ?? 0) * state.server.ownedNeighbours
         if chip > 0 { self.chip(chip, by: card.name, &state, &events) }
-        // A daemon that waits breaks its locks when its time is up, not now.
-        if isRegionBreach(state) && card.daemon?.afterTurns == nil { hitRegions(card, &state, &events) }
         if card.daemon != nil {
             state.daemons.append(BreachDaemon(card: instance, turnsLeft: card.daemon?.afterTurns))
             events.append(.installed(card: card.name))
@@ -322,21 +325,19 @@ public struct BreachEngine: Sendable {
     }
 
     /// Takes strength off the password; at nothing, it gives LOGIN.
-    func chip(_ amount: Int, by name: String, _ state: inout BreachState, _ events: inout [BreachEvent]) {
+    private func chip(_ amount: Int, by name: String, _ state: inout BreachState, _ events: inout [BreachEvent]) {
         guard !state.access.contains("login") else { return }
         state.password = max(0, state.password - amount)
         events.append(.chipped(by: name, amount: amount, left: passwordLeft(state)))
-        syncPasswordRegion(&state)
         if state.password == 0 {
             state.access.append("login")
             events.append(.passwordCracked)
-            if let region = passwordRegion(state) { events.append(.regionTaken(region: region.name)) }
         }
     }
 
     /// A new depth: its prize, banked if it banks, the sysop takes notice;
     /// the bottom of the chain ends the breach.
-    func reached(from before: Int, _ state: inout BreachState, _ events: inout [BreachEvent]) {
+    private func reached(from before: Int, _ state: inout BreachState, _ events: inout [BreachEvent]) {
         let now = depth(state)
         guard now > before, !state.isOver else { return }
         learn(upTo: now, &state, &events)
@@ -374,9 +375,7 @@ public struct BreachEngine: Sendable {
     /// move that is due.
     private func escalate(above before: Int, _ state: inout BreachState, _ events: inout [BreachEvent]) {
         let depth = depth(state)
-        let woken = content.sysop.intents.filter {
-            $0.minDepth > before && $0.minDepth <= depth && sysopMoveMatters($0, in: state)
-        }
+        let woken = content.sysop.intents.filter { $0.minDepth > before && $0.minDepth <= depth }
         guard let intent = state.rng.pick(woken) else { return }
         state.sysopPlan = intent
         events.append(.sysopPlans(intent.label, inTurns: state.sysopIn))
@@ -395,14 +394,11 @@ public struct BreachEngine: Sendable {
     }
 
     private func endTurn(_ state: inout BreachState, _ events: inout [BreachEvent]) {
-        // The whole hand goes, so the deck cycles every turn or two; the
-        // region breach keeps it.
-        if !isRegionBreach(state) {
-            let count = state.hand.count
-            state.discardPile += state.hand
-            state.hand = []
-            events.append(.handDiscarded(count: count))
-        }
+        // The whole hand goes, so the deck cycles every turn or two.
+        let count = state.hand.count
+        state.discardPile += state.hand
+        state.hand = []
+        events.append(.handDiscarded(count: count))
         runDaemons(&state, &events)
         guard !state.isOver else { return }
         state.primed = false
@@ -415,10 +411,6 @@ public struct BreachEngine: Sendable {
             guard !state.isOver else { return }
             plan(&state, &events)
         }
-        if windowCloses(state) {
-            closeWindow(&state, &events)
-            return
-        }
         startTurn(&state, &events)
     }
 
@@ -429,7 +421,6 @@ public struct BreachEngine: Sendable {
         for var daemon in state.daemons {
             guard !state.isOver, let card = content.card(daemon.cardID), let spec = card.daemon else { continue }
             var done = false
-            if isRegionBreach(state) && !spec.turnHits.isEmpty { hitRegions(spec.turnHits, by: card, &state, &events) }
             if let chip = spec.chipPerTurn {
                 self.chip(chip, by: card.name, &state, &events)
                 done = state.access.contains("login")
@@ -439,20 +430,6 @@ public struct BreachEngine: Sendable {
                 if turns <= 1 {
                     // Its time is up: it gives what it holds, or, with its access gone, unloads.
                     let before = depth(state)
-                    if isRegionBreach(state) {
-                        // Its time is up: it breaks the locks it was waiting on.
-                        let heldBefore = heldRegions(state)
-                        var hits: [BreachEvent] = []
-                        hitRegions(card, &state, &hits)
-                        let broken = heldRegions(state).filter { !heldBefore.contains($0) }
-                        let hitNames = hits.compactMap {
-                            if case .regionHit(let region, _, _, _) = $0 { region } else { nil }
-                        }
-                        events.append(.daemonFired(card: card.name, gained: broken.isEmpty ? hitNames : broken))
-                        events += hits
-                        state.discardPile.append(daemon.card)
-                        continue
-                    }
                     let ready = card.needed.allSatisfy(state.access.contains)
                     let gained = ready ? (spec.gives ?? []).filter { !state.access.contains($0) } : []
                     state.access += gained
@@ -468,12 +445,10 @@ public struct BreachEngine: Sendable {
 
     private func act(_ intent: BreachIntent, _ state: inout BreachState, _ events: inout [BreachEvent]) {
         state.alarm += intent.alarm ?? 0
-        let guarded = guardedAccess(intent, in: state)
-        let removed = (intent.removes ?? []).filter { state.access.contains($0) && !guarded.contains($0) }
+        let removed = (intent.removes ?? []).filter(state.access.contains)
         state.access.removeAll { removed.contains($0) }
         // A new password: the meter is full again.
         if intent.resetsPassword ?? false { state.password = state.passwordMax }
-        let lost = resetRegions(removed, &state)
         if let from = intent.patches, let into = intent.to, let index = state.server.tags.firstIndex(of: from) {
             state.server.tags[index] = into
             // The player learns of the patch only if they knew the old
@@ -481,13 +456,6 @@ public struct BreachEngine: Sendable {
             if let known = state.known.firstIndex(of: from) { state.known[known] = into }
         }
         events.append(.sysopActs(intent.label, removed: removed.map { content.label(access: $0) }, alarm: state.alarm))
-        for region in lost { events.append(.regionLost(region: region)) }
-        if let guardian = guardName(state) {
-            for access in guarded {
-                guard let region = regionList.first(where: { $0.access == access }) else { continue }
-                events.append(.regionGuarded(region: region.name, by: guardian))
-            }
-        }
     }
 
     /// The sysop's next move, from those the depth has woken; and its clock
@@ -495,7 +463,7 @@ public struct BreachEngine: Sendable {
     private func plan(_ state: inout BreachState, _ events: inout [BreachEvent]) {
         let depth = depth(state)
         let woken = content.sysop.intents.filter { $0.minDepth <= depth }
-        let harsh = woken.filter { $0.minDepth > 0 && sysopMoveMatters($0, in: state) }
+        let harsh = woken.filter { $0.minDepth > 0 }
         guard let intent = state.rng.pick(harsh.isEmpty ? woken : harsh) else { return }
         state.sysopPlan = intent
         state.sysopIn = max(0, (content.role(state.server.roleID)?.sysopEvery ?? 1) - 1)
@@ -504,10 +472,6 @@ public struct BreachEngine: Sendable {
 
     private func startTurn(_ state: inout BreachState, _ events: inout [BreachEvent]) {
         state.turn += 1
-        if isRegionBreach(state) {
-            startRegionTurn(&state, &events)
-            return
-        }
         state.energy = content.energy
         events.append(.turnStarted(turn: state.turn, energy: state.energy))
         var drawn: [String] = []

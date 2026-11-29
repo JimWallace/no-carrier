@@ -7,6 +7,8 @@ struct BreachPlay {
     private(set) var state: BreachState
     private(set) var log: [String] = []
     private(set) var lastEvents: [BreachEvent] = []
+    /// Region breach: the hand card picked up, waiting for a region.
+    private(set) var selectedCard: Int?
 
     var content: BreachContent { engine.content }
 
@@ -28,8 +30,21 @@ struct BreachPlay {
         log += events.map(\.line)
     }
 
-    /// A click on hand card `index`: runs it.
+    /// A click on hand card `index`: runs it; in a region breach, picks it
+    /// up (or puts it down) to be dropped on a region.
     mutating func clickCard(_ index: Int) {
-        send(.play(handIndex: index))
+        guard state.board != nil else {
+            send(.play(handIndex: index))
+            return
+        }
+        selectedCard = selectedCard == index ? nil : index
+    }
+
+    /// A click on region `index` in a region breach: runs the card picked
+    /// up there.
+    mutating func clickRegion(_ index: Int) {
+        guard let card = selectedCard else { return }
+        selectedCard = nil
+        send(.playInto(handIndex: card, region: index))
     }
 }

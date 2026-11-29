@@ -1,104 +1,123 @@
 # NO CARRIER — Addendum 05: The Region Breach
 
 > Status: **spike built** (`--mode regions` in Godot). The maintainer's
-> direction, 2026-11-29: keep the breach's look and the idea of hacking
-> the server, change how the cards play; take from games that score lanes
-> or locations, with three regions and a win in two of them. Aims:
-> emergent complexity, small hands of cards whose impact shows on the
-> server, and room for several play styles. It sits beside the chain
-> breach (addendum 04), which is unchanged.
+> direction, 2026-11-29: keep the breach's look and the idea of hacking a
+> server; play it like a card game with locations, with three regions and
+> a win in two. Second pass, the same day, after the first video: the
+> regions' rules must be obvious and tied to the cards, the sysop must be
+> a visible adversary fighting over each region, every card must do
+> something different on the board, and no word stays on screen unless it
+> means something to the player. The chain breach (addendum 04) is
+> unchanged.
 
-## 1. The idea
+## 1. The fight
 
-The server is three **regions**, side by side. Each has a **lock**.
-Programs hit a lock; at 0 the region is the player's. The sysop takes
-regions back, and a lock taken back is whole again. The **connection
-window** is 6 turns: when it closes, holding **2 of 3** gives ROOT, and
-fewer drops the line with only what was banked. JACK OUT at any time
-keeps the prize of the deepest region held, as in the chain.
+The server is three regions: NETWORK, ACCOUNTS, SYSTEM. Each is a fight
+between **your programs** and **the sysop's ICE**. The side with more power
+holds the region; the sysop holds a tie. When the **connection window**
+(6 turns) closes, holding **2 of 3** gives ROOT; fewer, and the line drops
+with only what was banked. JACK OUT keeps the prize for the number of
+regions held. The alarm stays the budget: a trace ends the breach.
 
-| Region | Access held | Lock | Prize while held | The server's say |
-|---|---|---|---|---|
-| NETWORK | FOOTHOLD | 4 | RECON (banked) | its services decide which tools work |
-| ACCOUNTS | LOGIN | the password meter: 6 weak, 18 strong | CREDENTIALS | the hidden policy |
-| SYSTEM | SHELL | 6, or 10 on a patched kernel | DATA | the hidden kernel |
+## 2. Your side
 
-## 2. What changes from the chain
+- **The draw.** 3 cards to start, 1 a turn, the hand kept, no reshuffle.
+  The 10-card starter shows 9 of its cards in a breach. Energy ramps from
+  1 to 6.
+- **A card is a program with a power and at most one ability.** Pick it
+  up, see what it would do in each region, and drop it on one.
 
-- **The deck is seen about once** (the maintainer's direction, as in a
-  card game with locations): 3 cards to start, 1 drawn each turn, the hand
-  kept between turns, no reshuffle. The 10-card starter shows 9 of its
-  cards in a breach. Energy ramps: 1 on turn 1, up to 6. All in
-  `regions` in `breach.json`.
-- **No order.** A program's `needs` (access) do not apply: any region can
-  be hit first. Server properties (`needsTags`, `anyTags`), owned
-  neighbours and the OVERFLOW-then-PAYLOAD setup still do.
-- **Programs hit locks** (`hits` in `breach.json`): PORT KNOCK NETWORK -4,
-  PAYLOAD SYSTEM -6, KERNEL EXPLOIT SYSTEM -10, and so on. Password
-  chippers hit ACCOUNTS, which is the password meter. A region's access
-  comes only from breaking its lock; a program still gives the rest
-  (FILES, HASHES). No program gives ROOT: only the window does.
-- **WAIT FOR ADMIN** breaks SYSTEM when its 3 turns are up, if it still
-  runs.
-- **The sysop aims at regions.** CLOSES A PORT takes NETWORK, ROTATES
-  PASSWORDS takes ACCOUNTS, KILLS YOUR SESSION takes SYSTEM, PATCHES THE
-  KERNEL makes SYSTEM's lock harder the next time it resets. It does not
-  plan a move against a region the player does not hold. Its telegraph
-  shows on the region it aims at.
-- **The alarm is the budget.** Every LOUD point still costs 7 alarm, and
-  a trace still ends the breach. With 6 turns and the sysop retaking
-  regions, the player cannot fight for all three: choosing which two is
-  the game.
-
-## 3. Cards built for regions
-
-The maintainer, 2026-11-29: cards should feel unique and powerful. A first
-four, each changing what the board does rather than adding a number. They
-are offered only after a region breach (`regions.pool`).
-
-| Card | Cost | Loud | Does |
+| Card | Cost | Pwr | Ability |
 |---|---|---|---|
-| WORM | 3 | 1 | daemon: every lock you do not hold -2, every turn |
-| ROOTKIT | 4 | 0 | daemon: the sysop cannot take your regions back |
-| PRIV ESC | 2 | 1 | SYSTEM -2, +3 for every region held |
-| ZERO DAY | 5 | 0 | every lock -10 |
+| BRUTE FORCE | 1 | 2 | none: cheap and loud |
+| SSH TUNNEL | 1 | 1 | none: quiet |
+| EXPLOIT | 3 | 5 | none: big and loud |
+| WORM | 1 | 1 | EACH TURN: +1 PWR |
+| KILL -9 | 2 | 1 | ON PLAY: delete the weakest ICE here |
+| PHISH | 3 | 0 | ON PLAY: steal an ICE here of 3 PWR or less |
+| KEYLOGGER | 2 | 1 | ONGOING: your other programs here +1 |
+| ROOTKIT | 3 | 2 | ONGOING: your programs here cannot be deleted |
+| GHOST | 3 | 4 | HIDDEN: the sysop cannot see it |
+| ZERO DAY | 5 | 2 | FINISHER: +2 PWR per other card here |
 
-They answer different plans: WORM is an engine that pays across the
-window, ROOTKIT turns the sysop's pressure into alarm (it plans TRACES
-instead), PRIV ESC rewards holding early, and ZERO DAY is the top of the
-energy ramp. Two daemons fill the 2 RAM slots, so WORM and ROOTKIT
-compete. New fields: a card's `bonusPerHeld`, a daemon's `hitsPerTurn`
-and `guardsRegions`.
+ZERO DAY is a pick, not a starter card.
 
-**They are too strong as they stand.** A deck of the four with 6 starter
-cards roots a corporate host 75% of the time, against 3% for the starter.
-That is the point of showing them: the next tuning pass decides how
-powerful "powerful" is.
+## 3. The sysop's side
 
-## 4. The screen
+The sysop is a second player with **its own rig, deck and hand**, shown
+on the right where THE SERVER was. Each turn it draws, gains energy on
+its own curve, and **shows its next moves** on the regions they target
+before you commit. At the end of your turn it plays them.
 
-The breach screen is the same: the two rigs, TTY0, the NET panel, the
-sysop, SYSLOG, the hand, the soundtrack, the run and its picks. Only the
-middle changes: the window as a box per turn and HOLD 2 OF 3, then the
-three region panels (lock bar, what the server's properties say, the
-prize, HELD or LOCKED, the sysop's move if it aims there), then JACK OUT.
-A hit drops the lock bar with the number popping out of it; a broken lock
-lights the panel; a lost region flashes red.
+| Sysop card | Cost | Does |
+|---|---|---|
+| FIREWALL | 1 | ICE +3 here |
+| BLACK ICE | 3 | ICE +6 here |
+| KILL SESSION | 2 | deletes your strongest program it can see here |
+| ROTATE PASSWORDS | 2 | your programs here -2 |
+| HONEYPOT | 1 | the next card you play here is deleted |
+| TRACE | 1 | alarm +12 |
 
-## 5. First numbers, by a simple bot
+**Its rig scales difficulty** (`sysopRigs` in `breach.json`): per server
+role, its CPU, energy curve, hand, draw and deck. A kiosk's sysop has 1 to
+3 energy and mostly FIREWALLs; a corporate host's has 1 to 5 and BLACK
+ICE; a sysop root's starts at 2 with a deeper deck. A later difficulty
+layer can swap in a stronger rig with no code.
 
-A bot that plays every useful card unless it would push the alarm past
-93, with the starter deck and the draw above, over 200 seeds: kiosk 51%
-rooted, corporate host 3%, sysop root 1%. The chain's starter roots about 60% of kiosks and 4% of corporate
-hosts, so the region breach starts in the same place; the run's picks
-are meant to carry a corporate host.
+It plays where it hurts: KILL SESSION at your strongest seen program, ICE
+where you lead by little, ROTATE where you have the most programs, a
+HONEYPOT where you are behind but close. It cannot see HIDDEN programs.
 
-## 6. Open
+## 4. Region rules
 
-- Whether the sysop, retaking a region every turn on a corporate host, is
-  a fair opponent or a treadmill.
-- More region rules from the server (a slow modem caps programs, a
-  honeypot eats the first one) and cards built for regions: spread to the
-  next region, protect a held region, fight over the same lock.
-- If the region breach stays, it replaces the chain or joins contracts
-  behind a flag, and `carrier breach --sim` learns it.
+Each region has one rule, dealt from a pool per server and revealed one a
+turn (NETWORK on turn 1, ACCOUNTS on 2, SYSTEM on 3). A rule applies only
+once revealed. It shows in the region's header in big words, and a card
+picked up shows its result in each region (`PWR 5 (OPEN PORT +2)`, or
+`ONLY QUIET CARDS HERE`).
+
+| Rule | Does |
+|---|---|
+| OPEN PORT | your programs here +2 |
+| 2400 BAUD | only 2 of your programs fit here |
+| DISK CACHE | ON PLAY abilities here happen twice |
+| /VAR/LOG | cards here make 200% noise |
+| AIR GAP | only quiet cards here |
+| BASTION HOST | sysop ICE here +2 |
+
+## 5. The screen
+
+- **Middle:** the turn boxes and the goal, then the three regions. Each
+  shows its rule, the sysop's ICE and total, the sysop's next move there,
+  a tug bar, your programs and total, who holds it, and the preview of the
+  card picked up. Then JACK OUT.
+- **Left:** your rig, as a mirror of the sysop's: energy and draw.
+- **Right:** the sysop's rig: CPU and energy, hand (as card backs), deck,
+  and its next moves.
+- **Atmosphere:** TTY0, the NET panel and SYSLOG are dimmed: mood, not
+  information. HOLD FOR prizes, property readouts and lock numbers are
+  gone.
+- Every play and every sysop move plays out where it happens: the card
+  slams into its region, deleted cards flash red, steals flash bright,
+  and each sysop card is called out as it lands.
+
+## 6. First numbers
+
+A planner that keeps its two best regions ahead, with the starter deck:
+a corporate host rooted 111 of 200 seeds. Untuned.
+
+## 7. Open
+
+- The sysop's plan is fixed when it is shown. If you change the board, a
+  shown move can land on less than it aimed at (a KILL SESSION on an empty
+  region does nothing). That is the telegraph's promise; say whether it
+  feels fair.
+- The sysop's scoring weights are in Swift (`BreachEngine+Sysop.swift`),
+  as are the energy ramp step (+1 a turn) and the reveal pace (one region
+  a turn). They should move to `breach.json` with the difficulty layer.
+- Face-down sysop cards, for a little bluff.
+- More region rules, and rules drawn from the server's properties.
+- More cards per play style (engine, fortress, snowball, finisher,
+  stealth, social), toward a 35 to 40 card pool.
+- `carrier breach --sim` for the region breach, and a difficulty layer
+  over the sysop rigs.

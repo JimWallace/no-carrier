@@ -393,7 +393,10 @@ final class NoCarrierGame: Control {
         switch input {
         case .card(let index):
             breach?.clickCard(index)
-            clicked = index
+            if before.state.board == nil { clicked = index }
+        case .region(let index):
+            clicked = before.selectedCard
+            breach?.clickRegion(index)
         case .end:
             breach?.send(.endTurn)
             endedTurn = before.state.turn
@@ -410,8 +413,7 @@ final class NoCarrierGame: Control {
         redrawBreach(
             after, events: events,
             before: BreachAnimator.Before(
-                alarm: before.state.alarm, password: before.state.password, launch: launch, endedTurn: endedTurn,
-                regionLeft: before.state.regionLeft),
+                alarm: before.state.alarm, password: before.state.password, launch: launch, endedTurn: endedTurn),
             learned: learned)
     }
 
@@ -741,14 +743,19 @@ struct LaunchOptions {
     }
 
     /// `--live` for a breach: `card:N` (from 0), `end`, `jack`.
+    /// `card:N`, `end`, `jack`; in a region breach `card:N@R` picks up
+    /// card N and drops it on region R (from 1).
     static func parseBreachLive(_ text: String) -> [BreachView.Input] {
-        text.split(separator: ",").compactMap { word in
+        text.split(separator: ",").flatMap { word -> [BreachView.Input] in
             let parts = word.split(separator: ":").map(String.init)
             switch (parts.first, parts.count) {
-            case ("card", 2): return Int(parts[1]).map { .card($0) }
-            case ("end", 1): return .end
-            case ("jack", 1): return .jackOut
-            default: return nil
+            case ("card", 2):
+                let target = parts[1].split(separator: "@").compactMap { Int($0) }
+                guard let card = target.first else { return [] }
+                return target.count == 2 ? [.card(card), .region(target[1] - 1)] : [.card(card)]
+            case ("end", 1): return [.end]
+            case ("jack", 1): return [.jackOut]
+            default: return []
             }
         }
     }

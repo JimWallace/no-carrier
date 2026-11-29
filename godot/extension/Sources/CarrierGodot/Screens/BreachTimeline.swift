@@ -122,28 +122,61 @@ final class BreachTimeline {
             for line in lines {
                 banner(line, line.hasPrefix("LOUD") ? Phosphor.red : Phosphor.amber, size: 40, hold: 0.6)
             }
-        case .regionHit(let region, _, let amount, let left): regionHit(region, amount: amount, left: left)
-        case .regionTaken(let region):
-            if let panel = refs.regions.first(where: { $0.name == region })?.panel {
-                CrackAnimator.fadeIn(panel, at: time, scale: 1.25)
-                CrackAnimator.flashTile(panel, color: Phosphor.bright, at: time + 0.05)
+        case .ruleRevealed(let region, let rule, let text):
+            if let panel = panel(region) { CrackAnimator.flashTile(panel, color: Phosphor.amber, at: time) }
+            banner("\(region): \(rule)\n\(text)", Phosphor.amber, size: 44, hold: 0.7)
+        case .programRun(let uid, _, _, let power):
+            if let chip = unit(uid) {
+                CrackAnimator.fadeIn(chip, at: time, scale: 1.6)
+                CrackAnimator.flashTile(chip, color: Phosphor.bright, at: time + 0.05)
+                pop("PWR \(power)", on: chip, Phosphor.bright, size: 28)
             }
-            CrackAnimator.shake(stage, amplitude: 6, at: time, duration: 0.2)
-            banner("\(region) IS YOURS", Phosphor.bright, size: 56, hold: 0.4)
-        case .regionLost(let region):
-            if let panel = refs.regions.first(where: { $0.name == region })?.panel {
+            time += 0.2
+        case .trapSprung(let card, let region):
+            if let panel = panel(region) { CrackAnimator.flashTile(panel, color: Phosphor.red, at: time) }
+            CrackAnimator.shake(stage, amplitude: 10, at: time, duration: 0.3)
+            banner("HONEYPOT\n\(card) DELETED", Phosphor.red, size: 52, hold: 0.5)
+        case .sysopWillPlay(let plays) where !plays.isEmpty:
+            CrackAnimator.blink(refs.sysopRig, at: time, times: 2)
+        case .sysopPlays(let card, let region):
+            if let region, let panel = panel(region) { CrackAnimator.flashTile(panel, color: Phosphor.amber, at: time) }
+            banner("SYSOP: \(card)" + (region.map { "\n> \($0)" } ?? ""), Phosphor.amber, size: 52, hold: 0.45)
+        case .iceUp(let uid, _, _, _):
+            if let chip = unit(uid) {
+                CrackAnimator.fadeIn(chip, at: time, scale: 1.6)
+                CrackAnimator.flashTile(chip, color: Phosphor.amber, at: time + 0.05)
+            }
+            time += 0.25
+        case .programDeleted(_, let name, let region), .iceDeleted(_, let name, let region):
+            if let panel = panel(region) {
                 CrackAnimator.flashTile(panel, color: Phosphor.red, at: time)
+                pop("\(name) DELETED", on: panel, Phosphor.red, size: 30)
             }
-            banner("\(region) LOST", Phosphor.red, size: 52, hold: 0.4)
-        case .regionGuarded(let region, let by):
-            if let panel = refs.regions.first(where: { $0.name == region })?.panel {
+            CrackAnimator.shake(stage, amplitude: 8, at: time, duration: 0.25)
+            time += 0.45
+        case .iceStolen(_, let name, let region):
+            if let panel = panel(region) {
                 CrackAnimator.flashTile(panel, color: Phosphor.bright, at: time)
+                pop("\(name) IS YOURS", on: panel, Phosphor.bright, size: 30)
             }
-            banner("\(by): \(region) HOLDS", Phosphor.bright, size: 48, hold: 0.4)
+            time += 0.45
+        case .weakened(let region, let amount):
+            if let panel = panel(region) {
+                CrackAnimator.flashTile(panel, color: Phosphor.red, at: time)
+                pop("YOUR PROGRAMS -\(amount)", on: panel, Phosphor.red, size: 30)
+            }
+            time += 0.45
+        case .trapSet(let region):
+            if let panel = panel(region) { pop("HONEYPOT SET", on: panel, Phosphor.red, size: 28) }
+            time += 0.35
+        case .grew(let uid, _, _, let power):
+            if let chip = unit(uid) { pop("GROWS TO \(power)", on: chip, Phosphor.bright, size: 24) }
+            time += 0.3
         case .windowClosed(let held, let needed):
             CrackAnimator.blink(refs.window, at: time, times: 3)
             banner(
-                "WINDOW CLOSED\nHELD \(held.count) OF \(needed)", held.count >= needed ? Phosphor.bright : Phosphor.red,
+                "WINDOW CLOSED\nYOU HOLD \(held.count) OF \(needed)",
+                held.count >= needed ? Phosphor.bright : Phosphor.red,
                 size: 60, hold: 0.8)
         case .drew:
             // The cards fly in from the draw pile; the next beat starts as
@@ -189,18 +222,8 @@ final class BreachTimeline {
         }
     }
 
-    /// A region's lock drops to what is left, with the hit popping out of
-    /// it.
-    private func regionHit(_ region: String, amount: Int, left: Int) {
-        guard let bar = refs.regions.first(where: { $0.name == region })?.bar else { return }
-        let tween = bar.createTween()
-        _ = tween.tweenInterval(time: time)
-        _ = tween.tweenProperty(object: bar, property: "value", finalVal: Double(left).toVariant(), duration: 0.3)
-            .setTrans(.cubic).setEase(.out)
-        CrackAnimator.flashTile(bar, color: Phosphor.amber, at: time)
-        pop("-\(amount)", on: bar, Phosphor.amber, size: 40)
-        time += struck ? 0.15 : 0.35
-    }
+    private func panel(_ region: String) -> Control? { refs.regions.first { $0.name == region }?.panel }
+    private func unit(_ uid: Int) -> Control? { refs.units.first { $0.uid == uid }?.view }
 
     func finish(_ done: @escaping () -> Void) {
         if refs.log.modulate.alpha == 0 {

@@ -287,39 +287,16 @@
     ]
   },
   "cards": [
-    {
-      "id": "worm",
-      "name": "WORM",
-      "cost": 3,
-      "loud": 1,
-      "net": "flood",
-      "daemon": { "hitsPerTurn": [{ "region": "network", "amount": 2 }, { "region": "accounts", "amount": 2 }, { "region": "system", "amount": 2 }] }
-    },
-    {
-      "id": "rootkit",
-      "name": "ROOTKIT",
-      "cost": 4,
-      "loud": 0,
-      "net": "quiet",
-      "daemon": { "guardsRegions": true }
-    },
-    {
-      "id": "priv-esc",
-      "name": "PRIV ESC",
-      "cost": 2,
-      "loud": 1,
-      "net": "inject",
-      "hits": [{ "region": "system", "amount": 2 }],
-      "bonusPerHeld": 3
-    },
-    {
-      "id": "zero-day",
-      "name": "ZERO DAY",
-      "cost": 5,
-      "loud": 0,
-      "net": "inject",
-      "hits": [{ "region": "network", "amount": 10 }, { "region": "accounts", "amount": 10 }, { "region": "system", "amount": 10 }]
-    },
+    {"id": "r-brute", "name": "BRUTE FORCE", "cost": 1, "loud": 2, "net": "flood", "power": 2},
+    {"id": "r-tunnel", "name": "SSH TUNNEL", "cost": 1, "loud": 0, "net": "quiet", "power": 1},
+    {"id": "r-exploit", "name": "EXPLOIT", "cost": 3, "loud": 2, "net": "inject", "power": 5},
+    {"id": "r-kill", "name": "KILL -9", "cost": 2, "loud": 1, "net": "inject", "power": 1, "ability": {"op": "kill"}},
+    {"id": "r-phish", "name": "PHISH", "cost": 3, "loud": 0, "net": "handshake", "power": 0, "ability": {"op": "steal", "amount": 3}},
+    {"id": "r-keylogger", "name": "KEYLOGGER", "cost": 2, "loud": 0, "net": "sniff", "power": 1, "ability": {"op": "boost", "amount": 1}},
+    {"id": "r-rootkit", "name": "ROOTKIT", "cost": 3, "loud": 0, "net": "quiet", "power": 2, "ability": {"op": "protect"}},
+    {"id": "r-worm", "name": "WORM", "cost": 1, "loud": 1, "net": "flood", "power": 1, "ability": {"op": "grow", "amount": 1}},
+    {"id": "r-ghost", "name": "GHOST", "cost": 3, "loud": 0, "net": "pivot", "power": 4, "ability": {"op": "hidden"}},
+    {"id": "r-zero-day", "name": "ZERO DAY", "cost": 5, "loud": 0, "net": "inject", "power": 2, "ability": {"op": "perCard", "amount": 2}},
     {
       "id": "nmap",
       "name": "NMAP",
@@ -330,7 +307,6 @@
     },
     {
       "id": "ftp-anon",
-      "hits": [{ "region": "network", "amount": 4 }],
       "name": "FTP ANON",
       "cost": 1,
       "loud": 1,
@@ -345,7 +321,6 @@
     },
     {
       "id": "smb-null",
-      "hits": [{ "region": "network", "amount": 4 }],
       "name": "SMB NULL",
       "cost": 1,
       "loud": 2,
@@ -360,7 +335,6 @@
     },
     {
       "id": "telnet",
-      "hits": [{ "region": "network", "amount": 4 }],
       "name": "TELNET",
       "cost": 1,
       "loud": 0,
@@ -374,7 +348,6 @@
     },
     {
       "id": "web-shell",
-      "hits": [{ "region": "network", "amount": 4 }, { "region": "system", "amount": 4 }],
       "name": "WEB SHELL",
       "cost": 2,
       "loud": 5,
@@ -389,7 +362,6 @@
     },
     {
       "id": "port-knock",
-      "hits": [{ "region": "network", "amount": 4 }],
       "name": "PORT KNOCK",
       "cost": 2,
       "loud": 2,
@@ -464,7 +436,6 @@
     },
     {
       "id": "phish",
-      "hits": [{ "region": "accounts", "amount": 18 }],
       "name": "PHISH",
       "cost": 3,
       "loud": 0,
@@ -479,7 +450,6 @@
     },
     {
       "id": "password-reuse",
-      "hits": [{ "region": "accounts", "amount": 18 }],
       "name": "PASSWORD REUSE",
       "cost": 1,
       "loud": 0,
@@ -506,7 +476,6 @@
     },
     {
       "id": "payload",
-      "hits": [{ "region": "system", "amount": 6 }],
       "name": "PAYLOAD",
       "cost": 1,
       "loud": 1,
@@ -530,7 +499,6 @@
     },
     {
       "id": "sudo-misuse",
-      "hits": [{ "region": "system", "amount": 4 }],
       "name": "SUDO MISUSE",
       "cost": 1,
       "loud": 1,
@@ -548,7 +516,6 @@
     },
     {
       "id": "kernel-exploit",
-      "hits": [{ "region": "system", "amount": 10 }],
       "name": "KERNEL EXPLOIT",
       "cost": 2,
       "loud": 6,
@@ -565,7 +532,6 @@
     },
     {
       "id": "token-forge",
-      "hits": [{ "region": "system", "amount": 6 }],
       "name": "TOKEN FORGE",
       "cost": 2,
       "loud": 3,
@@ -583,7 +549,6 @@
     },
     {
       "id": "trust-hop",
-      "hits": [{ "region": "system", "amount": 6 }],
       "name": "TRUST HOP",
       "cost": 1,
       "loud": 0,
@@ -598,7 +563,6 @@
     },
     {
       "id": "wait-for-admin",
-      "hits": [{ "region": "system", "amount": 10 }],
       "name": "WAIT FOR ADMIN",
       "cost": 1,
       "loud": 0,
@@ -766,17 +730,180 @@
   "regions": {
     "window": 6,
     "hold": 2,
+    "regions": [
+      "NETWORK",
+      "ACCOUNTS",
+      "SYSTEM"
+    ],
     "openingHand": 3,
     "drawPerTurn": 1,
     "maxHand": 7,
     "startEnergy": 1,
     "maxEnergy": 6,
-    "pool": ["nmap", "ftp-anon", "smb-null", "telnet", "web-shell", "dictionary", "rainbow-table", "keylogger", "botnet", "phish", "password-reuse", "pivot", "sudo-misuse", "kernel-exploit", "token-forge", "trust-hop", "worm", "rootkit", "priv-esc", "zero-day"],
-    "list": [
-      { "id": "network", "name": "NETWORK", "access": "foothold", "strength": 4, "shows": "svc", "showsName": "PORTS" },
-      { "id": "accounts", "name": "ACCOUNTS", "access": "login", "strength": 0, "usesPassword": true, "shows": "policy", "showsName": "POLICY" },
-      { "id": "system", "name": "SYSTEM", "access": "shell", "strength": 6,
-        "harderTag": "kernel:patched", "harderStrength": 10, "shows": "kernel", "showsName": "KERNEL" }
+    "starterDeck": [
+      "r-brute",
+      "r-brute",
+      "r-tunnel",
+      "r-worm",
+      "r-kill",
+      "r-keylogger",
+      "r-phish",
+      "r-exploit",
+      "r-ghost",
+      "r-rootkit"
+    ],
+    "pool": [
+      "r-zero-day",
+      "r-exploit",
+      "r-kill",
+      "r-ghost",
+      "r-rootkit",
+      "r-worm",
+      "r-keylogger",
+      "r-phish",
+      "r-tunnel"
+    ],
+    "rules": [
+      {
+        "id": "open-port",
+        "name": "OPEN PORT",
+        "op": "bonus",
+        "amount": 2
+      },
+      {
+        "id": "slow-modem",
+        "name": "2400 BAUD",
+        "op": "cap",
+        "amount": 2
+      },
+      {
+        "id": "disk-cache",
+        "name": "DISK CACHE",
+        "op": "double"
+      },
+      {
+        "id": "var-log",
+        "name": "/VAR/LOG",
+        "op": "loud",
+        "amount": 200
+      },
+      {
+        "id": "air-gap",
+        "name": "AIR GAP",
+        "op": "quiet"
+      },
+      {
+        "id": "bastion",
+        "name": "BASTION HOST",
+        "op": "iceBonus",
+        "amount": 2
+      }
+    ],
+    "sysopCards": [
+      {
+        "id": "firewall",
+        "name": "FIREWALL",
+        "cost": 1,
+        "op": "ice",
+        "amount": 3
+      },
+      {
+        "id": "black-ice",
+        "name": "BLACK ICE",
+        "cost": 3,
+        "op": "ice",
+        "amount": 6
+      },
+      {
+        "id": "kill-session",
+        "name": "KILL SESSION",
+        "cost": 2,
+        "op": "kill"
+      },
+      {
+        "id": "rotate",
+        "name": "ROTATE PASSWORDS",
+        "cost": 2,
+        "op": "weaken",
+        "amount": 2
+      },
+      {
+        "id": "honeypot",
+        "name": "HONEYPOT",
+        "cost": 1,
+        "op": "trap"
+      },
+      {
+        "id": "trace",
+        "name": "TRACE",
+        "cost": 1,
+        "op": "alarm",
+        "amount": 12
+      }
+    ],
+    "sysopRigs": [
+      {
+        "role": "kiosk",
+        "cpu": "PENTAGON 60",
+        "startEnergy": 1,
+        "maxEnergy": 3,
+        "openingHand": 3,
+        "drawPerTurn": 1,
+        "deck": [
+          "firewall",
+          "firewall",
+          "firewall",
+          "firewall",
+          "honeypot",
+          "honeypot",
+          "trace",
+          "trace",
+          "kill-session",
+          "rotate"
+        ]
+      },
+      {
+        "role": "corporate",
+        "cpu": "PENTAGON 90",
+        "startEnergy": 1,
+        "maxEnergy": 5,
+        "openingHand": 3,
+        "drawPerTurn": 1,
+        "deck": [
+          "firewall",
+          "firewall",
+          "firewall",
+          "black-ice",
+          "black-ice",
+          "kill-session",
+          "kill-session",
+          "rotate",
+          "honeypot",
+          "trace"
+        ]
+      },
+      {
+        "role": "root",
+        "cpu": "SPARQ 20",
+        "startEnergy": 2,
+        "maxEnergy": 6,
+        "openingHand": 4,
+        "drawPerTurn": 1,
+        "deck": [
+          "firewall",
+          "firewall",
+          "black-ice",
+          "black-ice",
+          "black-ice",
+          "kill-session",
+          "kill-session",
+          "rotate",
+          "rotate",
+          "honeypot",
+          "trace",
+          "trace"
+        ]
+      }
     ]
   }
 }
