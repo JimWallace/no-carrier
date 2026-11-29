@@ -1208,3 +1208,36 @@ frontend now.
   `CardDefinition.under`) for the Godot battle to use. Until it does, only
   `under` reaches the screen.
 
+## The map is a planning desk (2026-11-29, the maintainer's direction)
+
+The contract becomes the map half of the game, and the breach the other
+half. The map must look and feel nothing like the breach, as a palette
+cleanser. Of three mock-ups (a planning desk, a BBS in ANSI colour, a
+telephone switchboard), the maintainer chose the desk.
+
+- **The screen.** `DeskMapView` (in `godot/extension`) replaces the green
+  map in every map phase: a dark wooden desk under a lamp. The subnet is a
+  dot-matrix printout; the contract is a fax; an LED clock shows the tick
+  (02:00 at tick 1, a quarter of an hour a tick, display only); a police
+  scanner shows the Alert in ten lights; sticky notes hold trace,
+  integrity, the deck and the sysop's next move; a strip of printer paper
+  holds the last log lines; paper tags are WAIT and JACK OUT.
+- **Your notes are the state.** Ink and pencil on the printout come from
+  what the player knows: "ours" on player nodes, SYSOP in marker on the
+  sysop's, the ICE names under a scanned node, "?" on a detected one, a
+  red "!" on a contested one, "way in" on an accessed one, the TARGET or
+  (in a capture-ROOT contract) ROOT circled in red. A node the player can
+  dial is inked heavier; the highlighter shows on hover. With fog, the
+  printout starts nearly empty and fills in.
+- **Its own look.** `Desk` holds the colours and the faces in
+  `godot/project/fonts` (Caveat, OFL; Special Elite and Permanent Marker,
+  Apache 2.0; licences beside them) and a Courier for the printer. The CRT
+  overlay is hidden on the desk and comes back for the battle.
+- **`--objective ID`** starts a Godot contract on any objective in
+  `objectives.json` (it was always TAKEOVER).
+- **Not yet:** the transition (pick up the phone, the modem dials, the
+  camera pushes into the monitor; NO CARRIER and a pull back out), the
+  dialogs over the desk (loot, upgrade, the end) still use the phosphor
+  look, the player's own pencil route, and the contract as mission risk:
+  each contract shaping how the subnet is best approached.
+

@@ -48,6 +48,8 @@ final class NoCarrierGame: Control {
     private var screenPage: Control?
     private var screen: Control?
     private var screenshotPath: String?
+    /// The CRT overlay, hidden on the planning desk.
+    private var crt: CanvasLayer?
     private var framesUntilShot = 0
     private var clicks: [Vector2] = []
     private var hover: Vector2?
@@ -92,7 +94,7 @@ final class NoCarrierGame: Control {
         if options.music, let content { music = MusicPlayer(parent: self, content: content) }
         liveGap = options.liveGap ?? liveGap
         if !options.noCRT && options.gallery == nil {
-            CRTOverlay.attach(to: self)
+            crt = CRTOverlay.attach(to: self)
         }
         if options.mode == "breach" {
             breachRole = options.role ?? breachRole
@@ -128,6 +130,7 @@ final class NoCarrierGame: Control {
             }
             return
         }
+        objectiveID = options.objective
         newContract(seed: options.seed)
         for action in options.actions { session?.send(action) }
         if let gallery = options.gallery, let session {
@@ -197,11 +200,13 @@ final class NoCarrierGame: Control {
         Input.flushBufferedEvents()
     }
 
+    private var objectiveID = "takeover"
+
     private func newContract(seed: UInt64?) {
         guard let content else { return }
         let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
         do throws(SessionError) {
-            session = try ContractSession(content: content, seed: seed, objectiveID: "takeover")
+            session = try ContractSession(content: content, seed: seed, objectiveID: objectiveID)
         } catch {
             show(message: error.description)
         }
@@ -467,29 +472,34 @@ final class NoCarrierGame: Control {
         music?.follow(contract: session)
         let send: (ContractAction) -> Void = { [weak self] action in self?.send(action) }
         let page: Control
+        // The desk is not a monitor: no CRT over it, and it runs to the edges.
+        var onDesk = true
         switch session.state.phase {
         case .map:
-            page = MapView.make(session, send: send)
+            page = DeskMapView.make(session, send: send)
         case .fight(let node, let fight, _):
+            onDesk = false
             page = BattleView.make(session, node: node, fight: fight, send: send)
         case .accessChoice(let node, let fight, _):
+            onDesk = false
             page = Overlay.over(
                 BattleView.make(session, node: node, fight: fight, send: send),
                 Overlay.accessChoice(node: node, send: send))
         case .reward(_, let choices):
             page = Overlay.over(
-                MapView.make(session, send: send), Overlay.reward(session, choices: choices, send: send))
+                DeskMapView.make(session, send: send), Overlay.reward(session, choices: choices, send: send))
         case .upgrade(_, let choices, _):
-            page = Overlay.over(MapView.make(session, send: send), Overlay.upgrade(choices, send: send))
+            page = Overlay.over(DeskMapView.make(session, send: send), Overlay.upgrade(choices, send: send))
         case .over(let outcome):
             page = Overlay.over(
-                MapView.make(session, send: send),
+                DeskMapView.make(session, send: send),
                 Overlay.ended(session, outcome: outcome) { [weak self] in
                     self?.newContract(seed: nil)
                     self?.redraw()
                 })
         }
-        replace(with: page)
+        crt?.visible = !onDesk
+        replace(with: page, margin: onDesk ? 0 : 16)
     }
 
     static func phaseName(_ phase: CrackRunPhase) -> String {
@@ -518,7 +528,7 @@ final class NoCarrierGame: Control {
         replace(with: label)
     }
 
-    private func replace(with page: Control) {
+    private func replace(with page: Control, margin inset: Int32 = 16) {
         if let screen {
             removeChild(node: screen)
             screen.queueFree()
@@ -526,7 +536,7 @@ final class NoCarrierGame: Control {
         let margin = MarginContainer()
         margin.setAnchorsAndOffsetsPreset(.fullRect)
         for side in ["left", "right", "top", "bottom"] {
-            margin.addThemeConstantOverride(name: StringName("margin_\(side)"), constant: 16)
+            margin.addThemeConstantOverride(name: StringName("margin_\(side)"), constant: inset)
         }
         let background = ColorRect()
         background.color = Phosphor.background
@@ -566,6 +576,8 @@ struct LaunchOptions {
     var server: String?
     /// `--no-crt`: no scan lines or glow over the screen.
     var noCRT = false
+    /// `--objective` for a contract, by id from objectives.json.
+    var objective = "takeover"
     /// `--no-music` turns the soundtrack off.
     var music = true
 
@@ -587,6 +599,7 @@ struct LaunchOptions {
                 } else {
                     GD.printErr("NO CARRIER: --mode \(value) is not breach, crack or contract; playing breach")
                 }
+            case "--objective": objective = rest.popFirst() ?? objective
             case "--role": role = rest.popFirst()
             case "--owned": owned = rest.popFirst().flatMap { Int($0) }
             case "--server": server = rest.popFirst()

@@ -4,7 +4,7 @@ The Godot frontend: a GDExtension written in Swift with
 [SwiftGodot](https://github.com/migueldeicaza/SwiftGodot). It opens on the
 code-cracking run (addendum 03): the board, the hand, the guesses, the
 reward between servers, with keywords in card text bold and explained on
-hover. `--mode contract` shows the network map and the battle instead. It
+hover. `--mode contract` shows the map, a planning desk at night, and the battle instead. It
 drives the pure engines in CarrierCore, and holds no rule. It is the only
 frontend: the terminal frontend and the MCP server were removed on
 2026-11-29.
@@ -84,6 +84,7 @@ run repeatable:
 | `--hover X,Y` | Moves the mouse there after the clicks, so a screenshot shows the tooltip. |
 | `--live card:1,slot:0,guess` | Plays these one at a time as a player would, with the animations, then quits. Also `dial:SLOT:1`, `drop` and any `--crack-actions` word. `--live-gap S` sets the pause between them. |
 | `--seed N` | Starts the run or the contract at seed `N`. |
+| `--objective ID` | The contract's objective, by id from `objectives.json` (`takeover`, `exfiltration`, ...). Default: `takeover`. |
 | `--actions attack:1,play:0,end` | Sends these actions first. Also `scan:N`, `claim`, `ghost`, `wait`, `take:N`, `skip`, `upgrade:N`, `logout`. |
 | `--click X,Y` | Clicks at that point in the window, through Godot's input. Repeatable. |
 | `--screenshot out.png` | Saves the window after the clicks, then quits. |
