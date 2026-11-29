@@ -1,6 +1,5 @@
 /// A recorded contract: the seed and every action. With the same content it
-/// reproduces the contract exactly. `carrier play --record` writes one;
-/// `carrier replay` reads it.
+/// reproduces the contract exactly. `carrier replay` reads it.
 public struct ContractReplay: Codable, Sendable, Equatable {
     public static let currentFormat = 1
     /// Tells a contract replay from a fight replay.

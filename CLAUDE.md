@@ -240,8 +240,8 @@ questions.
 |---|---|
 | M0 Bootstrap | done |
 | M1 Core types + `carrier gen` | done |
-| M2 One fight, `carrier fight` | done; waiting for a playtest |
-| M3 One contract, `carrier play` (the MVP) | done; waiting for a playtest |
+| M2 One fight (the battle, now played in Godot) | done; waiting for a playtest |
+| M3 One contract, `--mode contract` in Godot (the MVP) | done; waiting for a playtest |
 | M4 Bots and `carrier sim` | done |
 | M5 Foundations: Noise/Alert, access, fog, SCAN, JACK OUT ([addendum 01](docs/design/addendum-01-contracts.md)) | done; waiting for a playtest |
 | M6 Exfiltration | done; waiting for a playtest |

@@ -24,30 +24,30 @@ struct ReplayCommand: ParsableCommand {
         } catch {
             throw ValidationError("\(file): cannot read it (\(error.localizedDescription))")
         }
+        Output.lines(try Self.lines(data, content: try contentOptions.load(), name: file))
+    }
+
+    /// The replay's notes, its event log, and a closing line with the count
+    /// of actions and the outcome.
+    static func lines(_ data: Data, content: ContentPack, name: String) throws -> [String] {
         if let probe = try? JSONDecoder().decode(ReplayKind.self, from: data), probe.kind == ContractReplay.kindName {
-            try replayContract(data)
-            return
+            return try contractLines(data, content: content, name: name)
         }
         let replay: FightReplay
         do {
             replay = try JSONDecoder().decode(FightReplay.self, from: data)
         } catch {
-            throw ValidationError("\(file): not a replay file (\(error))")
+            throw ValidationError("\(name): not a replay file (\(error))")
         }
         guard replay.format == FightReplay.currentFormat else {
             throw ValidationError(
-                "\(file): replay format \(replay.format); this build reads \(FightReplay.currentFormat)")
-        }
-        let content = try contentOptions.load()
-        var notes: [String] = []
-        if replay.carrierVersion != CarrierVersion.current {
-            notes.append("RECORDED BY \(replay.carrierVersion), THIS IS \(CarrierVersion.current). IT MAY DIVERGE.")
+                "\(name): replay format \(replay.format); this build reads \(FightReplay.currentFormat)")
         }
         let setup = try SandboxFight.setup(
             seed: replay.seed, role: replay.role, payload: replay.payload, content: content)
         // A replay from before rule sets ran under the base rules.
-        let rules = replay.rules ?? RuleSet.defaults(content: content, objective: nil)
-        notes += RulesReadout.replayNotes(rules, defaults: RuleSet.defaults(content: content, objective: nil))
+        let defaults = RuleSet.defaults(content: content, objective: nil)
+        let rules = replay.rules ?? defaults
         let engine = Engine(content: content)
         var (state, events) = engine.startFight(setup, rules: rules)
         for action in replay.actions {
@@ -55,34 +55,28 @@ struct ReplayCommand: ParsableCommand {
             state = next
             events += more
         }
-        Output.lines(notes + events.map { $0.line(content: content) })
-        Output.lines([
-            "\(replay.actions.count) ACTIONS. OUTCOME: \(state.fight.outcome?.rawValue.uppercased() ?? "NONE")"
-        ])
+        let outcome = state.fight.outcome?.rawValue.uppercased() ?? "NONE"
+        return notes(replay.carrierVersion, rules: rules, defaults: defaults)
+            + events.map { $0.line(content: content) }
+            + ["\(replay.actions.count) ACTIONS. OUTCOME: \(outcome)"]
     }
 
-    private func replayContract(_ data: Data) throws {
+    private static func contractLines(_ data: Data, content: ContentPack, name: String) throws -> [String] {
         let replay: ContractReplay
         do {
             replay = try JSONDecoder().decode(ContractReplay.self, from: data)
         } catch {
-            throw ValidationError("\(file): not a contract replay (\(error))")
+            throw ValidationError("\(name): not a contract replay (\(error))")
         }
         guard replay.format == ContractReplay.currentFormat else {
             throw ValidationError(
-                "\(file): replay format \(replay.format); this build reads \(ContractReplay.currentFormat)")
+                "\(name): replay format \(replay.format); this build reads \(ContractReplay.currentFormat)")
         }
-        let content = try contentOptions.load()
         let network = try NetworkGenerator(content: content).generate(seed: replay.seed)
         let objective = try ObjectiveOption.find(replay.objective, in: content)
         // A replay from before rule sets ran under the objective's defaults.
         let defaults = RuleSet.defaults(content: content, objective: objective)
         let rules = replay.rules ?? defaults
-        var notes: [String] = []
-        if replay.carrierVersion != CarrierVersion.current {
-            notes.append("RECORDED BY \(replay.carrierVersion), THIS IS \(CarrierVersion.current). IT MAY DIVERGE.")
-        }
-        notes += RulesReadout.replayNotes(rules, defaults: defaults)
         let engine = ContractEngine(content: content)
         var (state, events) = engine.start(seed: replay.seed, network: network, objective: objective, rules: rules)
         for action in replay.actions {
@@ -90,10 +84,18 @@ struct ReplayCommand: ParsableCommand {
             state = next
             events += more
         }
-        Output.lines(notes + events.map { $0.line(content: content) })
-        Output.lines([
-            "\(replay.actions.count) ACTIONS. OUTCOME: \(state.outcome.map { String(describing: $0).uppercased() } ?? "NONE")"
-        ])
+        let outcome = state.outcome.map { String(describing: $0).uppercased() } ?? "NONE"
+        return notes(replay.carrierVersion, rules: rules, defaults: defaults)
+            + events.map { $0.line(content: content) }
+            + ["\(replay.actions.count) ACTIONS. OUTCOME: \(outcome)"]
+    }
+
+    private static func notes(_ version: String, rules: RuleSet, defaults: RuleSet) -> [String] {
+        var notes: [String] = []
+        if version != CarrierVersion.current {
+            notes.append("RECORDED BY \(version), THIS IS \(CarrierVersion.current). IT MAY DIVERGE.")
+        }
+        return notes + RulesReadout.replayNotes(rules, defaults: defaults)
     }
 }
 

@@ -12,7 +12,7 @@ A note holds:
 4. **Decisions.** What changes because of this session. Each one also goes
    into `docs/design/decisions.md`.
 5. **Replays.** A replay file that reproduces a bug, committed beside the
-   note (`carrier fight --record`), with the command that plays it.
+   note, with the `carrier replay` command that plays it.
 
 ## Playing without building
 

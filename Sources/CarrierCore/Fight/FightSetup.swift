@@ -1,5 +1,5 @@
 /// Everything a fight starts from. A contract (M3) builds one per node; the
-/// `carrier fight` sandbox builds one from a seed.
+/// sandbox fight builds one from a seed.
 public struct FightSetup: Codable, Sendable, Equatable {
     public var seed: UInt64
     public var machine: Machine
