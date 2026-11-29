@@ -4,10 +4,10 @@ The Godot frontend: a GDExtension written in Swift with
 [SwiftGodot](https://github.com/migueldeicaza/SwiftGodot). It opens on the
 code-cracking run (addendum 03): the board, the hand, the guesses, the
 reward between servers, with keywords in card text bold and explained on
-hover. `--mode contract` shows the map, a planning desk at night, and the battle instead. It
-drives the pure engines in CarrierCore, and holds no rule. It is the only
-frontend: the terminal frontend and the MCP server were removed on
-2026-11-29.
+hover. `--mode contract` shows the map (a planning desk at night) and the
+battle instead. It drives the pure engines in CarrierCore, and holds no
+rule. It is the only frontend: the terminal frontend and the MCP server
+were removed on 2026-11-29.
 
 ## Playing a crack
 
@@ -19,6 +19,7 @@ what it means.
 | Path | Holds |
 |---|---|
 | `project/` | The Godot project. Open this folder in Godot. `bin/` (the built library) and `content/` (a copy of the content JSON) are filled by the build and are not in git. |
+| `project/fonts/` | The desk's faces, with their licences beside them: Caveat (SIL OFL 1.1), Special Elite and Permanent Marker (Apache 2.0). |
 | `extension/` | The Swift package that builds `libCarrierGodot`: the components in `Components/` (each takes plain values, so the gallery can show any state), the screens in `Screens/` that compose them, the soundtrack in `Audio/`, the gallery (`Gallery`) and the root node (`NoCarrierGame`). |
 | `scripts/build.sh` | Fetches SwiftGodot, builds the library and copies it and the content into `project/`. |
 | `scripts/fetch-swiftgodot.sh` | Fetches the pinned SwiftGodot into `extension/vendor/`. |

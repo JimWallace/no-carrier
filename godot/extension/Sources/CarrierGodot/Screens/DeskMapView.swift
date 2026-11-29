@@ -42,11 +42,12 @@ enum DeskMapView {
         Desk.place(lamp, at: Vector2(x: -40, y: -380), size: Vector2(x: 1900, y: 1400))
         root.addChild(node: lamp)
 
-        let title = Desk.label(state.network.orgName, font: Desk.font(.marker), size: 30, color: Desk.cream)
+        let title = Desk.label(state.network.orgName, font: Desk.font(.felt), size: 30, color: Desk.cream)
         title.setPosition(Vector2(x: 30, y: 18))
         root.addChild(node: title)
         let hint = Desk.label(
-            "click a node to dial in · hover for your notes", font: Desk.font(.hand), size: 24, color: Desk.cream)
+            "click a node: dial in, scan it (?) or hold it (!) · hover for your notes", font: Desk.font(.hand),
+            size: 24, color: Desk.cream)
         hint.setPosition(Vector2(x: 34, y: 64))
         root.addChild(node: hint)
 
@@ -54,7 +55,7 @@ enum DeskMapView {
         root.addChild(node: fax(session))
         root.addChild(node: clock(state))
         if state.rules.isOn(.alert) { root.addChild(node: scanner(state)) }
-        root.addChild(node: statusNote(state))
+        root.addChild(node: statusNote(session))
         root.addChild(node: sysopNote(session))
         root.addChild(node: printerTape(session.log))
 
@@ -108,7 +109,8 @@ enum DeskMapView {
             }
         }
         let header = Desk.label(
-            "\(state.network.orgName) - NETWORK MAP", font: Desk.printer(), size: 16, color: Desk.ink)
+            "\(state.network.orgName) - NETWORK MAP - SEED \(Seed.display(state.seed))", font: Desk.printer(), size: 14,
+            color: Desk.ink)
         header.setPosition(Vector2(x: 52, y: 10))
         paper.addChild(node: header)
 
@@ -208,19 +210,19 @@ enum DeskMapView {
         case .sysop:
             note(
                 "SYSOP", Vector2(x: -boxSize.x / 2 - 8, y: -boxSize.y / 2 - 26), color: Desk.marker, size: 18,
-                face: .marker, degrees: 8)
+                face: .felt, degrees: 8)
         case .neutral:
             break
         }
         if node.contested {
-            note("!", Vector2(x: -boxSize.x / 2 - 24, y: -26), color: Desk.marker, size: 40, face: .marker, degrees: 0)
+            note("!", Vector2(x: -boxSize.x / 2 - 24, y: -26), color: Desk.marker, size: 40, face: .felt, degrees: 0)
         }
         if node.visibility == .detected {
             note("?", Vector2(x: boxSize.x / 2 + 4, y: -30), color: Desk.pencil, size: 44, degrees: 6)
         } else if node.owner != .player {
             let ice = node.machine.ice.map { session.content.iceDefinition($0)?.name ?? $0 }
             note(
-                ice.isEmpty ? "no ICE?" : twoPerLine(ice).lowercased(), below, size: 19, degrees: -2)
+                ice.isEmpty ? "no ICE" : twoPerLine(ice).lowercased(), below, size: 19, degrees: -2)
         }
         if node.accessed && node.owner != .player {
             note("way in", Vector2(x: -boxSize.x / 2 - 4, y: -boxSize.y / 2 - 30), degrees: -6)
@@ -234,7 +236,7 @@ enum DeskMapView {
             note(
                 isTarget ? "THE FILE \(state.fileMB)MB" : "TAKE THIS",
                 Vector2(x: -boxSize.x / 2 + 24, y: -boxSize.y - 34),
-                color: Desk.marker, size: 20, face: .marker, degrees: -6)
+                color: Desk.marker, size: 20, face: .felt, degrees: -6)
         }
         return marks
     }
@@ -268,13 +270,14 @@ enum DeskMapView {
             lines += [
                 ("TARGET", 13, Desk.pencil), ("one file, \(state.fileMB)MB\non \(place)", 17, Desk.ink),
                 ("TERMS", 13, Desk.pencil), ("Copy it.\nJack out with it.\nThe quieter, the better.", 17, Desk.ink),
-                ("PAY", 13, Desk.pencil),
             ]
-            for alert in [AlertState.dormant, .suspicious, .active] {
+            let alerts: [AlertState] = state.rules.isOn(.alert) ? [.dormant, .suspicious, .active] : [.dormant]
+            lines.append(("PAY", 13, Desk.pencil))
+            for alert in alerts {
                 lines.append(("\(alert.label): \(PayoutTier.at(alert).label.lowercased())", 14, Desk.ink))
             }
         case .captureRoot:
-            lines += [("TERMS", 13, Desk.pencil), ("Take ROOT.\nThe whole subnet\nis yours after.", 17, Desk.ink)]
+            lines += [("TERMS", 13, Desk.pencil), ("Take ROOT.\nThe contract ends\nthe moment you do.", 17, Desk.ink)]
         }
         let column = VBoxContainer()
         column.addThemeConstantOverride(name: "separation", constant: 4)
@@ -292,7 +295,7 @@ enum DeskMapView {
         stamp.rotation = -0.24
         sheet.addChild(node: stamp)
         if state.hasFile {
-            let got = Desk.label("GOT IT. NOW JACK OUT", font: Desk.font(.marker), size: 18, color: Desk.marker)
+            let got = Desk.label("GOT IT. NOW JACK OUT", font: Desk.font(.felt), size: 18, color: Desk.marker)
             got.setPosition(Vector2(x: 18, y: 440))
             got.rotation = -0.08
             sheet.addChild(node: got)
@@ -311,9 +314,7 @@ enum DeskMapView {
     private static func clock(_ state: ContractState) -> Control {
         let body = Desk.panel(Desk.plastic, radius: 8, shadow: 14)
         Desk.place(body, at: Vector2(x: 1216, y: 52), size: Vector2(x: 180, y: 78))
-        let digits = SystemFont()
-        digits.fontNames = PackedStringArray(["DejaVu Sans Mono", "Menlo", "monospace"])
-        let face = Desk.label(time(state.tick), font: digits, size: 48, color: Desk.led)
+        let face = Desk.label(time(state.tick), font: Desk.mono(), size: 48, color: Desk.led)
         face.horizontalAlignment = .center
         face.setPosition(Vector2(x: 0, y: 6))
         face.setSize(Vector2(x: 180, y: 66))
@@ -328,8 +329,7 @@ enum DeskMapView {
     private static func scanner(_ state: ContractState) -> Control {
         let body = Desk.panel(Desk.plastic, radius: 10, shadow: 14)
         Desk.place(body, at: Vector2(x: 1206, y: 192), size: Vector2(x: 200, y: 132))
-        let mono = SystemFont()
-        mono.fontNames = PackedStringArray(["DejaVu Sans Mono", "Menlo", "monospace"])
+        let mono = Desk.mono()
         let title = Desk.label(
             "POLICE BAND · ALERT", font: mono, size: 12, color: Color(r: 0.62, g: 0.62, b: 0.62, a: 1))
         title.setPosition(Vector2(x: 14, y: 10))
@@ -354,23 +354,46 @@ enum DeskMapView {
         return body
     }
 
-    private static func sticky(_ text: String, at position: Vector2, width: Float, degrees: Double) -> Control {
+    private static func sticky(
+        _ text: String, at position: Vector2, width: Float, degrees: Double, tooltip: String = ""
+    ) -> Control {
         let note = Desk.panel(Desk.sticky, shadow: 12)
+        if !tooltip.isEmpty {
+            note.mouseFilter = .stop
+            note.tooltipText = tooltip
+        }
         let label = Desk.label(text, font: Desk.font(.hand), size: 27, color: Desk.pen)
         label.setPosition(Vector2(x: 16, y: 10))
         label.customMinimumSize = Vector2(x: width - 32, y: 0)
         label.autowrapMode = .wordSmart
         note.addChild(node: label)
-        let lines = Float(text.split(separator: "\n").count)
+        // A letter of this hand is about 11 pixels wide.
+        let perLine = max(1, Int(width - 32) / 11)
+        let lines = Float(text.split(separator: "\n").reduce(0) { $0 + max(1, ($1.count + perLine - 1) / perLine) })
         Desk.place(note, at: position, size: Vector2(x: width, y: 30 + 30 * lines), degrees: degrees)
         return note
     }
 
-    private static func statusNote(_ state: ContractState) -> Control {
+    /// Trace, integrity and the deck; hover it for the cards.
+    private static func statusNote(_ session: ContractSession) -> Control {
+        let state = session.state
         let tuning = state.rules.tuning
+        var cards: [(id: String, count: Int)] = []
+        for id in state.deck {
+            if let index = cards.firstIndex(where: { $0.id == id }) {
+                cards[index].count += 1
+            } else {
+                cards.append((id, 1))
+            }
+        }
+        let deck = cards.compactMap { entry -> String? in
+            guard let card = session.content.card(entry.id)?.under(state.rules.flags) else { return nil }
+            return "\(entry.count)x \(card.name)  \(card.headline)"
+        }
         return sticky(
             "trace \(state.trace) / \(tuning.trace.max)\nintegrity \(state.integrity) / \(state.rig.maxIntegrity)\ndeck \(state.deck.count) / \(state.storage)",
-            at: Vector2(x: 1180, y: 372), width: 210, degrees: -4)
+            at: Vector2(x: 1180, y: 372), width: 210, degrees: -4,
+            tooltip: (["YOUR DECK \(state.deck.count)/\(state.storage)"] + deck).joined(separator: "\n"))
     }
 
     private static func sysopNote(_ session: ContractSession) -> Control {

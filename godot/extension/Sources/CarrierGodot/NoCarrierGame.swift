@@ -50,6 +50,8 @@ final class NoCarrierGame: Control {
     private var screenshotPath: String?
     /// The CRT overlay, hidden on the planning desk.
     private var crt: CanvasLayer?
+    /// `--objective`: the contract every new game starts.
+    private var objectiveID = "takeover"
     private var framesUntilShot = 0
     private var clicks: [Vector2] = []
     private var hover: Vector2?
@@ -199,8 +201,6 @@ final class NoCarrierGame: Control {
         }
         Input.flushBufferedEvents()
     }
-
-    private var objectiveID = "takeover"
 
     private func newContract(seed: UInt64?) {
         guard let content else { return }

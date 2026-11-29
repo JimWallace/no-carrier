@@ -1220,7 +1220,8 @@ telephone switchboard), the maintainer chose the desk.
   dot-matrix printout; the contract is a fax; an LED clock shows the tick
   (02:00 at tick 1, a quarter of an hour a tick, display only); a police
   scanner shows the Alert in ten lights; sticky notes hold trace,
-  integrity, the deck and the sysop's next move; a strip of printer paper
+  integrity, the deck size (hover it for the cards) and the sysop's next
+  move; the printout's header carries the seed; a strip of printer paper
   holds the last log lines; paper tags are WAIT and JACK OUT.
 - **Your notes are the state.** Ink and pencil on the printout come from
   what the player knows: "ours" on player nodes, SYSOP in marker on the
@@ -1231,10 +1232,13 @@ telephone switchboard), the maintainer chose the desk.
   printout starts nearly empty and fills in.
 - **Its own look.** `Desk` holds the colours and the faces in
   `godot/project/fonts` (Caveat, OFL; Special Elite and Permanent Marker,
-  Apache 2.0; licences beside them) and a Courier for the printer. The CRT
+  Apache 2.0; licences beside them) and a system monospace for the
+  printer (a Courier where the machine has one). The CRT
   overlay is hidden on the desk and comes back for the battle.
 - **`--objective ID`** starts a Godot contract on any objective in
   `objectives.json` (it was always TAKEOVER).
+- **Dropped from the old map:** the MAP KEY. A node's meaning is in its
+  hover note instead, so the desk carries no legend.
 - **Not yet:** the transition (pick up the phone, the modem dials, the
   camera pushes into the monitor; NO CARRIER and a pull back out), the
   dialogs over the desk (loot, upgrade, the end) still use the phosphor

@@ -29,7 +29,7 @@ enum Desk {
     enum Face: String {
         case hand = "Caveat"
         case typewriter = "Special_Elite"
-        case marker = "Permanent_Marker"
+        case felt = "Permanent_Marker"
     }
 
     /// A bundled face, or a system face when the file is missing.
@@ -44,12 +44,19 @@ enum Desk {
         return fallback
     }
 
-    /// The dot-matrix printer: a system Courier.
+    /// The dot-matrix printer: a system Courier where there is one.
     static func printer() -> Font {
+        system(["Courier New", "Courier 10 Pitch", "Courier", "Liberation Mono", "monospace"])
+    }
+
+    /// The LED and LCD faces of the clock and the scanner.
+    static func mono() -> Font {
+        system(["DejaVu Sans Mono", "Menlo", "monospace"])
+    }
+
+    private static func system(_ names: [String]) -> Font {
         let font = SystemFont()
-        font.fontNames = PackedStringArray([
-            "Courier New", "Courier 10 Pitch", "Courier", "Liberation Mono", "monospace",
-        ])
+        font.fontNames = PackedStringArray(names)
         return font
     }
 
@@ -143,7 +150,8 @@ enum Desk {
         return theme
     }
 
-    /// A paper tag to press: WAIT, JACK OUT.
+    /// A paper tag to press: WAIT, JACK OUT. Deliberately not
+    /// `Phosphor.button`: the desk must look nothing like the breach.
     static func tag(_ text: String, fill: Color, action: @escaping () -> Void) -> Button {
         let button = Button()
         button.text = text
