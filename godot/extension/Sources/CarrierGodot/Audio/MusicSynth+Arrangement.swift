@@ -39,7 +39,11 @@ extension MusicSynth {
             }
         }
         if let shape = riffShape, stressPercent >= shape.from, layer(shape.depth) > 0.01 {
-            riff(step: step, gain: layer(shape.depth), shape: shape, resting: resting)
+            if let bars = score.riffNotes, !bars.isEmpty {
+                writtenRiff(step: step, gain: layer(shape.depth), shape: shape, resting: resting, bars: bars)
+            } else {
+                riff(step: step, gain: layer(shape.depth), shape: shape, resting: resting)
+            }
         }
         if stressPercent >= arrangement.pulseFrom && (step == 0 || step == 8) { pulse() }
         glitches(step: step)
@@ -175,6 +179,10 @@ extension MusicSynth {
     /// The bass: two long notes a bar while calm; once driving, the
     /// track's pattern in 16ths, accented, brighter and harder with stress.
     private func bass(step: Int, gain: Float, driving: Bool) {
+        if let bars = score.bassNotes ?? (riffShape?.bassDoubles == true ? score.riffNotes : nil), !bars.isEmpty {
+            writtenBass(step: step, gain: gain, bars: bars)
+            return
+        }
         let sound = patch.bass
         let wave = Self.wave(sound.wave)
         let level = Self.share(sound.level)
@@ -240,6 +248,10 @@ extension MusicSynth {
     /// The beat: the style's pattern for the kick and the snare, and metal
     /// only near the top.
     private func drums(step: Int, gain: Float) {
+        if beat == .rock {
+            rockDrums(step: step, gain: gain)
+            return
+        }
         let stressPercent = Int(stress)
         let floor = stressPercent >= arrangement.floorFrom
         if let level = kickLevel(step: step, stress: stressPercent, floor: floor) {
@@ -249,22 +261,27 @@ extension MusicSynth {
             switch beat {
             case .standard: floor ? step % 8 == 4 : step == 8
             case .halftime: step == 8
-            case .double: step % 8 == 4
+            case .double, .rock: step % 8 == 4
             }
         if stressPercent >= arrangement.backbeatFrom && backbeat {
             snare(gain: gain * Self.share(patch.kit.snare))
         }
         if stressPercent >= 50 && patch.kit.metal > 0 && score.metal.contains(step) {
-            var metal = voice(.ring, 523, amplitude: 0.07 * gain * Self.share(patch.kit.metal), decay: 0.03, gate: 0.01)
-            metal.second = 2.5
-            metal.filter = SynthFilter(kind: .bandPass)
-            metal.cutoff = 2500
-            metal.cutoffTarget = 2500
-            metal.resonance = 2
-            metal.pan = noise.next() * 0.7
-            metal.space = 0.4
-            add(metal)
+            metalHit(gain: gain)
         }
+    }
+
+    /// A metallic clang, panned at random.
+    func metalHit(gain: Float) {
+        var metal = voice(.ring, 523, amplitude: 0.07 * gain * Self.share(patch.kit.metal), decay: 0.03, gate: 0.01)
+        metal.second = 2.5
+        metal.filter = SynthFilter(kind: .bandPass)
+        metal.cutoff = 2500
+        metal.cutoffTarget = 2500
+        metal.resonance = 2
+        metal.pan = noise.next() * 0.7
+        metal.space = 0.4
+        add(metal)
     }
 
     /// The kick's level on `step`, or nil for none. Standard: a soft
@@ -288,6 +305,9 @@ extension MusicSynth {
         case .double:
             guard floor || step.isMultiple(of: 4) else { return nil }
             return step.isMultiple(of: 4) ? 0.4 : 0.22
+        case .rock:
+            // The rock kit plays its own voices (`rockDrums`).
+            return nil
         }
     }
 

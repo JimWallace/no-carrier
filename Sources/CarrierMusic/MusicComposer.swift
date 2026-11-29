@@ -48,10 +48,22 @@ public enum MusicComposer {
         // without one composes exactly what it did before riffs existed.
         var riff: [Int]?
         var riffOpen: [Int]?
+        var riffNotes: [[Int?]]?
         if let shape = style.riff {
-            let chugs = [0] + steps(percent: shape.percent, &rng).filter { $0 != 0 }
-            riff = chugs
-            riffOpen = steps(percent: shape.openPercent, &rng).filter(chugs.contains)
+            if let cells = shape.cells, !cells.isEmpty {
+                let bars = [cells[rng.nextInt(below: cells.count)], cells[rng.nextInt(below: cells.count)]]
+                riffNotes = bars
+                riff = bars[0].indices.filter { bars[0][$0] != nil }
+                riffOpen = []
+            } else {
+                let chugs = [0] + steps(percent: shape.percent, &rng).filter { $0 != 0 }
+                riff = chugs
+                riffOpen = steps(percent: shape.openPercent, &rng).filter(chugs.contains)
+            }
+        }
+        var bassNotes: [[Int?]]?
+        if let cells = style.bassCells, !cells.isEmpty {
+            bassNotes = [cells[rng.nextInt(below: cells.count)], cells[rng.nextInt(below: cells.count)]]
         }
         let voiced: (Int) -> [Int] =
             switch style.voicing ?? .seventh {
@@ -62,7 +74,7 @@ public enum MusicComposer {
             name: Seed.display(seed), root: root, mode: mode.name, chords: progression.map(voiced),
             tenseChords: style.composer.tenseChords, bpm: bpm, arp: arp, arpRests: arpRests,
             arpRatchets: arpRatchets, bass: bass, bassAccents: bassAccents, hats: hats, metal: metal, riff: riff,
-            riffOpen: riffOpen)
+            riffOpen: riffOpen, riffNotes: riffNotes, bassNotes: bassNotes)
     }
 
     /// A seventh chord on `degree` of the scale, in semitones above the root.

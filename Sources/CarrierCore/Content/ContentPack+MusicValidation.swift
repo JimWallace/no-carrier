@@ -75,6 +75,20 @@ extension ContentPack {
                         field: "\(field).riff",
                         reason: "depth 0 to 3, stress 0 to 101, percents 0 to 100, voice percents 0 to 400"))
             }
+            if riff.bassDoubles == true && riff.cells == nil {
+                errors.append(
+                    .invalidValue(field: "\(field).riff.bassDoubles", reason: "the bass doubles written cells only"))
+            }
+            if let cells = riff.cells, !Self.cellsAreBars(cells, startOnDownbeat: true) {
+                errors.append(
+                    .invalidValue(
+                        field: "\(field).riff.cells",
+                        reason: "bars of 16 steps, a note on the first, notes 0 to 24 above the chord"))
+            }
+        }
+        if let cells = style.bassCells, !Self.cellsAreBars(cells, startOnDownbeat: false) {
+            errors.append(
+                .invalidValue(field: "\(field).bassCells", reason: "bars of 16 steps, notes 0 to 24 above the chord"))
         }
         let phrasing = style.phrasing
         if phrasing.bars < 2 || phrasing.breakdownBars < 0 || phrasing.breakdownBars >= phrasing.bars
@@ -90,6 +104,17 @@ extension ContentPack {
             errors += validateTrack(track, field: "\(field).tracks.\(track.name)")
         }
         return errors
+    }
+
+    /// Written bars: at least one, each 16 steps of rests or notes 0 to 24
+    /// with at least one note, and a note on the downbeat when asked.
+    static func cellsAreBars(_ cells: [[Int?]], startOnDownbeat: Bool) -> Bool {
+        !cells.isEmpty
+            && cells.allSatisfy { bar in
+                bar.count == MusicScore.steps && bar.contains { $0 != nil }
+                    && bar.allSatisfy { note in note.map { (0...24).contains($0) } ?? true }
+                    && (!startOnDownbeat || bar.first.flatMap(\.self) != nil)
+            }
     }
 
     /// Each percent 0 to 400, and each voice within two octaves.
@@ -145,6 +170,10 @@ extension ContentPack {
             + (track.riffOpen ?? [])
         if steps.contains(where: { !(0..<MusicScore.steps).contains($0) }) {
             errors.append(.invalidValue(field: field, reason: "steps are 0 to \(MusicScore.steps - 1)"))
+        }
+        let written = [track.riffNotes, track.bassNotes].compactMap(\.self)
+        if written.contains(where: { !Self.cellsAreBars($0, startOnDownbeat: false) }) {
+            errors.append(.invalidValue(field: field, reason: "written bars are 16 steps, notes 0 to 24"))
         }
         if track.hats.count != MusicScore.steps || track.hats.contains(where: { !(0...99).contains($0) }) {
             errors.append(.invalidValue(field: field, reason: "one hat weight per step, 0 to 99"))

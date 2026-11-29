@@ -1480,3 +1480,39 @@ the material: no melody, riff or chord loop from either.
 - **Auditioning a style by name.** A `--music-audition` step whose place
   is not a `MusicContext` names a style, so a style can be heard before any
   place lists it.
+
+## The band: written riffs, a guitar and a rock kit (2026-11-29, the maintainer's direction)
+
+The heavier variations were "not enough": the maintainer wants the concept
+albums of the same industrial artist, "heavy bass lines, electric guitar,
+drums". Synths with distortion do not get there; a band does. Still the
+style and not the material: the riffs are written for this game.
+
+- **Written bars, the composed half.** A riff can carry `cells`: bars of
+  16 steps, each a rest or semitones above the chord's root. A seed picks
+  two (`MusicScore.riffNotes`), played in turn and following the chords; a
+  note lasts until the next, so a one-step note is a palm-muted chug and a
+  longer one rings. `bassCells` does the same for the bass
+  (`bassNotes`), or `bassDoubles` has the bass double the riff an octave
+  down. These are the first "themes" in the sense of "Music styles for
+  each place": composed material the seed arranges.
+- **The guitar** is an amplifier into a cabinet: two saws through one
+  asymmetric saturation (`SynthVoice.driveFirst`, `bias`), then the
+  filter. The root and the fifth go through the same saturation, so they
+  grind against each other as a guitar's power chord does, and two takes
+  are panned apart. A ringing root adds the octave.
+- **The bass** is a driven saw filtered after the saturation, with a clean
+  sine an octave under it.
+- **The rock kit** (`MusicBeat.rock`): a kick with a beater's click, a snare
+  with a shell, wires and a crack, toms, a crash opening every 8-bar
+  phrase and a tom fill closing it. The kick gets busier with the stress,
+  and a ghost snare joins near the top.
+- **Two styles on it:** `grinder` (aggressive: 112 to 120 BPM, phrygian,
+  locrian or aeolian, a chugging riff the bass doubles) and `wall` (92 to
+  100 BPM, long ringing chords over a bass line of its own, 4-bar
+  breakdowns). With `foundry`, `anthem` and `score`, they wait for the
+  maintainer's pick; the `sysop` place still plays `sysop`.
+- **The ceiling.** A synthesized guitar will not sound recorded. If the
+  band is still short, the next step is recorded one-shots (licensed, or
+  recorded for the game) played by the same composer, a decision for the
+  maintainer.

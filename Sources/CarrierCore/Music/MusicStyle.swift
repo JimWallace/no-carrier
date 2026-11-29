@@ -26,6 +26,10 @@ public struct MusicStyle: Codable, Sendable, Equatable {
     public var beat: MusicBeat?
     /// A distorted riff on power chords; nil for none.
     public var riff: MusicRiff?
+    /// Written bass bars, as a riff's `cells`: a seed picks two, and the
+    /// bass plays them, distorted, instead of its style's pulse. Nil for
+    /// the pulse.
+    public var bassCells: [[Int?]]?
     /// Authored tracks. When there are any, the seed picks one of them
     /// instead of composing a track.
     public var tracks: [MusicScore]

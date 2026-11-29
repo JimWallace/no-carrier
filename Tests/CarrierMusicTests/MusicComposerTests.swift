@@ -203,4 +203,54 @@ import Testing
         music.styles[index].tracks = [track]
         #expect(content.validateMusic(music).count == 2)
     }
+
+    /// A riff with written bars plays two of them, and the bass its own
+    /// written bars, both picked by the seed.
+    @Test func writtenBarsComeFromTheStyle() throws {
+        let music = try #require(try BundledContent.load().music)
+        let style = try #require(music.styles.first { $0.riff?.cells != nil && $0.bassCells != nil })
+        let cells = try #require(style.riff?.cells)
+        let bassCells = try #require(style.bassCells)
+        for seed: UInt64 in 0..<20 {
+            let score = try #require(MusicComposer.score(seed: seed, style: style, roots: music.roots))
+            let riff = try #require(score.riffNotes)
+            let bass = try #require(score.bassNotes)
+            #expect(riff.count == 2 && riff.allSatisfy(cells.contains))
+            #expect(bass.count == 2 && bass.allSatisfy(bassCells.contains))
+            #expect(score.riff == riff[0].indices.filter { riff[0][$0] != nil })
+        }
+    }
+
+    @Test func badWrittenBarsAreRefused() throws {
+        let content = try BundledContent.load()
+        var music = try #require(content.music)
+        let index = try #require(music.styles.firstIndex { $0.riff?.cells != nil })
+        // A riff bar must open on the downbeat and have 16 steps.
+        music.styles[index].riff?.cells = [[nil, 0] + Array(repeating: nil, count: 14)]
+        music.styles[index].bassCells = [[0, 30]]
+        #expect(content.validateMusic(music).count == 2)
+    }
+
+    /// A bass that doubles the riff needs written riff bars, and a style
+    /// with it composes the riff's bars and no bass bars of its own.
+    @Test func aDoublingBassFollowsTheWrittenRiff() throws {
+        let content = try BundledContent.load()
+        var music = try #require(content.music)
+        let index = try #require(music.styles.firstIndex { $0.riff?.bassDoubles == true })
+        let score = try #require(MusicComposer.score(seed: 9, style: music.styles[index], roots: music.roots))
+        #expect(score.riffNotes?.count == 2)
+        #expect(score.bassNotes == nil)
+        music.styles[index].riff?.cells = nil
+        #expect(content.validateMusic(music).count == 1)
+    }
+
+    @Test func anAuthoredTracksWrittenBarsAreChecked() throws {
+        let content = try BundledContent.load()
+        var music = try #require(content.music)
+        var track = try #require(MusicComposer.score(seed: 2, context: .fight, content: music))
+        track.riffNotes = [[0, 25] + Array(repeating: nil, count: 14)]
+        track.bassNotes = [[0]]
+        music.styles[0].tracks = [track]
+        #expect(content.validateMusic(music).count == 1)
+    }
 }

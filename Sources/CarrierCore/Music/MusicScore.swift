@@ -32,11 +32,16 @@ public struct MusicScore: Codable, Sendable, Equatable {
     public var riff: [Int]?
     /// The riff's 16ths that ring open instead of muted.
     public var riffOpen: [Int]?
+    /// The riff's written bars, played in turn: each step a rest or
+    /// semitones above the chord's root.
+    public var riffNotes: [[Int?]]?
+    /// The bass's written bars, as `riffNotes`.
+    public var bassNotes: [[Int?]]?
 
     public init(
         name: String, root: Int, mode: String, chords: [[Int]], tenseChords: [[Int]], bpm: Int, arp: [Int],
         arpRests: [Int], arpRatchets: [Int], bass: MusicBassStyle, bassAccents: [Int], hats: [Int], metal: [Int],
-        riff: [Int]? = nil, riffOpen: [Int]? = nil
+        riff: [Int]? = nil, riffOpen: [Int]? = nil, riffNotes: [[Int?]]? = nil, bassNotes: [[Int?]]? = nil
     ) {
         self.name = name
         self.root = root
@@ -53,6 +58,8 @@ public struct MusicScore: Codable, Sendable, Equatable {
         self.metal = metal
         self.riff = riff
         self.riffOpen = riffOpen
+        self.riffNotes = riffNotes
+        self.bassNotes = bassNotes
     }
 
     /// The steps in a bar.

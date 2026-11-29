@@ -283,7 +283,10 @@ final class MusicSynth {
     }
 
     func add(_ voice: SynthVoice) {
-        if voices.count >= 96 { voices.removeFirst() }
+        // The band (two guitar takes, a bass and its sub, a four-part snare)
+        // holds about 60 voices at once and more in a fill; the cap stays
+        // above that so it never cuts a ringing chord off.
+        if voices.count >= 160 { voices.removeFirst() }
         voices.append(voice)
     }
 
