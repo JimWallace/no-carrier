@@ -14,7 +14,8 @@ import SwiftGodot
 final class CardArtView: TextureRect {
     static var size: Vector2 { Vector2(x: 184, y: 110) }
     /// Seconds after arriving when the rain has settled and the reveal stops
-    /// counting. The shader's `SETTLE_END` is a little earlier.
+    /// counting. It must stay above the shader's `SETTLE_END` and below 4,
+    /// since `updateModulate` sends the time divided by 4.
     private static let settled = 3.0
 
     private var elapsed = 0.0
@@ -40,7 +41,7 @@ final class CardArtView: TextureRect {
         // draw on: the glyph atlas, which the shader then ignores.
         view.texture = picture ?? ResourceLoader.load(path: "res://art/glyphs.png") as? Texture2D
         view.dimmed = dimmed
-        view.seed = Double(seed % 97) / 194 + (picture == nil ? 0.5 : 0)
+        view.seed = Double(abs(seed) % 97) / 194 + (picture == nil ? 0.5 : 0)
         view.elapsed = frozenAt ?? (arriving ? 0 : settled)
         view.frozen = frozenAt != nil
         view.updateModulate()

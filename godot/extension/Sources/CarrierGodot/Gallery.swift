@@ -77,10 +77,15 @@ enum Gallery {
     /// three seconds, then a card with no picture.
     private static func cardArt() -> [(String, Control)] {
         var items: [(String, Control)] = ([0.2, 0.6, 1.0, 1.6, 2.2, 2.5] as [Double]).map { seconds in
-            ("brute at \(seconds)s", CardArtView.make(cardID: "brute", arriving: true, dimmed: false, seed: 7, frozenAt: seconds))
+            (
+                "brute at \(seconds)s",
+                CardArtView.make(cardID: "brute", arriving: true, dimmed: false, seed: 7, frozenAt: seconds)
+            )
         }
-        items.append(("brute at rest", CardArtView.make(cardID: "brute", arriving: false, dimmed: false, seed: 7)))
-        items.append(("no picture", CardArtView.make(cardID: "missing", arriving: false, dimmed: false, seed: 7)))
+        let resting = CardArtView.make(cardID: "brute", arriving: false, dimmed: false, seed: 7)
+        let missing = CardArtView.make(cardID: "missing", arriving: false, dimmed: false, seed: 7)
+        items.append(("brute at rest", resting))
+        items.append(("no picture", missing))
         return items
     }
 

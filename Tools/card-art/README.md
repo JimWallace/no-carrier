@@ -31,6 +31,9 @@ Or only some cards:
 node Tools/card-art/bake.cjs brute sniffer
 ```
 
+The committed PNGs are the source of truth: another Chromium or GPU can
+bake slightly different pixels, so rebake only the cards you change.
+
 Then open the Godot project once so it imports the new pictures, and look
 at them with the gallery (`godot/scripts/gallery.sh`, sheets `cards` and
 `card-art`).

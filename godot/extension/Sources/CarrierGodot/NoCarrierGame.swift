@@ -121,7 +121,7 @@ final class NoCarrierGame: Control {
             page = BattleView.make(session, node: node, fight: fight, arrived: arrivals(fight), send: send)
         case .accessChoice(let node, let fight, _):
             page = Overlay.over(
-                BattleView.make(session, node: node, fight: fight, send: send),
+                BattleView.make(session, node: node, fight: fight, arrived: arrivals(fight), send: send),
                 Overlay.accessChoice(node: node, send: send))
         case .reward(_, let choices):
             page = Overlay.over(
