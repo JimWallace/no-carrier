@@ -101,7 +101,35 @@ import Testing
         let fightMood = MusicMood.contract(state, moods: try Self.moods())
         #expect(fightMood.depth == 1)
         #expect(fightMood.scene == .playing)
+        #expect(mapMood.context == .map)
+        let role = try #require(state.fight).machine.role
+        #expect(fightMood.context == (role == .neutral ? .fight : .sysop))
         _ = MusicCue.contract(events)
+    }
+
+    /// A fight against a sysop's machine or the root is the boss: it plays
+    /// the sysop's style, and a neutral machine the fight's.
+    @Test func aSysopsMachineIsTheBossContext() throws {
+        let content = try BundledContent.load()
+        let objective = try #require(content.defaultObjective)
+        let engine = ContractEngine(content: content)
+        let network = try NetworkGenerator(content: content).generate(seed: 1994)
+        let (start, _) = engine.start(seed: 1994, network: network, objective: objective)
+        let target = try #require(start.network.attackable.first)
+        var state = engine.apply(.attack(node: target), to: start).0
+        var fight = try #require(state.fight)
+        for role in NodeRole.allCases {
+            fight.machine.role = role
+            state.phase = .fight(node: target, state: fight, deck: [])
+            let context = MusicMood.contract(state, moods: try Self.moods()).context
+            #expect(context == (role == .neutral ? .fight : .sysop), "\(role)")
+        }
+    }
+
+    @Test func eachModeNamesItsContext() throws {
+        let content = try #require(try BundledContent.load().crack)
+        let (state, _) = CrackRunEngine(content: content).start(seed: 1994)
+        #expect(MusicMood.crack(state, content: content).context == .crack)
     }
 
     @Test func aMoodStaysInItsRanges() {

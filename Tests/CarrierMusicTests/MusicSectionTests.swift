@@ -30,7 +30,7 @@ import Testing
         let content = try BundledContent.load()
         var music = try #require(content.music)
         #expect(content.validateMusic(music).isEmpty)
-        music.phrasing.buildBars = music.phrasing.breakdownBars + 1
+        music.styles[0].phrasing.buildBars = music.styles[0].phrasing.breakdownBars + 1
         #expect(content.validateMusic(music).count == 1)
     }
 }
