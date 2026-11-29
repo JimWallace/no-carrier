@@ -1,14 +1,24 @@
 # NO CARRIER in Godot
 
 The Godot frontend: a GDExtension written in Swift with
-[SwiftGodot](https://github.com/migueldeicaza/SwiftGodot). It draws the
-network map and the battle in Godot 4.7, and drives the same pure engine as
-`carrier play`. It holds no rule.
+[SwiftGodot](https://github.com/migueldeicaza/SwiftGodot). It opens on the
+code-cracking run (addendum 03): the board, the hand, the guesses, the
+reward between servers, with keywords in card text bold and explained on
+hover. `--mode contract` shows the network map and the battle instead. It
+drives the same pure engines as `carrier crack` and `carrier play`, and
+holds no rule.
+
+## Playing a crack
+
+Click a card, then a slot, to play it there. Cards marked ON ITS OWN run when
+clicked. Click two slots to swap them. A dial has arrows that turn it. GUESS
+submits the board; HOLD ends the turn without one. Hover a bold word to see
+what it means.
 
 | Path | Holds |
 |---|---|
 | `project/` | The Godot project. Open this folder in Godot. `bin/` (the built library) and `content/` (a copy of the content JSON) are filled by the build and are not in git. |
-| `extension/` | The Swift package that builds `libCarrierGodot`: the components in `Components/` (each takes plain values, so the gallery can show any state), the screens in `Screens/` that compose them, the gallery (`Gallery`) and the root node (`NoCarrierGame`). |
+| `extension/` | The Swift package that builds `libCarrierGodot`: the components in `Components/` (each takes plain values, so the gallery can show any state), the screens in `Screens/` that compose them, the soundtrack in `Audio/`, the gallery (`Gallery`) and the root node (`NoCarrierGame`). |
 | `scripts/build.sh` | Fetches SwiftGodot, builds the library and copies it and the content into `project/`. |
 | `scripts/fetch-swiftgodot.sh` | Fetches the pinned SwiftGodot into `extension/vendor/`. |
 | `scripts/gallery.sh` | Saves a screenshot of each component sheet: every UI component in every state, for designing them one at a time. |
@@ -46,6 +56,18 @@ Then open `godot/project` in Godot. The first import of a fresh project
 crashes Godot as it quits (a known issue, in `docs/design/decisions.md`);
 open the project again and it runs.
 
+## The soundtrack
+
+The music is synthesized while you play, in Swift, from a track composed
+from your rig (`music.json`, and `CarrierMusic` in the main package). It
+follows the game: the alarm or the trace lifts the tempo and brightens it,
+going deeper adds layers, a blow due at the end of the turn brings in a
+rising tone, and root, a trace and jacking out each end it their own way.
+Press **M** to mute it, or start with `--no-music`.
+
+Synthesis needs an optimized build: build with `godot/scripts/build.sh
+release` to play or record. A debug build can stutter.
+
 ## Options for testing
 
 After `--` on the Godot command line, the game takes options that make a
@@ -53,15 +75,42 @@ run repeatable:
 
 | Option | Does |
 |---|---|
-| `--seed N` | Starts the contract at seed `N`. |
+| `--mode breach\|crack\|contract` | The breach (the default), the crack run, or a contract. |
+| `--role kiosk\|corporate\|root` | The breach's server. |
+| `--owned N` | The breach's owned neighbours (0 to 2), instead of the role's roll. |
+| `--server ID` | One crack against that server (`kiosk`, `corporate`, `root`) instead of the run. |
+| `--crack-actions play:0:1,guess` | Sends these crack actions first (numbers from 0). Also `use:N`, `swap:A:B`, `turn:SLOT:SYMBOL`, `drop:N`, `hold`, `take:N`, `remove:N`, `skip`, `logout`. |
+| `--hover X,Y` | Moves the mouse there after the clicks, so a screenshot shows the tooltip. |
+| `--live card:1,slot:0,guess` | Plays these one at a time as a player would, with the animations, then quits. Also `dial:SLOT:1`, `drop` and any `--crack-actions` word. `--live-gap S` sets the pause between them. |
+| `--seed N` | Starts the run or the contract at seed `N`. |
 | `--actions attack:1,play:0,end` | Sends these actions first. Also `scan:N`, `claim`, `ghost`, `wait`, `take:N`, `skip`, `upgrade:N`, `logout`. |
 | `--click X,Y` | Clicks at that point in the window, through Godot's input. Repeatable. |
+| `--press X,Y`, `--move X,Y`, `--release X,Y` | Presses, moves and releases the mouse there, in order with the clicks: a drag. Each step waits for the cards to land, except while a card is held. |
 | `--screenshot out.png` | Saves the window after the clicks, then quits. |
 | `--quit` | Quits after the first frame. |
+| `--no-crt` | Draws the screen without the CRT overlay (scan lines, glow, roll bar). |
 | `--gallery NAME` | Shows one component sheet instead of the game: `cards`, `card-states`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. |
+| `--no-music` | Starts without the soundtrack. In play, M mutes and unmutes it. |
 
 For example, a screenshot of the fight on node 1 at seed 1994:
 
 ```bash
-godot --path godot/project -- --seed 1994 --actions attack:1 --screenshot fight.png
+godot --path godot/project -- --mode contract --seed 1994 --actions attack:1 --screenshot fight.png
 ```
+
+## Recording a crack
+
+Godot's Movie Maker mode writes every frame at a fixed rate, so a recording
+is smooth even on a slow or headless machine (use `xvfb-run` on Linux):
+
+```bash
+godot --path godot/project --write-movie out/frame.png --fixed-fps 30 -- --seed 1994 --live card:1,slot:0,guess
+```
+
+With a PNG sequence Movie Maker also writes the sound, as `out/frame.wav`.
+To join them into a video with sound:
+
+```bash
+ffmpeg -framerate 30 -i out/frame%08d.png -i out/frame.wav -c:v libx264 -crf 24 -pix_fmt yuv420p -c:a aac out/crack.mp4
+```
+

@@ -1,14 +1,15 @@
-import CarrierCore
 import SwiftGodot
 
 /// One card that `HandLayer` draws: in the hand, held by the mouse, or in
 /// flight between the hand, the stage and the piles.
 final class CardSprite {
-    let uid: Int
-    let cardID: String
+    /// The card's `uid` in its deck; nil for a card back crossing between
+    /// the piles.
+    let uid: Int?
     /// The face (or the back) on the screen.
     private(set) var node: Control
-    private(set) var refusal: RejectReason?
+    /// What the face shows, so that a change draws it again.
+    private(set) var look: String
     var pose: CardPose
     /// The legs still to fly, first one next.
     var legs: [CardLeg] = []
@@ -21,14 +22,24 @@ final class CardSprite {
     /// False for a card drawn this action until it sets off from the pile:
     /// the fan does not make room for it before then.
     var arrived = true
+    /// The card the last action played.
+    var played = false
+    /// A card drawn (or a back shuffled) by the last action.
+    var dealt = false
+    /// Waits for a cue (`HandLayer.deal`, `HandLayer.strike`) until this
+    /// time on the layer's clock, then goes anyway.
+    var waitUntil: Double?
+    /// The order it was drawn in, for drawing it over the cards before.
+    var order = 0
     /// Seconds of shaking left, for a card that cannot run.
     var shake: Double = 0
+    /// How red the card is, 0 to 1, fading: it cannot run.
+    var flush: Float = 0
 
-    init(uid: Int, cardID: String, node: Control, refusal: RejectReason?, pose: CardPose, inHand: Bool) {
+    init(uid: Int?, node: Control, look: String, pose: CardPose, inHand: Bool) {
         self.uid = uid
-        self.cardID = cardID
         self.node = node
-        self.refusal = refusal
+        self.look = look
         self.pose = pose
         self.inHand = inHand
         Self.ignoreMouse(node)
@@ -38,18 +49,19 @@ final class CardSprite {
     /// off from a pile.
     var isPlaced: Bool { inHand && arrived }
 
-    /// Swaps the face, for a card whose refusal changed.
-    func replace(face: Control, refusal: RejectReason?) {
+    /// Swaps the face, for a card whose look changed.
+    func replace(face: Control, look: String) {
         Self.ignoreMouse(face)
         if let parent = node.getParent() {
             let index = node.getIndex()
             parent.removeChild(node: node)
             parent.addChild(node: face)
             parent.moveChild(childNode: face, toIndex: index)
+            face.setSize(node.getSize())
         }
         node.queueFree()
         node = face
-        self.refusal = refusal
+        self.look = look
     }
 
     /// Puts the face where the pose says. `offset` is a shake.
@@ -60,8 +72,9 @@ final class CardSprite {
         node.rotation = Double(pose.rotation)
         node.scale = Vector2(x: pose.scale, y: pose.scale)
         let light = 1 + pose.glow * 0.7
-        let dim: Float = inHand && refusal != nil && !held ? 0.8 : 1
-        node.modulate = Color(r: light * dim, g: light * dim, b: light * dim, a: max(0, min(1, pose.alpha)))
+        let red = 1 + flush * 1.2
+        let cool = 1 - flush * 0.4
+        node.modulate = Color(r: light * red, g: light * cool, b: light * cool, a: max(0, min(1, pose.alpha)))
     }
 
     /// Whether `point` (in the layer) is on the card as it is drawn now.

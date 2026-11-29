@@ -32,7 +32,7 @@ enum CardPlace {
     case draw
     case discard
     case stage
-    case rig
+    case running
 }
 
 /// Where one leg of a flight ends.
@@ -41,6 +41,11 @@ enum CardTarget {
     case slot
     /// A place on the screen, read each frame, with the card's look there.
     case place(CardPlace, rotation: Float, scale: Float, alpha: Float, glow: Float)
+    /// A point in the layer, with the card's look there.
+    case point(Vector2, rotation: Float, scale: Float, alpha: Float, glow: Float)
+    /// Where the card is when the leg sets off, scaled by `factor`, with
+    /// this glow: a card that gathers itself, or hangs on its target.
+    case grow(Float, glow: Float)
     /// Where the card is now, grown and faded out: a card that is used up.
     case dissolve
 }

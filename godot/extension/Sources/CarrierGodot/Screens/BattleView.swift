@@ -6,24 +6,13 @@ import SwiftGodot
 /// TURN lets the ICE act.
 ///
 /// The screen leaves the hand and the two piles empty: `HandLayer` draws
-/// them over the places in `Anchors`, and moves the cards between them.
+/// them over the places in `HandLayer.Anchors`, and moves the cards between them.
 enum BattleView {
     static var cardSize: Vector2 { Vector2(x: 176, y: 230) }
 
-    /// The empty places that `HandLayer` draws the cards over.
-    struct Anchors {
-        let hand: Control
-        let draw: Control
-        let discard: Control
-        /// Where a played card shows before it goes to its pile.
-        let stage: Control
-        /// Where a daemon goes when it starts.
-        let rig: Control
-    }
-
     static func make(
         _ session: ContractSession, node: Int, fight: FightState, send: @escaping (ContractAction) -> Void
-    ) -> (page: Control, anchors: Anchors) {
+    ) -> (page: Control, anchors: HandLayer.Anchors) {
         let root = Phosphor.vbox(separation: 10)
         root.addChild(node: header(session, node: node, fight: fight))
 
@@ -37,9 +26,9 @@ enum BattleView {
         root.addChild(node: arena)
 
         root.addChild(node: LogPanel.make(session.log, lines: 4))
-        let (row, hand, draw, discard) = handRow(send: send)
+        let (row, anchors) = handRow(stage: stage, rig: rig, send: send)
         root.addChild(node: row)
-        return (root, Anchors(hand: hand, draw: draw, discard: discard, stage: stage, rig: rig))
+        return (root, anchors)
     }
 
     private static func header(_ session: ContractSession, node: Int, fight: FightState) -> Control {
@@ -93,8 +82,8 @@ enum BattleView {
     /// The places for the draw pile, the hand and the discard pile, and
     /// the turn buttons.
     private static func handRow(
-        send: @escaping (ContractAction) -> Void
-    ) -> (row: Control, hand: Control, draw: Control, discard: Control) {
+        stage: Control, rig: Control, send: @escaping (ContractAction) -> Void
+    ) -> (row: Control, anchors: HandLayer.Anchors) {
         let row = Phosphor.hbox(separation: 10)
         let draw = place(width: 70)
         row.addChild(node: draw)
@@ -110,7 +99,7 @@ enum BattleView {
         buttons.addChild(node: end)
         buttons.addChild(node: Phosphor.button("LOGOUT") { send(.fight(.logout)) })
         row.addChild(node: buttons)
-        return (row, hand, draw, discard)
+        return (row, HandLayer.Anchors(hand: hand, draw: draw, discard: discard, stage: stage, running: rig))
     }
 
     /// An empty control that holds a place in the row.

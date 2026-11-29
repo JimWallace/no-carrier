@@ -10,6 +10,8 @@ struct FightContext {
     let rules: RuleSet
     let telegraph: [ICETelegraph]
     let rejection: (Int) -> RejectReason?
+    /// What playing a hand card would do to the layers.
+    let preview: (Int) -> PlayPreview?
 
     /// The fight running in a contract.
     init?(contract state: ContractState, engine: ContractEngine) {
@@ -19,6 +21,9 @@ struct FightContext {
         rules = state.rules
         telegraph = engine.telegraph(state)
         rejection = { engine.rejection(forPlaying: $0, in: state) }
+        let sandbox = GameState(seed: state.seed, fight: fight, rules: state.rules)
+        let fightEngine = Engine(content: engine.content)
+        preview = { fightEngine.preview(playing: $0, in: sandbox) }
     }
 
     /// A sandbox fight.
@@ -28,5 +33,6 @@ struct FightContext {
         rules = state.rules
         telegraph = engine.telegraph(state.fight, rules: state.rules)
         rejection = { engine.rejection(forPlaying: $0, in: state.fight, rules: state.rules) }
+        preview = { engine.preview(playing: $0, in: state) }
     }
 }

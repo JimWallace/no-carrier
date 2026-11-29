@@ -1,31 +1,80 @@
-import CarrierCore
 import Foundation
 import SwiftGodot
 
-/// The hand in a fight, and the two piles beside it, drawn over the empty
-/// places that `BattleView` leaves. It outlives the battle screen, which is
-/// rebuilt after every action, so that a card can move: it flies from the
-/// draw pile into a fan, rises when the mouse is on it, follows the mouse
-/// when dragged, shows on the stage when played, and flies to the discard
-/// pile at the end of the turn.
+/// The hand, and the draw and discard piles beside it, drawn over the empty
+/// places that a screen leaves (`HandLayer.Anchors`). It outlives the screen,
+/// which is rebuilt after every action, so that a card can move: it flies
+/// from the draw pile into a fan, rises when the mouse is on it, follows the
+/// mouse when dragged, is played (to the stage, or at what it hits), and
+/// goes to the discard pile.
 ///
-/// It reads the state and never changes it. After each action, `sync`
-/// compares the new hand with the one it shows, by each card's `uid`, and
-/// works out the flights from where each card went.
+/// It reads a mode's state (`HandLayer.Deck`) and never changes it. After
+/// each action, `sync` compares the new hand with the one it shows, by each
+/// card's `uid`, and works out the flights from where each card went. The
+/// breach (`BreachTimeline`) cues the draw and the strike itself, so that
+/// they land in step with its other beats; the contract battle lets them go
+/// at once.
 final class HandLayer {
-    /// The node whose fight this is.
-    let node: Int
+    /// What the layer shows: a mode's hand and piles, by `uid`.
+    struct Deck {
+        struct Card {
+            let uid: Int
+            /// Changes when the face must be drawn again (a refusal came or
+            /// went, drop mode began).
+            let look: String
+            let make: () -> Control
+        }
+
+        var hand: [Card]
+        var drawPile: [Int]
+        var discardPile: [Int]
+        /// Cards running in RAM (daemons).
+        var running: [Int] = []
+        /// Every card in the deck, anywhere.
+        var all: [Int]
+    }
+
+    /// What the last action did to the hand, beyond what the state shows.
+    struct Change {
+        /// The hand position that was played, if the action played one.
+        var played: Int?
+        /// The whole hand went to the discard pile (the end of a turn).
+        var turnEnded = false
+        /// How many cards the discard pile gave back to the draw pile.
+        var reshuffled = 0
+    }
+
+    /// The empty places that the layer draws the cards over.
+    struct Anchors {
+        let hand: Control
+        let draw: Control
+        let discard: Control
+        /// Where a played card shows before it goes to its pile.
+        let stage: Control
+        /// Where a daemon goes when it starts.
+        let running: Control
+    }
+
+    /// When the flights of an action start.
+    enum Schedule {
+        /// At once.
+        case now
+        /// When `deal(at:)` and `strike(...)` say (the breach's timeline).
+        /// A card still waiting after `Timing.cueDeadline` goes anyway.
+        case onCue
+    }
+
     let root: Control
-    private let content: ContentPack
+    let cardSize: Vector2
     private var sprites: [CardSprite] = []
     /// The hand, as `uid`s, in the order of the state.
     private var hand: [Int] = []
-    private var previous: FightState?
-    private var anchors: BattleView.Anchors?
-    private var send: (ContractAction) -> Void = { _ in }
+    private var deck: Deck?
+    private var anchors: Anchors?
+    private var play: (Int) -> Void = { _ in }
     private var interactive = true
-    private let drawPile = PileCounter("DRAW")
-    private let discardPile = PileCounter("DISCARD")
+    private let drawPile: PileCounter
+    private let discardPile: PileCounter
     private var clock: Double = 0
     private var mouse = Vector2(x: -1000, y: -1000)
     private var hovered: Int?
@@ -33,7 +82,7 @@ final class HandLayer {
     private var pointing = false
 
     /// Seconds for each kind of move. First guesses, for tuning by eye.
-    private enum Timing {
+    enum Timing {
         static let draw = 0.40
         static let drawStagger = 0.085
         static let toStage = 0.20
@@ -44,6 +93,7 @@ final class HandLayer {
         static let reshuffleStagger = 0.035
         static let dissolve = 0.32
         static let shake = 0.35
+        static let cueDeadline = 8.0
         /// How fast a card in the fan eases to its place (per second).
         static let follow: Float = 16
     }
@@ -51,22 +101,24 @@ final class HandLayer {
     private enum Fan {
         static let restScale: Float = 0.9
         static let hoverScale: Float = 1.12
-        static let pileScale = PileCounter.scale
         static let maxTilt: Float = 0.07
         static let totalTilt: Float = 0.24
         /// How far up a card must be dragged, above the hand, to run.
         static let playLine: Float = 30
     }
 
-    init(node: Int, content: ContentPack) {
-        self.node = node
-        self.content = content
+    init(cardSize: Vector2) {
+        self.cardSize = cardSize
         root = Control()
         root.setAnchorsAndOffsetsPreset(.fullRect)
         root.mouseFilter = .ignore
+        drawPile = PileCounter("DRAW", cardSize: cardSize)
+        discardPile = PileCounter("DISCARD", cardSize: cardSize)
         root.addChild(node: drawPile.node)
         root.addChild(node: discardPile.node)
     }
+
+    private var pileScale: Float { PileCounter.scale }
 
     /// True when nothing moves: no flight, no shake, every card at rest.
     var isSettled: Bool {
@@ -82,32 +134,28 @@ final class HandLayer {
 
     // MARK: - Following the state
 
-    /// Shows `fight`, the state after `action` and its `events` (no action
-    /// for the first draw).
+    /// Shows `deck`, the state after an action that did `change`. `play` is
+    /// called with a hand position when a card is clicked or dragged up.
     func sync(
-        fight: FightState, action: ContractAction?, events: [Event], refusals: [RejectReason?],
-        anchors: BattleView.Anchors, interactive: Bool, send: @escaping (ContractAction) -> Void
+        _ deck: Deck, change: Change, anchors: Anchors, schedule: Schedule = .now, interactive: Bool = true,
+        play: @escaping (Int) -> Void
     ) {
         self.anchors = anchors
-        self.send = send
+        self.play = play
         self.interactive = interactive
         if !interactive { release() }
+        let before = self.deck
         let old = hand
-        let new = fight.hand.map(\.uid)
+        let new = deck.hand.map(\.uid)
         // At the end of a turn the whole hand goes to the discard pile, and
         // the same cards can come back in the new hand after a reshuffle.
-        let turnEnded = events.contains { if case .handDiscarded = $0 { true } else { false } }
-        let reshuffled = events.reduce(0) { total, event in
-            if case .deckReshuffled(let count) = event { total + count } else { total }
-        }
-        let kept = turnEnded ? [] : old.filter { new.contains($0) }
+        let kept = change.turnEnded ? [] : old.filter { new.contains($0) }
         let removed = old.filter { !kept.contains($0) }
         let added = new.filter { !kept.contains($0) }
-        let refusal = { (index: Int) -> RejectReason? in refusals.indices.contains(index) ? refusals[index] : nil }
-        var played: Int?
-        if case .fight(.play(let index)) = action, old.indices.contains(index), removed.contains(old[index]) {
-            played = old[index]
+        let played = change.played.flatMap { old.indices.contains($0) ? old[$0] : nil }.flatMap {
+            removed.contains($0) ? $0 : nil
         }
+        let waits = schedule == .onCue ? clock + Timing.cueDeadline : nil
 
         // Cards that left the hand go where the state put them: the played
         // card by way of the stage, the rest from the right, one by one.
@@ -117,14 +165,20 @@ final class HandLayer {
             finishCounts(sprite)
             sprite.inHand = false
             sprite.held = false
-            let destination = leg(toWhereverIn: fight, uid: uid, reshuffled: reshuffled > 0)
+            let destination = leg(to: deck, uid: uid, reshuffled: change.reshuffled > 0)
             if uid == played {
                 sprite.legs = [
                     CardLeg(
                         target: .place(.stage, rotation: 0, scale: 1.05, alpha: 1, glow: 1),
                         duration: Timing.toStage, ease: .out),
-                    { var leg = destination; leg.delay = Timing.onStage; return leg }(),
+                    {
+                        var leg = destination
+                        leg.delay = Timing.onStage
+                        return leg
+                    }(),
                 ]
+                sprite.played = true
+                sprite.waitUntil = waits
             } else {
                 var leg = destination
                 leg.delay = stagger
@@ -137,43 +191,22 @@ final class HandLayer {
         var drawStart = stagger > 0 ? stagger + Timing.toPile * 0.6 : (played == nil ? 0 : 0.12)
 
         // A reshuffle: card backs cross from the discard pile to the draw pile.
-        if reshuffled > 0 {
-            let backs = min(reshuffled, 8)
-            discardPile.offset += reshuffled
-            drawPile.offset -= reshuffled
-            for index in 0..<backs {
-                let weight = index == 0 ? reshuffled - (backs - 1) : 1
-                let back = CardSprite(
-                    uid: -1, cardID: "", node: CardView.back(), refusal: nil,
-                    pose: CardPose(position: .zero, alpha: 0), inHand: false)
-                back.legs = [
-                    CardLeg(
-                        target: .place(.discard, rotation: 0, scale: Fan.pileScale, alpha: 1, glow: 0),
-                        duration: 0, delay: drawStart + Double(index) * Timing.reshuffleStagger),
-                    CardLeg(
-                        target: .place(.draw, rotation: 0, scale: Fan.pileScale, alpha: 1, glow: 0),
-                        duration: Timing.reshuffle, lift: 90, departs: .discard(-weight), arrives: .draw(weight)),
-                ]
-                add(back)
-            }
-            drawStart += Timing.reshuffle + Double(backs) * Timing.reshuffleStagger
+        if change.reshuffled > 0 {
+            drawStart += shuffleBack(change.reshuffled, at: drawStart, waits: waits)
         }
 
         // Cards that came into the hand fly from the draw pile, or appear on
-        // the stage when the ICE put them there.
+        // the stage when they are new to the deck (malware the ICE put there).
         var drawn = 0
         for uid in added {
-            guard let index = fight.hand.firstIndex(where: { $0.uid == uid }) else { continue }
-            let instance = fight.hand[index]
-            guard let face = face(instance.cardID, refusal: refusal(index)) else { continue }
-            let fromPile = old.contains(uid) || (previous?.allCards.contains { $0.uid == uid } ?? true)
+            guard let card = deck.hand.first(where: { $0.uid == uid }) else { continue }
+            let fromPile = old.contains(uid) || (before?.all.contains(uid) ?? true)
             let sprite = CardSprite(
-                uid: uid, cardID: instance.cardID, node: face, refusal: refusal(index),
-                pose: CardPose(position: .zero, alpha: 0), inHand: true)
+                uid: uid, node: card.make(), look: card.look, pose: CardPose(position: .zero, alpha: 0), inHand: true)
             sprite.arrived = false
             let start: CardTarget =
                 fromPile
-                ? .place(.draw, rotation: 0, scale: Fan.pileScale, alpha: 1, glow: 0)
+                ? .place(.draw, rotation: 0, scale: pileScale, alpha: 1, glow: 0)
                 : .place(.stage, rotation: 0, scale: 0.6, alpha: 0, glow: 1)
             sprite.legs = [
                 CardLeg(target: start, duration: 0, delay: drawStart + Double(drawn) * Timing.drawStagger),
@@ -181,6 +214,9 @@ final class HandLayer {
                     target: .slot, duration: Timing.draw, lift: fromPile ? 50 : 0, ease: .outBack,
                     departs: fromPile ? .draw(-1) : nil),
             ]
+            sprite.waitUntil = waits
+            sprite.dealt = true
+            sprite.order = drawn
             if fromPile {
                 drawn += 1
                 drawPile.offset += 1
@@ -189,18 +225,43 @@ final class HandLayer {
         }
 
         // The faces of cards that stayed: a refusal can come or go.
-        for (index, instance) in fight.hand.enumerated() where kept.contains(instance.uid) {
-            guard let sprite = sprite(instance.uid), sprite.refusal != refusal(index) else { continue }
-            if let face = face(instance.cardID, refusal: refusal(index)) {
-                sprite.replace(face: face, refusal: refusal(index))
-            }
+        for card in deck.hand where kept.contains(card.uid) {
+            guard let sprite = sprite(card.uid), sprite.look != card.look else { continue }
+            sprite.replace(face: card.make(), look: card.look)
         }
 
         hand = new
-        drawPile.actual = fight.drawPile.count
-        discardPile.actual = fight.discardPile.count
-        previous = fight
+        drawPile.actual = deck.drawPile.count
+        discardPile.actual = deck.discardPile.count
+        self.deck = deck
         if let hovered, !kept.contains(hovered) { self.hovered = nil }
+    }
+
+    /// Card backs that cross from the discard pile to the draw pile, `at`
+    /// seconds in: one for each of `count` cards, up to eight. Returns how
+    /// long they take.
+    private func shuffleBack(_ count: Int, at start: Double, waits: Double?) -> Double {
+        let backs = min(count, 8)
+        discardPile.offset += count
+        drawPile.offset -= count
+        for index in 0..<backs {
+            let weight = index == 0 ? count - (backs - 1) : 1
+            let back = CardSprite(
+                uid: nil, node: CardView.back(size: cardSize), look: "", pose: CardPose(position: .zero, alpha: 0),
+                inHand: false)
+            back.legs = [
+                CardLeg(
+                    target: .place(.discard, rotation: 0, scale: pileScale, alpha: 1, glow: 0),
+                    duration: 0, delay: start + Double(index) * Timing.reshuffleStagger),
+                CardLeg(
+                    target: .place(.draw, rotation: 0, scale: pileScale, alpha: 1, glow: 0),
+                    duration: Timing.reshuffle, lift: 90, departs: .discard(-weight), arrives: .draw(weight)),
+            ]
+            back.waitUntil = waits
+            back.dealt = true
+            add(back)
+        }
+        return Timing.reshuffle + Double(backs) * Timing.reshuffleStagger
     }
 
     /// Settles the pile counts that a card's unflown legs still owe, before
@@ -211,35 +272,112 @@ final class HandLayer {
             apply(leg.arrives)
         }
         sprite.arrived = true
+        sprite.waitUntil = nil
     }
 
-    /// The last leg for a card that left the hand, to where `fight` has it.
+    /// The last leg for a card that left the hand, to where `deck` has it.
     /// After a reshuffle, a card now in the draw pile or the hand went to
     /// the discard pile first.
-    private func leg(toWhereverIn fight: FightState, uid: Int, reshuffled: Bool) -> CardLeg {
-        let backAgain = reshuffled && (fight.drawPile + fight.hand).contains { $0.uid == uid }
-        if backAgain || fight.discardPile.contains(where: { $0.uid == uid }) {
+    private func leg(to deck: Deck, uid: Int, reshuffled: Bool) -> CardLeg {
+        let backAgain = reshuffled && (deck.drawPile + deck.hand.map(\.uid)).contains(uid)
+        if backAgain || deck.discardPile.contains(uid) {
             discardPile.offset -= 1
             return CardLeg(
-                target: .place(.discard, rotation: 0, scale: Fan.pileScale, alpha: 1, glow: 0),
+                target: .place(.discard, rotation: 0, scale: pileScale, alpha: 1, glow: 0),
                 duration: Timing.toPile, lift: 70, arrives: .discard(1))
         }
-        if fight.drawPile.contains(where: { $0.uid == uid }) {
+        if deck.drawPile.contains(uid) {
             drawPile.offset -= 1
             return CardLeg(
-                target: .place(.draw, rotation: 0, scale: Fan.pileScale, alpha: 1, glow: 0),
+                target: .place(.draw, rotation: 0, scale: pileScale, alpha: 1, glow: 0),
                 duration: Timing.toPile, lift: 70, arrives: .draw(1))
         }
-        if fight.daemons.contains(where: { $0.uid == uid }) {
+        if deck.running.contains(uid) {
             return CardLeg(
-                target: .place(.rig, rotation: 0, scale: 0.2, alpha: 0, glow: 1), duration: Timing.toPile,
+                target: .place(.running, rotation: 0, scale: 0.2, alpha: 0, glow: 1), duration: Timing.toPile,
                 lift: 40, ease: .in)
         }
         return CardLeg(target: .dissolve, duration: Timing.dissolve, ease: .out)
     }
 
-    // MARK: - Each frame
+}
 
+// MARK: - Cues
+
+extension HandLayer {
+    /// Lets the cards drawn by the last action go, `delay` seconds from now.
+    /// Returns how long until the last one lands.
+    @discardableResult
+    func deal(at delay: Double) -> Double {
+        let dealt = sprites.filter { $0.dealt && $0.waitUntil != nil }
+        guard !dealt.isEmpty else { return 0 }
+        var end = 0.0
+        for sprite in dealt {
+            sprite.waitUntil = nil
+            sprite.legBegan = nil
+            if var first = sprite.legs.first {
+                // The backs of a reshuffle first, then the cards one by one.
+                first.delay = delay + first.delay
+                sprite.legs[0] = first
+                end = max(end, first.delay + sprite.legs.dropFirst().reduce(0) { $0 + $1.delay + $1.duration })
+            }
+        }
+        return end
+    }
+
+    /// Flies the card just played at `point`, `start` seconds from now: it
+    /// gathers itself (`windUp`), snaps at the point (`flight`), hangs there
+    /// white-hot (`hold`), then goes to its pile. With `drop`, `point` is the
+    /// discard pile, and it lands there. Returns false when no played card
+    /// waits.
+    @discardableResult
+    func strike(at point: Vector2, start: Double, windUp: Double, flight: Double, hold: Double, drop: Bool) -> Bool {
+        guard let sprite = sprites.first(where: { $0.played && $0.waitUntil != nil }) else { return false }
+        sprite.waitUntil = nil
+        sprite.legBegan = nil
+        sprite.legFrom = nil
+        let local = point - root.getGlobalPosition()
+        let destination = sprite.legs.last ?? CardLeg(target: .dissolve, duration: Timing.dissolve)
+        let tilt: Float = local.x < sprite.pose.position.x ? -0.25 : 0.25
+        var legs = [
+            CardLeg(target: .grow(1.12, glow: 1), duration: windUp, delay: start, ease: .out),
+            CardLeg(
+                target: .point(local, rotation: tilt, scale: drop ? pileScale : 0.25, alpha: 1, glow: 1),
+                duration: flight, ease: .in, arrives: drop ? destination.arrives : nil),
+        ]
+        if !drop {
+            legs.append(CardLeg(target: .grow(1, glow: 2), duration: hold))
+            var after = destination
+            after.delay = 0.05
+            legs.append(after)
+        }
+        sprite.legs = legs
+        return true
+    }
+
+    /// The card at hand position `index` shakes and flushes red: it cannot
+    /// run. Returns the top of the card, for a word above it.
+    @discardableResult
+    func refuse(_ index: Int) -> Vector2? {
+        guard hand.indices.contains(index), let sprite = sprite(hand[index]) else { return nil }
+        sprite.shake = Timing.shake
+        sprite.flush = 1
+        let top = sprite.pose.position - Vector2(x: 0, y: cardSize.y * sprite.pose.scale / 2)
+        return top + root.getGlobalPosition()
+    }
+
+    /// Where the card at hand position `index` is, in global coordinates.
+    func globalRect(_ index: Int) -> Rect2? {
+        guard hand.indices.contains(index), let sprite = sprite(hand[index]) else { return nil }
+        let size = cardSize.times(sprite.pose.scale)
+        return Rect2(position: sprite.pose.position - size.times(0.5) + root.getGlobalPosition(), size: size)
+    }
+
+}
+
+// MARK: - Each frame
+
+extension HandLayer {
     func update(delta: Double) {
         guard layoutReady else { return }
         clock += delta
@@ -253,6 +391,14 @@ final class HandLayer {
         let follow = 1 - Float(exp(-Double(Timing.follow) * delta))
         for sprite in sprites {
             if sprite.shake > 0 { sprite.shake = max(0, sprite.shake - delta) }
+            if sprite.flush > 0 { sprite.flush = max(0, sprite.flush - Float(delta) * 3) }
+            if let until = sprite.waitUntil {
+                guard clock >= until else {
+                    sprite.draw(offset: 0)
+                    continue
+                }
+                sprite.waitUntil = nil
+            }
             if !sprite.legs.isEmpty {
                 fly(sprite)
             } else if sprite.held {
@@ -305,7 +451,7 @@ final class HandLayer {
         let lean = max(-0.25, min(0.25, (pose.position.x - before.x) * 0.012))
         pose.rotation += (lean - pose.rotation) * follow
         pose.scale += (1 - pose.scale) * follow
-        let ready = sprite.refusal == nil && mouse.y < playLine
+        let ready = mouse.y < playLine
         pose.glow += ((ready ? 0.6 : 0) - pose.glow) * follow
         pose.alpha = 1
         sprite.pose = pose
@@ -313,8 +459,8 @@ final class HandLayer {
 
     private func apply(_ event: PileEvent?) {
         switch event {
-        case .draw(let change)?: drawPile.change(by: change)
-        case .discard(let change)?: discardPile.change(by: change)
+        case .draw(let change): drawPile.change(by: change)
+        case .discard(let change): discardPile.change(by: change)
         case nil: break
         }
     }
@@ -336,10 +482,11 @@ final class HandLayer {
 
     private func rank(_ sprite: CardSprite) -> Int {
         if sprite.held { return 400 }
+        if sprite.played { return 350 }
         if !sprite.inHand { return 300 }
         if sprite.uid == hovered { return 200 }
-        if !sprite.legs.isEmpty { return 100 + (hand.firstIndex(of: sprite.uid) ?? 0) }
-        return hand.firstIndex(of: sprite.uid) ?? 0
+        if !sprite.legs.isEmpty { return 100 + sprite.order }
+        return position(sprite)
     }
 
     // MARK: - Where things go
@@ -365,12 +512,19 @@ final class HandLayer {
                 case .draw: anchors?.draw
                 case .discard: anchors?.discard
                 case .stage: anchors?.stage
-                case .rig: anchors?.rig
+                case .running: anchors?.running
                 }
             let area = rect(of: control)
             var center = area.position + area.size.times(0.5)
-            if place == .stage { center.y = min(center.y, handRect.position.y - 170) }
+            if place == .stage { center.y = min(center.y, handRect.position.y - cardSize.y * 0.75) }
             return CardPose(position: center, rotation: rotation, scale: scale, alpha: alpha, glow: glow)
+        case .point(let point, let rotation, let scale, let alpha, let glow):
+            return CardPose(position: point, rotation: rotation, scale: scale, alpha: alpha, glow: glow)
+        case .grow(let factor, let glow):
+            var pose = from
+            pose.scale *= factor
+            pose.glow = glow
+            return pose
         case .dissolve:
             var pose = from
             pose.position.y -= 40
@@ -383,15 +537,15 @@ final class HandLayer {
 
     /// The card's place in the fan. The hand arcs and tilts a little; the
     /// hovered card stands up straight, whole, and its neighbours make room.
-    private func slotPose(for uid: Int) -> CardPose {
+    private func slotPose(for uid: Int?) -> CardPose {
         let placed = hand.filter { uid in sprite(uid)?.isPlaced ?? false }
         let area = handRect
-        guard let index = placed.firstIndex(of: uid) ?? hand.firstIndex(of: uid) else {
+        guard let uid, let index = placed.firstIndex(of: uid) ?? hand.firstIndex(of: uid) else {
             return CardPose(position: area.position + area.size.times(0.5))
         }
         let count = max(placed.count, 1)
-        let width = BattleView.cardSize.x * Fan.restScale
-        let height = BattleView.cardSize.y * Fan.restScale
+        let width = cardSize.x * Fan.restScale
+        let height = cardSize.y * Fan.restScale
         let step = count > 1 ? min(width * 0.94, (area.size.x - width) / Float(count - 1)) : 0
         let offset = Float(index) - Float(count - 1) / 2
         let tilt = min(Fan.maxTilt, count > 1 ? Fan.totalTilt / Float(count - 1) : 0)
@@ -401,9 +555,9 @@ final class HandLayer {
         var pose = CardPose(position: position, rotation: offset * tilt, scale: Fan.restScale)
         if let hovered, let hoveredIndex = placed.firstIndex(of: hovered) {
             if hovered == uid {
-                let tall = BattleView.cardSize.y * Fan.hoverScale
+                let tall = cardSize.y * Fan.hoverScale
                 position.y = area.position.y + area.size.y - tall / 2 - 2
-                pose = CardPose(position: position, rotation: 0, scale: Fan.hoverScale, glow: 0.15)
+                pose = CardPose(position: position, rotation: 0, scale: Fan.hoverScale, glow: 0.2)
             } else {
                 let room = max(0, width * (Fan.hoverScale + 1) / 2 + 8 - step)
                 let distance = Float(index - hoveredIndex)
@@ -413,8 +567,11 @@ final class HandLayer {
         return pose
     }
 
-    // MARK: - The mouse
+}
 
+// MARK: - The mouse
+
+extension HandLayer {
     /// Handles a mouse event. Returns true when the event was on a card, so
     /// that nothing under the card takes it.
     func handle(_ event: InputEvent) -> Bool {
@@ -439,29 +596,19 @@ final class HandLayer {
         guard let current = press else { return false }
         press = nil
         sprite(current.uid)?.held = false
-        if current.dragging {
-            if mouse.y < playLine { play(current.uid) }
-        } else if hit(mouse) == current.uid {
-            play(current.uid)
-        }
+        let release = current.dragging ? mouse.y < playLine : hit(mouse) == current.uid
+        if release, let index = hand.firstIndex(of: current.uid) { play(index) }
         return true
-    }
-
-    private func play(_ uid: Int) {
-        guard let index = hand.firstIndex(of: uid), let sprite = sprite(uid) else { return }
-        if sprite.refusal != nil { sprite.shake = Timing.shake }
-        // A refused play is sent too: the log says why.
-        send(.fight(.play(handIndex: index)))
     }
 
     /// The card under `point`: the hovered one first, so that it does not
     /// flicker, then the one drawn on top.
     private func hit(_ point: Vector2) -> Int? {
-        let placed = sprites.filter { $0.inHand && $0.legs.isEmpty && !$0.held }
+        let placed = sprites.filter { $0.inHand && $0.legs.isEmpty && !$0.held && $0.waitUntil == nil }
         if let hovered, let sprite = placed.first(where: { $0.uid == hovered }), sprite.contains(point) {
             return hovered
         }
-        let onTop = placed.sorted { (hand.firstIndex(of: $0.uid) ?? 0) > (hand.firstIndex(of: $1.uid) ?? 0) }
+        let onTop = placed.sorted { position($0) > position($1) }
         return onTop.first { $0.contains(point) }?.uid
     }
 
@@ -485,6 +632,11 @@ final class HandLayer {
         root.queueFree()
     }
 
+    /// Takes the layer out of the screen it was in, to put it in the next.
+    func detach() {
+        root.getParent()?.removeChild(node: root)
+    }
+
     // MARK: - Helpers
 
     /// The card in the hand with this `uid` (a copy of it can still be on
@@ -493,15 +645,15 @@ final class HandLayer {
         sprites.first { $0.uid == uid && $0.inHand }
     }
 
+    /// The card's place in the hand, left to right; 0 for a card back.
+    private func position(_ sprite: CardSprite) -> Int {
+        sprite.uid.flatMap { hand.firstIndex(of: $0) } ?? 0
+    }
+
     private func add(_ sprite: CardSprite) {
         sprites.append(sprite)
         root.addChild(node: sprite.node)
-        sprite.node.setSize(BattleView.cardSize)
+        sprite.node.setSize(cardSize)
         sprite.draw(offset: 0)
     }
-
-    private func face(_ cardID: String, refusal: RejectReason?) -> Control? {
-        content.card(cardID).map { CardView.face($0, refusal: refusal) }
-    }
 }
-

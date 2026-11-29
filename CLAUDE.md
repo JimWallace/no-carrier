@@ -42,10 +42,11 @@ commands meant to be pasted into a terminal — in chat or in `docs/` runbooks:
 | `CarrierGen` | Procedural generation: machines, hardware, orgs, hostnames, filesystems (later: maps) | `CarrierCore` |
 | `CarrierContent` | Reads the content JSON in `Sources/CarrierContent/Content/` into a `ContentPack` | `CarrierCore`, Foundation |
 | `CarrierSim` | The bots and the headless simulation behind `carrier sim` | `CarrierCore`, `CarrierGen` |
+| `CarrierMusic` | The soundtrack's pure half: a track composed from a seed, and the mood and cues each mode's state and events ask for. Integers only; no rule reads it | `CarrierCore` |
 | `CarrierTerminal` | The terminal frontend's pure parts: the 40-column screens (`MapScreen`, `FightScreen`), the play and fight sessions, the command parsers, `Columns`, `Phosphor` | `CarrierCore`, Foundation, the C library (`isatty`) |
 | `CarrierMCP` | The MCP server behind `carrier mcp`: JSON-RPC over stdio, the game tools, the fogged player view. It drives the sessions and holds no rule | `CarrierCore`, `CarrierGen`, `CarrierTerminal`, Foundation |
-| `CarrierGodot` (in `godot/extension`, its own package) | The Godot frontend: a SwiftGodot GDExtension with the map and battle screens. It drives `ContractEngine` and holds no rule | `CarrierCore`, `CarrierGen`, `CarrierContent` (the `CarrierEngine` product), SwiftGodot, Foundation |
-| `carrier-cli` | The raw terminal, the input loops and the subcommands (`play`, `fight`, `gen`, `sim`, `rules`, `replay`, `mcp`) | everything, ArgumentParser |
+| `CarrierGodot` (in `godot/extension`, its own package) | The Godot frontend: a SwiftGodot GDExtension with the breach screen (the default), the crack screens, the map and battle screens, and the soundtrack's synth (`Audio/`). It drives `BreachEngine`, `CrackRunEngine` and `ContractEngine` and holds no rule | `CarrierCore`, `CarrierGen`, `CarrierContent`, `CarrierMusic` (the `CarrierEngine` product), SwiftGodot, Foundation |
+| `carrier-cli` | The raw terminal, the input loops and the subcommands (`play`, `fight`, `crack`, `breach`, `gen`, `sim`, `rules`, `replay`, `mcp`) | everything, ArgumentParser |
 
 - **Pure reducers.** `Engine(content:).apply(action, to: state)` runs a
   fight and `ContractEngine(content:).apply(action, to: state)` runs a
@@ -82,7 +83,7 @@ any machine and any Swift release.
 - **Integer arithmetic only in rules.** A multiplier is a percent (`150`), and
   division rounds down.
 - `scripts/check-core-purity.sh` fails `format-lint` when `CarrierCore`,
-  `CarrierGen` or `CarrierSim` imports Foundation, Dispatch or the C library, uses the
+  `CarrierGen`, `CarrierSim` or `CarrierMusic` imports Foundation, Dispatch or the C library, uses the
   standard library's randomness, reads a hash, or uses floating point.
   Iteration order is the one rule it cannot see; the golden transcripts
   catch it.
@@ -247,6 +248,8 @@ questions.
 | M5 Foundations: Noise/Alert, access, fog, SCAN, JACK OUT ([addendum 01](docs/design/addendum-01-contracts.md)) | done; waiting for a playtest |
 | M6 Exfiltration | done; waiting for a playtest |
 | Addendum 02 §1: rule sets and mechanic flags | done |
+| Addendum 03: the code-cracking prototype, `carrier crack` | done; waiting for a playtest |
+| Addendum 04: the breach prototype, `carrier breach` | done; waiting for a playtest and the card-design talk |
 | M7 Sabotage, Backdoor, modifier framework | not started |
 | M8 Runs: BBS board, cash/Rep, logs and Heat | not started |
 | M9 Recon, Partition, Cleanup | not started |
@@ -259,8 +262,8 @@ questions.
   or `CarrierGen`.
 - Do not draw a random number from anything but the state's PRNG.
 - Do not write a tuning number or a card stat in Swift.
-- Do not start on sound, a CRT shader or Steam before the MVP has been
-  playtested.
+- Do not start on Steam before the MVP has been playtested. (Sound and the
+  scan-line overlay are lifted: the maintainer's decision, 2026-11-29.)
 - Do not use a real product, OS, CPU or company name in content.
 - Do not add an environment variable.
 - Do not use `@unchecked Sendable`.

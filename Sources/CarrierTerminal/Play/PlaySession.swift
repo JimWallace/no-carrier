@@ -26,7 +26,7 @@ package struct PlaySession {
         let (state, events) = engine.start(seed: seed, network: network, objective: objective, rules: rules)
         self.state = state
         note("OBJECTIVE: \(objective.name)")
-        append(events)
+        append(events, before: nil)
         note("TYPE HELP FOR COMMANDS.")
     }
 
@@ -34,9 +34,10 @@ package struct PlaySession {
     /// whether the engine accepted it.
     @discardableResult
     package mutating func perform(_ action: ContractAction) throws -> Bool {
+        let previous = state.fight
         let (next, events) = engine.apply(action, to: state)
         state = next
-        append(events)
+        append(events, before: previous)
         if case .actionRejected = events.first, events.count == 1 { return false }
         replay.actions.append(action)
         try saveReplay()
@@ -47,8 +48,35 @@ package struct PlaySession {
         log += Columns.wrap(line, indent: " ")
     }
 
-    private mutating func append(_ events: [ContractEvent]) {
+    /// The events' lines, each card's flavor under it, and then what the
+    /// action changed on the machine. `before` is the fight before the
+    /// action, if one was running.
+    private mutating func append(_ events: [ContractEvent], before: FightState?) {
+        appendLines(events, before: before)
+        guard let before, let after = state.fight, !(events.count == 1 && Self.isRejection(events[0])) else {
+            return
+        }
+        for line in FightNarration.changes(from: before, to: after, content: content, flags: state.rules.flags) {
+            note(line)
+        }
+    }
+
+    private static func isRejection(_ event: ContractEvent) -> Bool {
+        switch event {
+        case .actionRejected, .fight(.actionRejected): true
+        default: false
+        }
+    }
+
+    private mutating func appendLines(_ events: [ContractEvent], before: FightState?) {
         for event in events {
+            if case .fight(let inner) = event,
+                let flavor = FightLog.flavor(after: inner, before: before, content: content, flags: state.rules.flags)
+            {
+                note(event.line(content: content))
+                note(flavor)
+                continue
+            }
             if let node = Self.node(named: event), state.network.nodes.indices.contains(node),
                 state.network.nodes[node].visibility == .hidden
             {
@@ -206,7 +234,7 @@ package struct PlaySession {
             note(">LOGOUT")
             try perform(.fight(.logout))
         case .help:
-            note("1-9 OR NAME: RUN A CARD. INFO N: CARD N IN FULL. END. LOGOUT.")
+            note("1-9 OR NAME: RUN A CARD. INFO N: CARD N IN FULL. LS: FILES. END. LOGOUT.")
             for line in CardText.glossary() { note(line) }
         case .info(let index):
             guard fight.hand.indices.contains(index), let card = content.card(fight.hand[index].cardID) else {
@@ -214,9 +242,13 @@ package struct PlaySession {
                 return
             }
             let lines = CardText.details(
-                card, numbers: [index], revealedWeak: fight.revealed ? fight.machine.weak : nil,
+                card.under(state.rules.flags), numbers: [index],
+                revealedWeak: fight.revealed ? fight.machine.weak : nil,
                 revealedResist: fight.revealed ? fight.machine.resist : nil)
             for line in lines { note(line) }
+        case .files:
+            note(">LS")
+            for line in FightLog.listing(fight, content: content, flags: state.rules.flags) { note(line) }
         case .notInHand(let name): note("?\(name) NOT IN HAND")
         case .unknown(let text): note("?SYNTAX ERROR: \(text)")
         case .quit, .empty: break

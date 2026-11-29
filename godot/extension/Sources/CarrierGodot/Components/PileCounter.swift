@@ -9,6 +9,7 @@ final class PileCounter {
     private let count: Label
     private let back: Control
     private let name: Label
+    private let cardSize: Vector2
     /// The count in the state.
     var actual = 0
     /// Cards still in flight: shown in the pile until they leave it, and
@@ -21,12 +22,13 @@ final class PileCounter {
     /// that leaves or reaches the pile.
     static let scale: Float = 0.3
 
-    init(_ title: String) {
+    init(_ title: String, cardSize: Vector2) {
+        self.cardSize = cardSize
         node = Control()
         node.mouseFilter = .ignore
-        back = CardView.back(caption: false)
+        back = CardView.back(size: cardSize, caption: false)
         back.mouseFilter = .ignore
-        back.setSize(BattleView.cardSize)
+        back.setSize(cardSize)
         back.pivotOffsetRatio = Vector2(x: 0.5, y: 0.5)
         back.scale = Vector2(x: Self.scale, y: Self.scale)
         node.addChild(node: back)
@@ -48,8 +50,8 @@ final class PileCounter {
         node.setPosition(rect.position)
         node.setSize(rect.size)
         let center = rect.size.times(0.5)
-        let tall = BattleView.cardSize.y * Self.scale
-        back.setPosition(center - BattleView.cardSize.times(0.5))
+        let tall = cardSize.y * Self.scale
+        back.setPosition(center - cardSize.times(0.5))
         name.setPosition(Vector2(x: 0, y: center.y - tall / 2 - 22))
         name.setSize(Vector2(x: rect.size.x, y: 18))
         count.setPosition(Vector2(x: 0, y: center.y + tall / 2 + 2))

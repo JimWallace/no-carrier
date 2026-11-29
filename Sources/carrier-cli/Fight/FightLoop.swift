@@ -64,7 +64,11 @@ enum FightLoop {
         if let record = command.record {
             lines += Columns.wrap("REPLAY: carrier replay \(record)")
         } else {
-            lines += Columns.wrap("AGAIN: carrier fight --seed \(seed) --role \(session.replay.role.rawValue)")
+            let flags =
+                command.ruleOptions.flag.map { " --flag \($0)" }.joined()
+                + (command.ruleOptions.unsafe ? " --unsafe" : "")
+            lines += Columns.wrap(
+                "AGAIN: carrier fight --seed \(seed) --role \(session.replay.role.rawValue)\(flags)")
         }
         return lines
     }

@@ -29,6 +29,11 @@ package struct Phosphor: Sendable {
         enabled ? "\u{1B}[1;32m" + text + "\u{1B}[0;32m" : text
     }
 
+    /// Bold, for keywords in card text.
+    package func bold(_ text: String) -> String {
+        enabled ? "\u{1B}[1m" + text + "\u{1B}[22m" : text
+    }
+
     package func inverse(_ text: String) -> String {
         enabled ? "\u{1B}[7m" + text + "\u{1B}[27m" : text
     }
@@ -42,9 +47,12 @@ package struct Phosphor: Sendable {
         enabled ? "\u{1B}[2m" + text + "\u{1B}[22m" : text
     }
 
-    /// `lines`, each behind the `] ` prompt, in green.
+    /// `lines`, each behind the `] ` prompt, in green. On a terminal each
+    /// line also erases the rest of its row, so a frame drawn over a
+    /// longer one leaves no tail behind.
     package func screen(_ lines: [String]) -> String {
-        let body = lines.map { Columns.prompt + $0 }.joined(separator: "\n")
-        return enabled ? "\u{1B}[32m" + body + "\u{1B}[0m" : body
+        guard enabled else { return lines.map { Columns.prompt + $0 }.joined(separator: "\n") }
+        let body = lines.map { Columns.prompt + $0 + "\u{1B}[K" }.joined(separator: "\n")
+        return "\u{1B}[32m" + body + "\u{1B}[0m"
     }
 }

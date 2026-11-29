@@ -28,6 +28,8 @@ import Testing
     @Test func commandsAndMistakes() {
         #expect(parser.parse("end") == .endTurn)
         #expect(parser.parse("?") == .help)
+        #expect(parser.parse("ls") == .files)
+        #expect(parser.parse("dir") == .files)
         #expect(parser.parse("payload") == .notInHand("PAYLOAD"))
         #expect(parser.parse("format c:") == .unknown("FORMAT C:"))
         #expect(parser.parse("   ") == .empty)

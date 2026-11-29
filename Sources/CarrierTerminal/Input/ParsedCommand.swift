@@ -6,6 +6,8 @@ package enum ParsedCommand: Equatable {
     case help
     /// `INFO N` or `? N`: the full rules of the card at that hand position.
     case info(handIndex: Int)
+    /// `LS`: the machine's files that are in view.
+    case files
     case quit
     case empty
     case notInHand(String)

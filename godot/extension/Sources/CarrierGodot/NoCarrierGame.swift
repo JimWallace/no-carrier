@@ -1,37 +1,81 @@
 import CarrierContent
 import CarrierCore
+import CarrierGen
 import Foundation
 import SwiftGodot
 
-/// The root of `main.tscn`. It loads the content from the project, starts a
-/// contract, and draws the screen for the contract's phase: the map, or a
-/// battle, with the choice screens over them. Each action redraws the whole
-/// screen from the state; the screens hold no state of their own.
+/// The root of `main.tscn`. It loads the content from the project and starts
+/// a crack run (addendum 03), or with `--mode contract` a contract. It draws
+/// the screen for the phase: the crack with its reward and end dialogs, or
+/// the map or a battle with theirs. Each action redraws the whole screen
+/// from the state; the screens hold no state of their own.
 ///
 /// Command-line options after `--` (for testing and screenshots):
-/// `--seed N`; `--actions attack:1,play:0,end`; `--click X,Y`, `--move X,Y`,
-/// `--press X,Y` and `--release X,Y` (repeatable, in order: the mouse
-/// through Godot's input, to test the wiring, hovering and dragging);
-/// `--screenshot out.png` (saves the window after the mouse steps, then
-/// quits); `--record DIR` (saves every frame into `DIR` until the mouse
-/// steps are done and the cards have landed, then quits: run Godot with
-/// `--fixed-fps 30` for even steps); `--quit` (quits after the first frame,
-/// for a headless check); and `--gallery NAME` (shows one component sheet
-/// instead of the game; see `Gallery`).
+/// `--mode crack|contract`, `--crack-actions play:0:1,use:2,swap:0:1,turn:0:K,
+/// drop:0,guess,hold,take:0,remove:0,skip,logout`, `--server ID` (one crack
+/// instead of the run),
+/// `--hover X,Y` (moves the mouse there, for a tooltip screenshot),
+/// `--live card:0,slot:1,guess` (plays these one at a time with the
+/// animations, `--live-gap S` apart, then quits; with Godot's
+/// `--write-movie` it records a crack),
+/// `--seed N`, `--actions attack:1,play:0,end`, `--click X,Y`, `--press X,Y`,
+/// `--move X,Y` and `--release X,Y` (repeatable, in order: the mouse through
+/// Godot's input, to test the wiring and a drag; each waits for the cards to
+/// land, except while a card is held),
+/// `--screenshot out.png` (saves the window after the clicks, then quits)
+/// `--quit` (quits after the first frame, for a headless check),
+/// `--no-crt` (no scan lines or glow over the screen) and
+/// `--gallery NAME` (shows one component sheet instead of the game; see
+/// `Gallery`) and `--no-music` (starts without the soundtrack; M mutes it
+/// in play).
 @Godot
 final class NoCarrierGame: Control {
     private var content: ContentPack?
     private var session: ContractSession?
+    private var crack: CrackPlay?
+    private var breach: BreachPlay?
+    private var breachRole = "corporate"
+    private var breachOwned: Int?
+    /// The breach screen's parts, for the card a click launches.
+    private var breachRefs: BreachView.Refs?
+    /// The ambient activity round the breach; it outlives each redraw.
+    private var ambient: AmbientFeed?
+    /// Types the rig panels' new lines out; it outlives each redraw.
+    private let console = Console()
+    /// Whether the breach on screen has typed its panels in yet.
+    private var consoleBooted = false
+    private var crackServer: String?
+    /// The page inside the screen, which a shake moves; the background
+    /// behind it stays, so the window's edge never shows.
+    private var screenPage: Control?
     private var screen: Control?
     private var screenshotPath: String?
     private var framesUntilShot = 0
-    private var pointer: [PointerStep] = []
+    private var clicks: [PointerStep] = []
+    private var hover: Vector2?
     private var quitWhenDrawn = false
-    private var recordFolder: String?
-    private var recorded = 0
-    /// The hand and its piles while a fight is on screen. It outlives each
+    /// An animation is playing; clicks wait for it.
+    private var animating = false
+    /// Starts the animation one frame after the screen is drawn, once the
+    /// layout has given every control its size.
+    private var pendingAnimation: (() -> Void)?
+    /// `--live`: inputs played one at a time, as a player would, with the
+    /// animations; then the game quits. For recordings.
+    private var liveInputs: [LiveInput] = []
+    private var liveMode = false
+    private var liveWait = 1.0
+    private var liveGap = 0.6
+    /// `--live` points at a card before it clicks it, as a player would.
+    private var livePointed = false
+    /// The soundtrack (`Audio/`), told the state and events after each action.
+    private var music: MusicPlayer?
+    /// The hand and its piles in a breach or a fight. It outlives each
     /// redraw, so that the cards can move.
-    private var hand: HandLayer?
+    var hand: HandLayer?
+    /// The fight the hand belongs to, by node; nil for a breach.
+    var handNode: Int?
+    /// The contract action being drawn, for the hand's flights.
+    var contractAction: ContractAction?
 
     override func _ready() {
         theme = Phosphor.theme()
@@ -39,9 +83,10 @@ final class NoCarrierGame: Control {
         let options = LaunchOptions(arguments: OS.getCmdlineUserArgs().map { String($0) })
         screenshotPath = options.screenshot
         quitWhenDrawn = options.quit
-        recordFolder = options.record
-        pointer = options.pointer
-        framesUntilShot = 5
+        clicks = options.clicks
+        hover = options.hover.map { Vector2(x: $0.x, y: $0.y) }
+        // A tooltip waits for the mouse to rest, so a hover shot waits too.
+        framesUntilShot = hover == nil ? 5 : 90
         do throws(ContentLoadError) {
             content = try ContentLoader.load(source: "res://content") { name throws(ContentLoadError) in
                 let path = "res://content/\(name)"
@@ -51,6 +96,45 @@ final class NoCarrierGame: Control {
         } catch {
             GD.printErr("NO CARRIER: CONTENT ERROR \(error.description)")
             show(message: "CONTENT ERROR\n\(error.description.uppercased())")
+            return
+        }
+        if options.music, let content { music = MusicPlayer(parent: self, content: content) }
+        liveGap = options.liveGap ?? liveGap
+        if !options.noCRT && options.gallery == nil {
+            CRTOverlay.attach(to: self)
+        }
+        if options.mode == "breach" {
+            breachRole = options.role ?? breachRole
+            breachOwned = options.owned
+            newBreach(seed: options.seed)
+            liveInputs = LaunchOptions.parseBreachLive(options.live ?? "").map { .breach($0) }
+            liveMode = !liveInputs.isEmpty
+            redraw()
+            if let breach {
+                GD.print(
+                    "NO CARRIER: BREACH \(breach.state.server.name) TURN \(breach.state.turn) DEPTH \(breach.engine.depth(breach.state))"
+                )
+            }
+            return
+        }
+        if options.mode == "crack" {
+            crackServer = options.server
+            newCrack(seed: options.seed)
+            for action in options.crackActions { crack?.send(action) }
+            liveInputs = LaunchOptions.parseLive(options.live ?? "").map { .crack($0) }
+            liveMode = !liveInputs.isEmpty
+            if let gallery = options.gallery, let crack {
+                replace(with: Gallery.makeCrack(gallery, play: crack))
+                return
+            }
+            redraw()
+            if let crack {
+                // One line for the CI smoke test, as for a contract below.
+                let server = crack.crack?.server.name ?? "-"
+                GD.print(
+                    "NO CARRIER: CRACK \(server) TURN \(crack.crack?.turn ?? 0) PHASE \(Self.phaseName(crack.state.phase))"
+                )
+            }
             return
         }
         newContract(seed: options.seed)
@@ -68,13 +152,34 @@ final class NoCarrierGame: Control {
     }
 
     override func _process(delta: Double) {
+        music?.pump()
         hand?.update(delta: delta)
-        if let recordFolder { record(into: recordFolder) }
-        // The mouse steps and the screenshot wait for the cards to land,
-        // except while a card is held: a drag moves on every frame.
+        if let pending = pendingAnimation {
+            pendingAnimation = nil
+            pending()
+        }
+        if breach != nil {
+            ambient?.tick(delta)
+            console.tick(delta)
+        }
+        if liveMode {
+            playLive(delta: delta)
+            return
+        }
+        // The clicks and the screenshot wait for the cards to land, except
+        // while a card is held: a drag moves on every frame.
         if let hand, !hand.isSettled, !hand.isHolding { return }
-        if !pointer.isEmpty {
-            perform(pointer.removeFirst())
+        if !clicks.isEmpty {
+            click(clicks.removeFirst())
+            return
+        }
+        if let position = hover {
+            hover = nil
+            let event = InputEventMouseMotion()
+            event.position = position
+            event.globalPosition = position
+            Input.parseInputEvent(event)
+            Input.flushBufferedEvents()
             return
         }
         if quitWhenDrawn {
@@ -92,55 +197,15 @@ final class NoCarrierGame: Control {
         getTree()?.quit()
     }
 
-    /// Saves this frame, and quits once the mouse steps are done and the cards
-    /// have landed.
-    private func record(into folder: String) {
-        guard let image = getViewport()?.getTexture()?.getImage() else { return }
-        recorded += 1
-        _ = image.savePng(path: "\(folder)/frame-\(String(format: "%04d", recorded)).png")
-        let settled = hand?.isSettled ?? true
-        if pointer.isEmpty, settled, recorded > 2 {
-            GD.print("RECORDED \(recorded) FRAMES")
-            getTree()?.quit()
-        }
-    }
-
+    /// A left click, pressed and released, as if from the mouse.
     override func _input(event: InputEvent?) {
         guard let event, let hand, hand.handle(event) else { return }
         getViewport()?.setInputAsHandled()
     }
 
-    /// One scripted mouse step, as if from the mouse.
-    private func perform(_ step: PointerStep) {
-        let position = Vector2(x: step.x, y: step.y)
-        switch step.kind {
-        case .move:
-            let event = InputEventMouseMotion()
-            event.position = position
-            event.globalPosition = position
-            if hand?.isHolding == true { event.buttonMask = .left }
-            Input.parseInputEvent(event)
-        case .click, .press, .release:
-            let presses: [Bool] =
-                switch step.kind {
-                case .press: [true]
-                case .release: [false]
-                case .click, .move: [true, false]
-                }
-            for pressed in presses {
-                let event = InputEventMouseButton()
-                event.buttonIndex = .left
-                event.pressed = pressed
-                event.position = position
-                event.globalPosition = position
-                Input.parseInputEvent(event)
-            }
-        }
-        Input.flushBufferedEvents()
-    }
-
     private func newContract(seed: UInt64?) {
         guard let content else { return }
+        dropHand()
         let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
         do throws(SessionError) {
             session = try ContractSession(content: content, seed: seed, objectiveID: "takeover")
@@ -150,22 +215,298 @@ final class NoCarrierGame: Control {
     }
 
     private func send(_ action: ContractAction) {
+        let logCount = session?.log.count ?? 0
+        let fight = session?.state.fight
         session?.send(action)
-        redraw(after: action)
+        contractAction = action
+        redraw()
+        contractAction = nil
+        // A card that cannot run shakes.
+        if case .fight(.play(let index)) = action,
+            session?.lastEvents.contains(where: { if case .fight(.actionRejected) = $0 { true } else { false } })
+                == true
+        {
+            hand?.refuse(index)
+        }
+        // When the turn ends the fight, the overlay for the new phase says
+        // what happened, so the banner shows only while the fight goes on.
+        if case .fight(.endTurn) = action, let session, let fight, let integrity = session.state.fight?.integrity {
+            TurnBanner.present(
+                TurnBanner.make(
+                    ended: fight.turn, lines: Array(session.log.dropFirst(logCount)),
+                    took: max(fight.integrity - integrity, 0)),
+                hurt: integrity < fight.integrity, over: self)
+        }
     }
 
-    private func redraw(after action: ContractAction? = nil) {
+    private func newCrack(seed: UInt64?) {
+        guard var crackContent = content?.crack else {
+            show(message: "CONTENT ERROR\nCRACK.JSON IS MISSING")
+            return
+        }
+        if let crackServer, crackContent.server(crackServer) != nil {
+            crackContent.run.servers = [crackServer]
+        }
+        let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
+        crack = CrackPlay(content: crackContent, seed: seed)
+    }
+
+    private func handle(_ input: CrackView.Input) {
+        guard !animating, let before = crack else { return }
+        switch input {
+        case .send(let action): crack?.send(action)
+        case .card(let index): crack?.clickCard(index)
+        case .slot(let index): crack?.clickSlot(index)
+        case .turn(let slot, let step): crack?.turnDial(slot, step: step)
+        case .drop:
+            if let card = crack?.selectedCard { crack?.send(.crack(.drop(handIndex: card))) }
+        }
+        guard let after = crack else { return }
+        // A click that only picked a card or a slot changes no rule state.
+        let acted = after.log.count != before.log.count
+        redrawCrack(after, events: acted ? after.lastEvents : [], previousAlarm: before.crack?.alarm ?? 0)
+    }
+
+    /// Draws the crack. With `events`, the board is drawn alone and they
+    /// play out on it first; a reward or the end of the run comes after.
+    private func redrawCrack(_ play: CrackPlay, events: [CrackRunEvent] = [], previousAlarm: Int = 0) {
+        music?.follow(crack: play, events: events)
+        let input: (CrackView.Input) -> Void = { [weak self] input in self?.handle(input) }
+        guard let crack = play.crack else {
+            replace(with: Phosphor.label("NO CRACK"))
+            return
+        }
+        let (board, refs) = CrackView.make(play, crack: crack, input: input)
+        let animate = !events.isEmpty
+        switch (play.state.phase, animate) {
+        case (.cracking, _), (_, true):
+            replace(with: board)
+        case (.reward(let cards, let next), false):
+            replace(with: Overlay.over(board, CrackOverlay.reward(play, cards: cards, next: next) { input(.send($0)) }))
+        case (.won, false), (.lost, false):
+            replace(
+                with: Overlay.over(
+                    board,
+                    CrackOverlay.ended(play) { [weak self] in
+                        self?.newCrack(seed: nil)
+                        self?.redraw()
+                    }))
+        }
+        guard let holder = screen, let page = screenPage else { return }
+        let stage = CrackAnimator.Stage.attach(to: holder, shaker: page)
+        let alarmMax = play.content.alarm.max
+        // The pressure shows the alarm as it now is, so with an animation it
+        // waits for the reveal: shown first, it would give the verdict away.
+        let pressure = {
+            if !crack.isOver { CrackAnimator.urgency(alarm: crack.alarm, max: alarmMax, refs: refs, stage: stage) }
+        }
+        guard animate else {
+            pressure()
+            return
+        }
+        animating = true
+        CrackAnimator.prepare(events, refs: refs, previousAlarm: previousAlarm, alarmMax: alarmMax)
+        pendingAnimation = { [weak self] in
+            CrackAnimator.run(events, refs: refs, stage: stage, previousAlarm: previousAlarm, alarmMax: alarmMax) {
+                guard let self else { return }
+                self.animating = false
+                pressure()
+                // The crack ended: now the reward or the end of the run.
+                guard let play = self.crack else { return }
+                if case .cracking = play.state.phase { return }
+                self.redrawCrack(play)
+            }
+        }
+    }
+
+    /// `--live`: the next input once the last animation is done and a
+    /// beat has passed; then quits.
+    private func playLive(delta: Double) {
+        guard !animating else { return }
+        liveWait -= delta
+        guard liveWait <= 0 else { return }
+        guard !liveInputs.isEmpty else {
+            getTree()?.quit()
+            return
+        }
+        if case .breach(.card(let index)) = liveInputs.first, !livePointed,
+            let rect = hand?.globalRect(index)
+        {
+            livePointed = true
+            let event = InputEventMouseMotion()
+            event.position = rect.getCenter()
+            event.globalPosition = event.position
+            Input.parseInputEvent(event)
+            Input.flushBufferedEvents()
+            liveWait = 0.35
+            return
+        }
+        livePointed = false
+        switch liveInputs.removeFirst() {
+        case .crack(let input): handle(input)
+        case .breach(let input): handle(input)
+        }
+        liveWait = liveInputs.isEmpty ? 3.0 : liveGap
+    }
+
+    private func newBreach(seed: UInt64?) {
+        guard let pack = content, let content = pack.breach, content.role(breachRole) != nil else {
+            show(message: "CONTENT ERROR\nBREACH.JSON IS MISSING OR HAS NO ROLE \(breachRole.uppercased())")
+            return
+        }
+        let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
+        let generator = BreachRigGenerator(content: pack)
+        let play = BreachPlay(content: content, seed: seed, roleID: breachRole, owned: breachOwned) {
+            generator.generate(seed: seed, server: $0)
+        }
+        consoleBooted = false
+        breach = play
+        ambient = AmbientFeed(play: play)
+        dropHand()
+    }
+
+    private func handle(_ input: BreachView.Input) {
+        guard !animating, let before = breach else { return }
+        var clicked: Int?
+        var endedTurn: Int?
+        switch input {
+        case .card(let index):
+            breach?.clickCard(index)
+            clicked = index
+        case .drop: breach?.dropping.toggle()
+        case .end:
+            breach?.send(.endTurn)
+            endedTurn = before.state.turn
+        case .jackOut: breach?.send(.jackOut)
+        }
+        guard let after = breach else { return }
+        let acted = after.log.count != before.log.count
+        let events = acted ? after.lastEvents : []
+        let launch = clicked.flatMap { index in
+            BreachView.launch(index, play: before, hand: hand, events: events, feed: ambient)
+        }
+        ambient?.react(events, play: after, after: launch == nil ? 0.1 : CardFX.windUp + CardFX.flight)
+        let learned = Self.learned(before: before, after: after)
+        redrawBreach(
+            after, events: events,
+            before: BreachAnimator.Before(
+                alarm: before.state.alarm, password: before.state.password, launch: launch, endedTurn: endedTurn),
+            learned: learned)
+    }
+
+    /// The server panel's lines whose value the action just showed.
+    private static func learned(before: BreachPlay, after: BreachPlay) -> [String] {
+        let old = before.engine.serverPanel(before.state)
+        return after.engine.serverPanel(after.state).compactMap { spec in
+            guard spec.value != nil, old.first(where: { $0.label == spec.label })?.value != spec.value else {
+                return nil
+            }
+            return spec.label
+        }
+    }
+
+    /// Draws the breach; with `events`, plays them out first, and the end
+    /// dialog comes after.
+    private func redrawBreach(
+        _ play: BreachPlay, events: [BreachEvent] = [],
+        before: BreachAnimator.Before = BreachAnimator.Before(alarm: 0, password: 0), learned: [String] = []
+    ) {
+        music?.follow(breach: play, events: events)
+        let input: (BreachView.Input) -> Void = { [weak self] input in self?.handle(input) }
+        let (view, refs) = BreachView.make(play, input: input)
+        breachRefs = refs
+        // A refused card shakes and says why, at once; nothing else moves.
+        let refusals = events.compactMap { if case .rejected(let reason) = $0 { reason } else { nil } }
+        let animates = !events.isEmpty && refusals.count < events.count
+        let reshuffled = events.reduce(0) { total, event in
+            if case .reshuffled(let count) = event { total + count } else { total }
+        }
+        let board = withHand(
+            view,
+            HandSync(
+                deck: BreachView.deck(play),
+                change: HandLayer.Change(played: before.launch?.index, reshuffled: reshuffled), anchors: refs.anchors,
+                cardSize: BreachCardView.size, node: nil, schedule: animates ? .onCue : .now,
+                interactive: !play.state.isOver)
+        ) { index in input(.card(index)) }
+        refs.hand = hand
+        console.clear()
+        if !consoleBooted {
+            // The dial-up: both rigs type themselves in.
+            consoleBooted = true
+            console.type(refs.rigRows, after: 0.3)
+            console.type(refs.serverRows, after: 0.3)
+        } else if !learned.isEmpty {
+            console.type(refs.serverRows.filter { learned.contains($0.label) }, after: 0.5)
+        }
+        ambient?.bind(refs.ambient, alarm: play.state.alarm, max: play.content.alarm.max)
+        if play.state.isOver && events.isEmpty {
+            replace(
+                with: Overlay.over(
+                    board,
+                    BreachOverlay.ended(play) { [weak self] in
+                        self?.newBreach(seed: nil)
+                        self?.redraw()
+                    }))
+            return
+        }
+        replace(with: board)
+        guard let holder = screen, let page = screenPage else { return }
+        let stage = CrackAnimator.Stage.attach(to: holder, shaker: page)
+        let max = play.content.alarm.max
+        let pressure = {
+            if !play.state.isOver {
+                CrackAnimator.pressure(
+                    alarm: play.state.alarm, max: max, bar: refs.alarmBar, labels: [refs.alarmTitle, refs.alarmValue],
+                    stage: stage)
+            }
+        }
+        guard !events.isEmpty else {
+            pressure()
+            return
+        }
+        if !animates {
+            pressure()
+            if let index = before.launch?.index, let reason = refusals.first {
+                pendingAnimation = { [weak self] in
+                    CardFX.refuse(index, hand: self?.hand, reason: reason.label, layer: stage.layer)
+                }
+            }
+            return
+        }
+        animating = true
+        BreachAnimator.prepare(events, refs: refs, play: play, before: before)
+        pendingAnimation = { [weak self] in
+            BreachAnimator.run(events, refs: refs, play: play, stage: stage, before: before) {
+                guard let self else { return }
+                self.animating = false
+                pressure()
+                if let play = self.breach, play.state.isOver { self.redrawBreach(play) }
+            }
+        }
+    }
+
+    private func redraw() {
+        if let breach {
+            redrawBreach(breach)
+            return
+        }
+        if let crack {
+            redrawCrack(crack)
+            return
+        }
         guard let session else { return }
+        music?.follow(contract: session)
         let send: (ContractAction) -> Void = { [weak self] action in self?.send(action) }
         let page: Control
         switch session.state.phase {
         case .map:
             page = MapView.make(session, send: send)
         case .fight(let node, let fight, _):
-            page = battle(session, node: node, fight: fight, after: action, interactive: true, send: send)
+            page = battle(session, node: node, fight: fight, interactive: true, send: send)
         case .accessChoice(let node, let fight, _):
             page = Overlay.over(
-                battle(session, node: node, fight: fight, after: action, interactive: false, send: send),
+                battle(session, node: node, fight: fight, interactive: false, send: send),
                 Overlay.accessChoice(node: node, send: send))
         case .reward(_, let choices):
             page = Overlay.over(
@@ -180,40 +521,17 @@ final class NoCarrierGame: Control {
                     self?.redraw()
                 })
         }
-        if !session.state.phase.isFight {
-            hand?.dismantle()
-            hand = nil
-        }
+        if !session.state.phase.isFight { dropHand() }
         replace(with: page)
     }
 
-    /// The battle screen with the hand over it. The hand carries on from
-    /// the last redraw in the same fight, and starts afresh in a new one.
-    private func battle(
-        _ session: ContractSession, node: Int, fight: FightState, after action: ContractAction?,
-        interactive: Bool, send: @escaping (ContractAction) -> Void
-    ) -> Control {
-        let (view, anchors) = BattleView.make(session, node: node, fight: fight, send: send)
-        let layer: HandLayer
-        if let hand, hand.node == node {
-            layer = hand
-            layer.root.getParent()?.removeChild(node: layer.root)
-        } else {
-            hand?.dismantle()
-            layer = HandLayer(node: node, content: session.content)
-            hand = layer
+    static func phaseName(_ phase: CrackRunPhase) -> String {
+        switch phase {
+        case .cracking: "CRACKING"
+        case .reward: "REWARD"
+        case .won: "WON"
+        case .lost: "LOST"
         }
-        layer.sync(
-            fight: fight, action: action, events: action == nil ? [] : session.lastFightEvents, refusals: fight.hand.indices.map { session.refusal(forPlaying: $0) },
-            anchors: anchors, interactive: interactive, send: send)
-        let holder = Control()
-        holder.sizeFlagsHorizontal = .expandFill
-        holder.sizeFlagsVertical = .expandFill
-        holder.mouseFilter = .ignore
-        view.setAnchorsAndOffsetsPreset(.fullRect)
-        holder.addChild(node: view)
-        holder.addChild(node: layer.root)
-        return holder
     }
 
     static func phaseName(_ phase: ContractPhase) -> String {
@@ -254,6 +572,7 @@ final class NoCarrierGame: Control {
         holder.addChild(node: margin)
         addChild(node: holder)
         screen = holder
+        screenPage = margin
     }
 }
 
@@ -267,10 +586,11 @@ extension ContractPhase {
     }
 }
 
-/// A scripted mouse step from the command line.
+/// A scripted mouse step from the command line: `--click`, `--press`,
+/// `--move` or `--release`.
 struct PointerStep {
     enum Kind: String {
-        case click, move, press, release
+        case click, press, move, release
     }
 
     let kind: Kind
@@ -283,10 +603,26 @@ struct LaunchOptions {
     var seed: UInt64?
     var actions: [ContractAction] = []
     var screenshot: String?
-    var pointer: [PointerStep] = []
+    var clicks: [PointerStep] = []
+    /// Moves the mouse here after the clicks, for a tooltip screenshot.
+    var hover: (x: Float, y: Float)?
     var quit = false
     var gallery: String?
-    var record: String?
+    /// `breach` (the default), `crack` or `contract`.
+    var mode = "breach"
+    var crackActions: [CrackRunAction] = []
+    /// `--live`, read by the mode's own parser.
+    var live: String?
+    /// `--role` for a breach: kiosk, corporate or root.
+    var role: String?
+    /// `--owned` for a breach: the owned neighbours, instead of the roll.
+    var owned: Int?
+    var liveGap: Double?
+    var server: String?
+    /// `--no-crt`: no scan lines or glow over the screen.
+    var noCRT = false
+    /// `--no-music` turns the soundtrack off.
+    var music = true
 
     init(arguments: [String]) {
         var rest = arguments[...]
@@ -295,13 +631,30 @@ struct LaunchOptions {
             case "--seed": seed = rest.popFirst().flatMap { UInt64($0) }
             case "--screenshot": screenshot = rest.popFirst()
             case "--quit": quit = true
+            case "--no-crt": noCRT = true
+            case "--no-music": music = false
             case "--gallery": gallery = rest.popFirst()
-            case "--record": record = rest.popFirst()
             case "--actions": actions = rest.popFirst().map(Self.parse) ?? []
-            case "--click", "--move", "--press", "--release":
+            case "--mode":
+                let value = rest.popFirst() ?? mode
+                if ["breach", "crack", "contract"].contains(value) {
+                    mode = value
+                } else {
+                    GD.printErr("NO CARRIER: --mode \(value) is not breach, crack or contract; playing breach")
+                }
+            case "--role": role = rest.popFirst()
+            case "--owned": owned = rest.popFirst().flatMap { Int($0) }
+            case "--server": server = rest.popFirst()
+            case "--crack-actions": crackActions = rest.popFirst().map(Self.parseCrack) ?? []
+            case "--live": live = rest.popFirst()
+            case "--live-gap": liveGap = rest.popFirst().flatMap { Double($0) }
+            case "--hover":
+                let parts = (rest.popFirst() ?? "").split(separator: ",").compactMap { Float($0) }
+                if parts.count == 2 { hover = (parts[0], parts[1]) }
+            case "--click", "--press", "--move", "--release":
                 let kind = PointerStep.Kind(rawValue: String(flag.dropFirst(2))) ?? .click
                 let parts = (rest.popFirst() ?? "").split(separator: ",").compactMap { Float($0) }
-                if parts.count == 2 { pointer.append(PointerStep(kind: kind, x: parts[0], y: parts[1])) }
+                if parts.count == 2 { clicks.append(PointerStep(kind: kind, x: parts[0], y: parts[1])) }
             default: GD.print("NO CARRIER: ignored option \(flag)")
             }
         }
@@ -328,4 +681,64 @@ struct LaunchOptions {
             }
         }
     }
+
+    /// `play:0:1,use:2,swap:0:1,turn:0:K,drop:0,guess,hold,take:0,remove:0,
+    /// skip,logout`. Numbers count from 0.
+    static func parseCrack(_ text: String) -> [CrackRunAction] {
+        text.split(separator: ",").compactMap { word in
+            let parts = word.split(separator: ":").map(String.init)
+            let numbers = parts.dropFirst().compactMap { Int($0) }
+            switch (parts.first, numbers.count) {
+            case ("play", 2): return .crack(.play(handIndex: numbers[0], slot: numbers[1]))
+            case ("use", 1): return .crack(.use(handIndex: numbers[0]))
+            case ("swap", 2): return .crack(.swap(numbers[0], numbers[1]))
+            case ("drop", 1): return .crack(.drop(handIndex: numbers[0]))
+            case ("turn", 1) where parts.count == 3: return .crack(.turn(slot: numbers[0], symbol: parts[2]))
+            case ("guess", 0): return .crack(.guess)
+            case ("hold", 0): return .crack(.hold)
+            case ("logout", 0): return .crack(.logout)
+            case ("take", 1): return .take(numbers[0])
+            case ("remove", 1): return .remove(numbers[0])
+            case ("skip", 0): return .skip
+            default: return nil
+            }
+        }
+    }
+
+    /// `--live`: clicks as a player makes them, `card:N`, `slot:N`,
+    /// `dial:SLOT:1` or `dial:SLOT:-1`, `drop`, and any `--crack-actions`
+    /// word. Numbers count from 0.
+    static func parseLive(_ text: String) -> [CrackView.Input] {
+        text.split(separator: ",").compactMap { word in
+            let parts = word.split(separator: ":").map(String.init)
+            let numbers = parts.dropFirst().compactMap { Int($0) }
+            switch (parts.first, numbers.count) {
+            case ("card", 1): return .card(numbers[0])
+            case ("slot", 1): return .slot(numbers[0])
+            case ("dial", 2): return .turn(slot: numbers[0], step: numbers[1])
+            case ("drop", 0): return .drop
+            default: return parseCrack(String(word)).first.map { .send($0) }
+            }
+        }
+    }
+
+    /// `--live` for a breach: `card:N` (from 0), `drop`, `end`, `jack`.
+    static func parseBreachLive(_ text: String) -> [BreachView.Input] {
+        text.split(separator: ",").compactMap { word in
+            let parts = word.split(separator: ":").map(String.init)
+            switch (parts.first, parts.count) {
+            case ("card", 2): return Int(parts[1]).map { .card($0) }
+            case ("drop", 1): return .drop
+            case ("end", 1): return .end
+            case ("jack", 1): return .jackOut
+            default: return nil
+            }
+        }
+    }
+}
+
+/// One `--live` input, for the mode being played.
+enum LiveInput {
+    case crack(CrackView.Input)
+    case breach(BreachView.Input)
 }

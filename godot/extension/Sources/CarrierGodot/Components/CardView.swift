@@ -67,9 +67,9 @@ enum CardView {
 
     /// The back of a card, for one that crosses between the piles.
     /// `caption` writes the name on it, for a back seen at full size.
-    static func back(caption: Bool = true) -> PanelContainer {
+    static func back(size: Vector2, caption: Bool = true) -> PanelContainer {
         let holder = PanelContainer()
-        holder.customMinimumSize = BattleView.cardSize
+        holder.customMinimumSize = size
         holder.addThemeStyleboxOverride(
             name: "panel", stylebox: Phosphor.box(fill: Phosphor.panel, border: Phosphor.green, width: 6, padding: 14))
         let inner = PanelContainer()
