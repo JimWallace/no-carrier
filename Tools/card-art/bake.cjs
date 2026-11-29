@@ -66,7 +66,23 @@ const BREACH = {
   "trust-hop": "trustHop",
   "wait-for-admin": "waitForAdmin",
 };
-const DECKS = { cards: CONTRACT, breach: BREACH };
+// The region breach's cards (addendum 05) sit in breach/ too. Five reuse a
+// scene from another deck.
+const REGIONS = {
+  "r-brute": "bruteForce",
+  "r-tunnel": "sshTunnel",
+  "r-exploit": "exploit",
+  "r-kill": "kill9",
+  "r-phish": "phish",
+  "r-keylogger": "keylogger",
+  "r-rootkit": "rootkit",
+  "r-worm": "worm",
+  "r-ghost": "ghost",
+  "r-zero-day": "zeroDay",
+  "r-fingerprint": "fingerprint",
+  "r-sniffer": "sniffer",
+};
+const DECKS = { cards: CONTRACT, breach: { ...BREACH, ...REGIONS } };
 
 // The size of a baked picture: twice the card's art window in Godot.
 const WIDTH = 368, HEIGHT = 220, SUPERSAMPLE = 2;

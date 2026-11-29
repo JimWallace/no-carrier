@@ -837,3 +837,129 @@ vec2 waitForAdmin(vec3 p) {
   float stream = sdCap(q, vec3(0., 0.02, 0.), vec3(0., -0.3, 0.), 0.008);
   return U(U(vec2(glass, 2.), vec2(min(caps, posts), 3.)), vec2(min(min(sandTop, sandBot), stream), 4.));
 }
+
+// ---- The region breach deck (addendum 05). Its ids start with r-; the
+// cards that match an earlier picture reuse that scene in bake.cjs.
+
+// SSH TUNNEL: a pipe that dives into the ground and comes up far away.
+vec2 sshTunnel(vec3 p) {
+  p.xz = rot(0.5) * p.xz;
+  float pipe = 1e5, rings = 1e5;
+  for (int i = 0; i < 2; i++) {
+    float s = float(i) * 2. - 1.;
+    vec3 q = p - vec3(s * 0.65, G, 0.);
+    q.x *= s;
+    vec2 b = vec2(q.x - 0.0, q.y - 0.0);
+    float arc = q.x > -0.35 ? length(vec2(length(vec2(q.x + 0.35, q.y)) - 0.35, q.z)) - 0.09 : 1e5;
+    float up = sdCap(q, vec3(-0.7, 0., 0.), vec3(-0.7, 0.55, 0.), 0.09);
+    arc = q.y < 0. ? 1e5 : arc;
+    pipe = min(pipe, min(up, max(arc, -q.x - 0.35 > 0. ? 1e5 : 0.)));
+    rings = min(rings, sdTorus(q - vec3(-0.7, 0.55, 0.), 0.1, 0.025));
+    rings = min(rings, sdCyl(q - vec3(0.0, 0.02, 0.), 0.16, 0.02));
+  }
+  float glow = length(p - vec3(-0.05, G + 0.03, 0.)) - 0.0;
+  float lamp = 1e5;
+  for (int i = 0; i < 2; i++) lamp = min(lamp, sdCyl(p - vec3(float(i) * 1.3 - 0.65, G + 0.035, 0.), 0.12, 0.012));
+  return U(U(vec2(pipe, 2.), vec2(rings, 1.)), vec2(lamp, 5.));
+}
+
+// EXPLOIT: a crowbar levering open a hatch, light spilling out.
+vec2 exploit(vec3 p) {
+  p.xz = rot(0.4) * p.xz;
+  vec3 q = p - vec3(0., G, 0.);
+  float frame = sdRBox(q - vec3(0., 0.04, 0.), vec3(0.5, 0.04, 0.4), 0.02);
+  frame = max(frame, -sdBox(q - vec3(0., 0.05, 0.), vec3(0.4, 0.06, 0.3)));
+  vec3 h = q - vec3(0., 0.08, -0.3);
+  h.yz = rot(-0.6) * h.yz;
+  float hatch = sdRBox(h - vec3(0., 0., 0.3), vec3(0.4, 0.025, 0.3), 0.01);
+  float lightD = sdBox(q - vec3(0., 0.03, 0.), vec3(0.4, 0.01, 0.3));
+  vec3 c = q - vec3(0.15, 0.22, 0.25);
+  c.xy = rot(-0.5) * c.xy; c.xz = rot(0.4) * c.xz;
+  float bar = sdCap(c, vec3(-0.6, 0., 0.), vec3(0.25, 0., 0.), 0.03);
+  bar = min(bar, sdCap(c, vec3(0.25, 0., 0.), vec3(0.33, -0.1, 0.), 0.03));
+  return U(U(vec2(frame, 1.), vec2(hatch, 3.)), U(vec2(lightD, 5.), vec2(bar, 2.)));
+}
+
+// KILL -9: a big switch thrown to OFF, a dead lamp beside it.
+vec2 kill9(vec3 p) {
+  p.xz = rot(0.35) * p.xz;
+  vec3 q = p - vec3(0., G, 0.);
+  float box = sdRBox(q - vec3(0., 0.45, -0.1), vec3(0.32, 0.45, 0.12), 0.03);
+  float plate = sdRBox(q - vec3(0., 0.5, 0.03), vec3(0.18, 0.28, 0.02), 0.01);
+  vec3 l = q - vec3(0., 0.5, 0.06);
+  l.yz = rot(-0.9) * l.yz;
+  float lever = sdCap(l, vec3(0.), vec3(0., -0.35, 0.), 0.03);
+  float knob = length(l - vec3(0., -0.37, 0.)) - 0.07;
+  float pivotD = sdCyl(vec3(q.x, q.z - 0.06, q.y - 0.5), 0.05, 0.08);
+  float lamp = length(q - vec3(0.55, 0.12, 0.1)) - 0.1;
+  float lampBase = sdCyl(q - vec3(0.55, 0.02, 0.1), 0.08, 0.02);
+  float cable = sdCap(q, vec3(0.3, 0.1, -0.05), vec3(0.5, 0.03, 0.1), 0.015);
+  vec2 r = U(vec2(box, 1.), vec2(plate, 8.));
+  r = U(r, vec2(min(lever, pivotD), 2.));
+  r = U(r, vec2(knob, 4.));
+  return U(r, vec2(min(min(lamp, lampBase), cable), 3.));
+}
+
+// ROOTKIT: a box sunk into the ground, roots spreading under it.
+vec2 rootkit(vec3 p) {
+  p.xz = rot(0.5) * p.xz;
+  float box = sdRBox(p - vec3(0., G + 0.18, 0.), vec3(0.25, 0.2, 0.25), 0.02);
+  float roots = 1e5;
+  for (int i = 0; i < 7; i++) {
+    float f = float(i), a = f * 0.9 + 0.3;
+    vec3 a0 = vec3(cos(a) * 0.15, G + 0.02, sin(a) * 0.15);
+    vec3 a1 = vec3(cos(a) * 0.5, G + 0.03, sin(a) * 0.5 + 0.05 * sin(f));
+    vec3 a2 = vec3(cos(a + 0.3) * 0.9, G + 0.02, sin(a + 0.3) * 0.85);
+    roots = min(roots, min(sdCap(p, a0, a1, 0.035), sdCap(p, a1, a2, 0.02)));
+  }
+  float glowD = 1e5;
+  for (int i = 0; i < 7; i++) {
+    float a = float(i) * 0.9 + 0.6;
+    glowD = min(glowD, length(p - vec3(cos(a) * 0.9, G + 0.03, sin(a) * 0.85)) - 0.03);
+  }
+  return U(U(vec2(box, 1.), vec2(roots, 3.)), vec2(glowD, 5.));
+}
+
+// WORM: a segmented worm, rearing, its head lit.
+vec2 worm(vec3 p) {
+  p.xz = rot(0.3) * p.xz;
+  float body = 1e5;
+  vec3 prev = vec3(-0.8, G + 0.09, 0.2);
+  for (int i = 1; i < 11; i++) {
+    float t = float(i) / 10.;
+    vec3 c = vec3(-0.8 + t * 1.2, G + 0.09 + pow(t, 3.) * 0.6, 0.2 * cos(t * 6.) - 0.05);
+    body = min(body, length(p - c) - (0.08 + 0.02 * sin(t * 3.14)));
+    prev = c;
+  }
+  float head = length(p - prev - vec3(0.06, 0.05, 0.)) - 0.11;
+  float eyes = length(vec3(p.x - prev.x - 0.14, p.y - prev.y - 0.09, abs(p.z - prev.z) - 0.05)) - 0.022;
+  return U(U(vec2(body, 4.), vec2(head, 4.)), vec2(eyes, 5.));
+}
+
+// ZERO DAY: lightning striking a chip.
+vec2 zeroDay(vec3 p) {
+  p.xz = rot(0.4) * p.xz;
+  vec3 c = p - vec3(0., G + 0.06, 0.);
+  float chip = sdRBox(c, vec3(0.38, 0.05, 0.38), 0.01);
+  vec3 pc = vec3(mod(c.x + 0.06, 0.12) - 0.06, c.y + 0.02, abs(c.z) - 0.42);
+  float pins = max(sdBox(pc, vec3(0.025, 0.015, 0.05)), abs(c.x) - 0.34);
+  vec3 pz = vec3(abs(c.x) - 0.42, c.y + 0.02, mod(c.z + 0.06, 0.12) - 0.06);
+  pins = min(pins, max(sdBox(pz, vec3(0.05, 0.015, 0.025)), abs(c.z) - 0.34));
+  vec3 pts[6] = vec3[6](vec3(-0.25, 1.1, -0.1), vec3(0.05, 0.75, 0.), vec3(-0.12, 0.6, 0.05), vec3(0.12, 0.3, 0.), vec3(-0.04, 0.2, 0.02), vec3(0.03, G + 0.11, 0.));
+  float bolt = 1e5;
+  for (int i = 0; i < 5; i++) bolt = min(bolt, sdCap(p, pts[i], pts[i + 1], 0.025));
+  float burn = sdCyl(c - vec3(0.03, 0.05, 0.), 0.1, 0.006);
+  return U(U(vec2(chip, 3.), vec2(pins, 2.)), vec2(min(bolt, burn), 5.));
+}
+
+// FINGERPRINT: a print on a glass pad, its ridges lit by a scan line.
+vec2 fingerprint(vec3 p) {
+  vec3 q = p - vec3(0., -0.05, 0.);
+  q.yz = rot(0.9) * q.yz;
+  float pad = sdRBox(q, vec3(0.6, 0.04, 0.45), 0.03);
+  vec2 f = q.xz * vec2(1., 1.25);
+  float ridge = abs(fract(length(f + vec2(0.05 * sin(f.y * 6.), 0.)) * 18.) - 0.5);
+  float print = max(max(sdEll(vec3(f.x, q.y - 0.04, f.y), vec3(0.3, 0.02, 0.38)), (ridge - 0.22) * 0.03), -(q.y - 0.035));
+  float scan = sdBox(q - vec3(0., 0.05, 0.1), vec3(0.58, 0.008, 0.012));
+  return U(U(vec2(pad, 2.), vec2(print, 4.)), vec2(scan, 5.));
+}
