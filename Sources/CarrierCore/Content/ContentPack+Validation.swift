@@ -14,6 +14,9 @@ extension ContentPack {
         errors += validateTuning()
         errors += validateNetwork()
         errors += maps.flatMap(validateMap)
+        if let crack { errors += validateCrack(crack) }
+        if let breach { errors += validateBreach(breach) }
+        if let music { errors += validateMusic(music) }
         for role in NodeRole.allCases {
             errors += validateRole(role)
         }
