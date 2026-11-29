@@ -69,7 +69,7 @@ public struct BreachRegionRule: Codable, Sendable, Equatable {
         case .double: return "ON PLAY HAPPENS TWICE HERE"
         case .loud: return "CARDS HERE MAKE \(value)% NOISE"
         case .quiet: return "ONLY QUIET CARDS HERE"
-        case .iceBonus: return "SYSOP ICE HERE +\(value)"
+        case .iceBonus: return "SYSOP CARDS HERE +\(value)"
         }
     }
 }
@@ -116,8 +116,8 @@ public struct BreachAbility: Codable, Sendable, Equatable {
     public var text: String {
         let value = amount ?? 0
         switch op {
-        case .kill: return "DELETE THE WEAKEST ICE HERE."
-        case .steal: return "STEAL AN ICE HERE UP TO \(value) PWR."
+        case .kill: return "DELETE THE SYSOP'S WEAKEST CARD HERE."
+        case .steal: return "STEAL ONE SYSOP CARD UP TO \(value) PWR."
         case .boost: return "YOUR OTHER PROGRAMS HERE +\(value)."
         case .protect: return "YOUR PROGRAMS HERE CANNOT BE DELETED."
         case .grow: return "+\(value) PWR."
@@ -156,7 +156,7 @@ public struct BreachSysopCard: Codable, Sendable, Equatable {
     public var text: String {
         let value = amount ?? 0
         switch op {
-        case .ice: return "ICE +\(value)"
+        case .ice: return "SYSOP +\(value)"
         case .kill: return "DELETES YOUR STRONGEST"
         case .weaken: return "YOUR PROGRAMS -\(value)"
         case .trap: return "NEXT PROGRAM DELETED"
@@ -175,6 +175,9 @@ public struct BreachSysopRig: Codable, Sendable, Equatable {
     public var openingHand: Int
     public var drawPerTurn: Int
     public var deck: [String]
+    /// Whether noise counts on this server: the alarm, LOUD, TRACE and the
+    /// rules and traits about noise. Off on the first, easiest servers.
+    public var alarm: Bool
     /// How many traits it hides, drawn from `traitPool`.
     public var traits: Int
     public var traitPool: [String]
@@ -208,8 +211,8 @@ public struct BreachSysopTrait: Codable, Sendable, Equatable {
     public var text: String {
         let value = amount ?? 0
         switch op {
-        case .ids: return "YOUR LOUD CARDS RAISE ICE +\(value) WHERE THEY LAND"
-        case .backupTapes: return "THE FIRST REGION YOU HOLD GETS ICE +\(value)"
+        case .ids: return "YOUR LOUD CARDS GIVE THE SYSOP +\(value) WHERE THEY LAND"
+        case .backupTapes: return "THE FIRST REGION YOU HOLD: SYSOP +\(value)"
         case .autoPatch: return "EVERY \(value) TURNS, YOUR WEAKEST IN \(region ?? "?") DIES"
         case .secondAdmin: return "TURN \(turn ?? 0): IT HAS +\(value) ENERGY"
         case .lazyAdmin: return "IT SLEEPS THROUGH TURN 1"

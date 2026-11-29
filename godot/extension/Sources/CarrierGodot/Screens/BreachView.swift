@@ -81,7 +81,9 @@ enum BreachView {
         row.addChild(node: Phosphor.spacer())
         let max = play.content.alarm.max
         let title = Phosphor.label("ALARM", color: Phosphor.green)
-        row.addChild(node: title)
+        // A server without noise shows no alarm at all.
+        let noisy = play.engine.alarmCounts(state)
+        if noisy { row.addChild(node: title) }
         let bar = ProgressBar()
         bar.maxValue = Double(Swift.max(max, 1))
         bar.value = Double(min(state.alarm, max))
@@ -89,9 +91,11 @@ enum BreachView {
         bar.customMinimumSize = Vector2(x: 240, y: 18)
         bar.sizeFlagsVertical = .shrinkCenter
         bar.addThemeStyleboxOverride(name: "fill", stylebox: Phosphor.box(fill: Phosphor.red, border: Phosphor.red))
-        row.addChild(node: bar)
         let value = Phosphor.label("\(min(state.alarm, max))/\(max)", color: Phosphor.green)
-        row.addChild(node: value)
+        if noisy {
+            row.addChild(node: bar)
+            row.addChild(node: value)
+        }
         refs.alarmBar = bar
         refs.alarmValue = value
         refs.alarmTitle = title
@@ -251,7 +255,8 @@ enum BreachView {
         let rules = play.engine.regionRules(card)
         return BreachCardView.Model(
             card: card, rules: selected ? "PICKED UP: CLICK A REGION. " + rules : rules,
-            refusal: state.isOver ? nil : play.engine.contestRefusal(card, in: state)?.label)
+            refusal: state.isOver ? nil : play.engine.contestRefusal(card, in: state)?.label,
+            showNoise: play.engine.alarmCounts(state))
     }
 
     /// The hand as `HandLayer` shows it: each card's face, and the piles.

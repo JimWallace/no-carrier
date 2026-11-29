@@ -13,6 +13,9 @@ enum BreachCardView {
         var refusal: String?
         /// Properties it depends on that are not yet known.
         var gamble: [String] = []
+        /// Whether noise counts here: without it, LOUD and QUIET mean
+        /// nothing and are not shown.
+        var showNoise = true
     }
 
     static func make(_ model: Model, click: @escaping () -> Void) -> Control {
@@ -45,7 +48,9 @@ enum BreachCardView {
         top.mouseFilter = .pass
         top.addChild(node: badge("\(card.cost)", fill: usable ? Phosphor.bright : Phosphor.dim))
         top.addChild(node: Phosphor.spacer())
-        if card.loud > 0 {
+        if !model.showNoise {
+            // No noise on this server: nothing to say.
+        } else if card.loud > 0 {
             top.addChild(node: badge("LOUD \(card.loud)", fill: Phosphor.red))
         } else {
             top.addChild(node: Phosphor.label("QUIET", color: Phosphor.green, size: 12))

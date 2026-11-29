@@ -868,16 +868,17 @@
           "packet-filter",
           "packet-filter",
           "firewall",
-          "trace",
-          "trace",
           "honeypot",
-          "rotate"
+          "honeypot",
+          "rotate",
+          "packet-filter"
         ],
         "traits": 1,
         "traitPool": [
           "lazy-admin",
-          "ids"
-        ]
+          "second-admin"
+        ],
+        "alarm": false
       },
       {
         "role": "corporate",
@@ -905,7 +906,8 @@
           "auto-patch",
           "second-admin",
           "lazy-admin"
-        ]
+        ],
+        "alarm": true
       },
       {
         "role": "root",
@@ -934,7 +936,8 @@
           "backup-tapes",
           "auto-patch",
           "second-admin"
-        ]
+        ],
+        "alarm": true
       }
     ],
     "sysopTraits": [

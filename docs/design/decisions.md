@@ -1509,4 +1509,9 @@ several play styles ([addendum 05](addendum-05-region-breach.md)).
   enforced by the rules; the kiosk's sysop is softened (energy 1 to 2,
   PACKET FILTER, a gentler trait pool) so a careful player wins about 82%
   of kiosks and a careless one about 63%.
+- **Noise is a difficulty layer; "ICE" leaves the screen** (the
+  maintainer). `alarm` on a sysop rig: off on a kiosk (no alarm bar, no
+  LOUD, no TRACE, no noise rules or traits), on for corporate and root.
+  On-screen text says SYSOP for the sysop's side; ICE stays only in the
+  card name BLACK ICE.
 

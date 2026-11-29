@@ -146,21 +146,33 @@ shown in this mode (it took the room the board needs).
 
 The first fight of a run is a kiosk; it should be easy to win and still
 possible to lose. The kiosk's sysop rig is tuned for that: energy 1 to 2,
-a deck of mostly PACKET FILTER (ICE +2, a kiosk card), one FIREWALL, two
-TRACE, a HONEYPOT and a ROTATE PASSWORDS, and one trait from LAZY ADMIN
-or IDS.
+a deck of mostly PACKET FILTER (SYSOP +2, a kiosk card), one FIREWALL, two
+HONEYPOT and a ROTATE PASSWORDS, and one trait from LAZY ADMIN or SECOND
+ADMIN.
+
+**Noise is a difficulty layer** (the maintainer, 2026-11-29). A sysop rig
+says whether noise counts (`alarm`). On a kiosk it does not: no alarm bar,
+no LOUD or QUIET on the cards, no TRACE in its deck, and no rule or trait
+about noise (/VAR/LOG, AIR GAP, IDS) is dealt. Corporate hosts and sysop
+roots count it, so noise is something the player learns as the run gets
+harder.
+
+**"ICE" is not on the screen.** The sysop's side is "SYSOP" everywhere:
+"SYSOP +3", "SYSOP CARDS HERE +2". BLACK ICE keeps its name, as flavour.
 
 Measured over 500 seeds with the starter deck:
 
 | Server | Careful player | Careless player |
 |---|---|---|
-| KIOSK | 82% | 63% |
-| CORPORATE HOST | 36% | 12% |
+| KIOSK | 71% | 75% |
+| CORPORATE HOST | 37% | 12% |
 | SYSOP ROOT | 10% | 3% |
 
 The careful player is a planner that reads the sysop's shown moves and
-plays one card at a time for the best board after them; a person who
-plans combos should do better. The careless player plays every card it
+plays one card at a time for the best board after them. On a kiosk it
+is too timid (it holds cards that would win when played), so the
+careless player does better there; a person who plans and plays their
+hand should do better than both. The careless player plays every card it
 can afford into a random region. Corporate and root are meant to be won
 with picks from earlier fights.
 

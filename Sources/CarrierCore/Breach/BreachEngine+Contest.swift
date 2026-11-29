@@ -22,7 +22,9 @@ extension BreachEngine {
             CardInstance(uid: Self.sysopUIDs + $0.offset, cardID: $0.element)
         }
         rng.shuffle(&sysopDeck)
-        var rules = contest.rules.map(\.id)
+        // Without an alarm, the rules about noise mean nothing: leave them out.
+        let noisy = contest.sysopRig(roleID)?.alarm ?? true
+        var rules = contest.rules.filter { noisy || ($0.op != .loud && $0.op != .quiet) }.map(\.id)
         rng.shuffle(&rules)
         let regions = contest.regions.enumerated().map { index, name in
             BreachRegionState(
@@ -74,6 +76,13 @@ extension BreachEngine {
             power += (ability.amount ?? 0) * others
         }
         return power
+    }
+
+    /// Whether noise counts in this breach: always in the chain; in a
+    /// region breach, when the sysop's rig says so.
+    public func alarmCounts(_ state: BreachState) -> Bool {
+        guard state.board != nil else { return true }
+        return content.regions?.sysopRig(state.server.roleID)?.alarm ?? true
     }
 
     /// The region's rule, once revealed.
@@ -191,7 +200,7 @@ extension BreachEngine {
         state.energy -= card.cost
         let rule = activeRule(of: region, in: state)
         let percent = rule?.op == .loud ? (rule?.amount ?? 100) : 100
-        state.alarm += card.loud * content.loudAlarm * percent / 100
+        if alarmCounts(state) { state.alarm += card.loud * content.loudAlarm * percent / 100 }
         state.discardPile.append(instance)
         let name = board.regions[region].name
         if board.regions[region].trapped {
@@ -326,7 +335,7 @@ extension BreachEngine {
             }
         }
         state.board = board
-        if card.op == .alarm { state.alarm += amount }
+        if card.op == .alarm && alarmCounts(state) { state.alarm += amount }
     }
 
     private func sysopOrCardName(_ unit: BreachUnit) -> String {

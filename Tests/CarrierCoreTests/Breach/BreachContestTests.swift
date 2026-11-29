@@ -291,6 +291,28 @@ import Testing
         #expect(after.board?.regions[0].ice.count == contest.slots)
     }
 
+    @Test func aKioskHasNoAlarm() {
+        let (engine, state) = start(["r-brute"], role: "kiosk")
+        let after = engine.apply(.playInto(handIndex: 0, region: 0), to: state).0
+        #expect(!engine.alarmCounts(after))
+        #expect(after.alarm == 0)
+    }
+
+    @Test func aCorporateHostCountsNoise() {
+        let (engine, state) = start(["r-brute"], role: "corporate")
+        let after = engine.apply(.playInto(handIndex: 0, region: 0), to: state).0
+        #expect(after.alarm > 0)
+    }
+
+    @Test(arguments: 1...40 as ClosedRange<UInt64>)
+    func aKioskDealsNoNoiseRules(seed: UInt64) {
+        let engine = BreachEngine(content: content)
+        let state = engine.start(seed: seed, roleID: "kiosk", regions: true).0
+        let ops = (state.board?.regions ?? []).compactMap { $0.ruleID.flatMap { contest.rule($0)?.op } }
+        #expect(!ops.contains(.loud))
+        #expect(!ops.contains(.quiet))
+    }
+
     @Test func theSameSeedGivesTheSameFight() {
         let engine = BreachEngine(content: content)
         var first = engine.start(seed: 11, roleID: "corporate", regions: true).0
