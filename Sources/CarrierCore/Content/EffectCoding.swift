@@ -8,6 +8,9 @@ extension Effect: Codable {
         case layer
         case then
         case otherwise = "else"
+        case name
+        case passive
+        case until
     }
 
     public init(from decoder: any Decoder) throws {
@@ -29,6 +32,13 @@ extension Effect: Codable {
         case "retaliate": self = .retaliate(amount: try amount())
         case "transferBoost": self = .transferBoost(amount: try amount())
         case "traceShield": self = .traceShield(amount: try amount())
+        case "status":
+            self = .status(
+                MachineStatus(
+                    name: try container.decode(String.self, forKey: .name),
+                    passive: try container.decode(Passive.self, forKey: .passive),
+                    until: try container.decode(StatusDuration.self, forKey: .until)))
+        case "takeAccount": self = .takeAccount
         case "ifLayer":
             self = .ifLayer(
                 layer: try container.decode(LayerKind.self, forKey: .layer),
@@ -59,6 +69,12 @@ extension Effect: Codable {
         case .retaliate(let amount): try encode("retaliate", amount, into: &container)
         case .transferBoost(let amount): try encode("transferBoost", amount, into: &container)
         case .traceShield(let amount): try encode("traceShield", amount, into: &container)
+        case .status(let status):
+            try container.encode("status", forKey: .op)
+            try container.encode(status.name, forKey: .name)
+            try container.encode(status.passive, forKey: .passive)
+            try container.encode(status.until, forKey: .until)
+        case .takeAccount: try container.encode("takeAccount", forKey: .op)
         case .ifLayer(let layer, let then, let otherwise):
             try container.encode("ifLayer", forKey: .op)
             try container.encode(layer, forKey: .layer)

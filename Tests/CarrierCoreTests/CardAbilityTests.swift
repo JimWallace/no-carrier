@@ -26,7 +26,8 @@ import Testing
     @Test func headlinesUseTheKeywords() throws {
         #expect(try card("brute").headline == "ATK 6")
         #expect(try card("inject").headline == "ATK 3x2")
-        #expect(try card("dictionary").headline == "ATK 5/CYC")
+        let base = RuleSet.defaults(content: content, objective: nil).flags
+        #expect(try card("dictionary").under(base).headline == "ATK 5/CYC")
         #expect(try card("sudo").headline == "ATK 4 (10 VS AUTH)")
         #expect(try card("proxy").headline == "DEF 5")
         #expect(try card("spoof").headline == "DEF 3 TRACE -2")

@@ -20,10 +20,20 @@ import Testing
 
     @Test func aRefusedCardSaysWhy() throws {
         let content = try BundledContent.load()
-        let smash = try #require(content.card("stack-smash"))
+        // A frontend shows the card under the rules: with the experiment
+        // flags off, CORE DUMP and the port rule are not on its face.
+        let base = RuleSet.defaults(content: content, objective: nil)
+        let smash = try #require(content.card("stack-smash")).under(base.flags)
         let line = CardText.handLine(
             number: 0, card: smash, refusal: .notEnoughCycles(cardID: "stack-smash", cost: 2, cycles: 1))
         #expect(line == "1 STACK SMASH    2 NO CYC: ATK 13")
+    }
+
+    @Test func aPlayableCardShowsWhatItWouldDoFirst() throws {
+        let content = try BundledContent.load()
+        let brute = try #require(content.card("brute"))
+        let line = CardText.handLine(number: 0, card: brute, refusal: nil, preview: "FW 20>14")
+        #expect(line == "1 BRUTE.EXE      1 FW 20>14 ATK 6")
     }
 
     @Test func detailsShowWeaknessOnceProbed() throws {

@@ -16,13 +16,18 @@ enum FightPanel {
             ]
         }
         let current = fight.currentLayerIndex
+        let flags = context.rules.flags
         let layers: [JSONValue] = machine.layers.enumerated().map { index, layer in
-            [
+            var fields: [String: JSONValue] = [
                 "layer": .string(layer.kind.label),
                 "hp": .int(layer.hp),
                 "max_hp": .int(layer.maxHP),
                 "current": .bool(index == current),
             ]
+            if let readout = fight.readout(of: layer.kind, content: content, flags: flags) {
+                fields["shows"] = .string(readout)
+            }
+            return .object(fields)
         }
         let usedRAM = fight.daemons.reduce(0) { $0 + (content.card($1.cardID)?.daemon?.ram ?? 0) }
         var fields: [String: JSONValue] = [
@@ -53,6 +58,12 @@ enum FightPanel {
             "daemons": .strings(fight.daemons.map { content.card($0.cardID)?.name ?? $0.cardID }),
             "hand": .array(hand(context)),
         ]
+        if context.rules.isOn(.machineStatus) {
+            fields["statuses"] = .strings(fight.statuses.map(\.name))
+        }
+        if context.rules.isOn(.accounts) {
+            fields["accounts"] = .strings(fight.accounts)
+        }
         if let transfer = fight.transfer {
             fields["transfer"] = [
                 "done_mb": .int(transfer.doneMB),
@@ -70,7 +81,7 @@ enum FightPanel {
     /// run now.
     static func hand(_ context: FightContext) -> [JSONValue] {
         context.fight.hand.enumerated().map { index, instance in
-            guard let card = context.content.card(instance.cardID) else {
+            guard let card = context.content.card(instance.cardID)?.under(context.rules.flags) else {
                 return ["slot": .int(index + 1), "name": .string(instance.cardID)]
             }
             var fields: [String: JSONValue] = [
@@ -85,6 +96,8 @@ enum FightPanel {
             if !card.tags.isEmpty { fields["tags"] = .strings(card.tags.map(\.label)) }
             if let reason = context.rejection(index) {
                 fields["blocked"] = .string(reason.line(content: context.content))
+            } else if let preview = context.preview(index)?.label {
+                fields["would_do"] = .string(preview)
             }
             return .object(fields)
         }

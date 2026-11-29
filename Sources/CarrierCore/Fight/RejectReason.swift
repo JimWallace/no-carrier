@@ -7,6 +7,9 @@ public enum RejectReason: Codable, Sendable, Equatable {
     case notEnoughRAM(cardID: String, needed: Int, free: Int)
     case wrongLayer(cardID: String, required: LayerKind)
     case unknownCard(cardID: String)
+    /// The card needs an open port, and the FIREWALL has none open yet (the
+    /// `services` flag).
+    case noOpenPort(cardID: String)
 }
 
 extension RejectReason {
@@ -17,6 +20,7 @@ extension RejectReason {
         case .notEnoughCycles: "NO CYC"
         case .notEnoughRAM: "NO RAM"
         case .wrongLayer(_, let layer): "\(layer.label) ONLY"
+        case .noOpenPort: "NO PORT"
         case .unplayable: "DEAD"
         case .fightOver: "OVER"
         case .noSuchCard, .unknownCard: "?"
