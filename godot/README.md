@@ -88,7 +88,7 @@ run repeatable:
 | `--screenshot out.png` | Saves the window after the clicks, then quits. |
 | `--quit` | Quits after the first frame. |
 | `--no-crt` | Draws the screen without the CRT overlay (scan lines, glow, roll bar). |
-| `--gallery NAME` | Shows one component sheet instead of the game: `cards`, `card-states`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. |
+| `--gallery NAME` | Shows one component sheet instead of the game: `cards`, `card-states`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. With `--mode breach`: `net`, a live NET panel for each card pattern. |
 | `--no-music` | Starts without the soundtrack. In play, M mutes and unmutes it. |
 
 For example, a screenshot of the fight on node 1 at seed 1994:

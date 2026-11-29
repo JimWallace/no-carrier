@@ -293,6 +293,7 @@
       "name": "NMAP",
       "cost": 1,
       "loud": 1,
+      "net": "scan",
       "reveals": true
     },
     {
@@ -300,6 +301,7 @@
       "name": "FTP ANON",
       "cost": 1,
       "loud": 1,
+      "net": "handshake",
       "needsTags": [
         "svc:ftp"
       ],
@@ -313,6 +315,7 @@
       "name": "SMB NULL",
       "cost": 1,
       "loud": 2,
+      "net": "handshake",
       "needsTags": [
         "svc:smb"
       ],
@@ -326,6 +329,7 @@
       "name": "TELNET",
       "cost": 1,
       "loud": 0,
+      "net": "handshake",
       "needsTags": [
         "svc:telnet"
       ],
@@ -338,6 +342,7 @@
       "name": "WEB SHELL",
       "cost": 2,
       "loud": 5,
+      "net": "handshake",
       "needsTags": [
         "svc:http"
       ],
@@ -351,6 +356,7 @@
       "name": "BRUTE FORCE",
       "cost": 1,
       "loud": 2,
+      "net": "flood",
       "needs": [
         "foothold"
       ],
@@ -361,6 +367,7 @@
       "name": "DICTIONARY",
       "cost": 1,
       "loud": 1,
+      "net": "flood",
       "needs": [
         "foothold"
       ],
@@ -374,6 +381,7 @@
       "name": "RAINBOW TABLE",
       "cost": 1,
       "loud": 1,
+      "net": "download",
       "needs": [
         "hashes"
       ],
@@ -387,6 +395,7 @@
       "name": "KEYLOGGER",
       "cost": 2,
       "loud": 0,
+      "net": "sniff",
       "needs": [
         "foothold"
       ],
@@ -399,6 +408,7 @@
       "name": "BOTNET",
       "cost": 1,
       "loud": 1,
+      "net": "flood",
       "needs": [
         "foothold"
       ],
@@ -410,6 +420,7 @@
       "name": "PHISH",
       "cost": 3,
       "loud": 0,
+      "net": "quiet",
       "needs": [
         "foothold"
       ],
@@ -423,6 +434,7 @@
       "name": "PASSWORD REUSE",
       "cost": 1,
       "loud": 0,
+      "net": "quiet",
       "needs": [
         "foothold"
       ],
@@ -437,6 +449,7 @@
       "name": "OVERFLOW",
       "cost": 1,
       "loud": 1,
+      "net": "inject",
       "needs": [
         "login"
       ],
@@ -447,6 +460,7 @@
       "name": "PAYLOAD",
       "cost": 1,
       "loud": 1,
+      "net": "inject",
       "needs": [
         "login"
       ],
@@ -460,6 +474,7 @@
       "name": "PIVOT",
       "cost": 0,
       "loud": 0,
+      "net": "pivot",
       "needsOwned": 1,
       "halvesLoud": true
     },
@@ -468,6 +483,7 @@
       "name": "SUDO MISUSE",
       "cost": 1,
       "loud": 1,
+      "net": "quiet",
       "needs": [
         "shell"
       ],
@@ -484,6 +500,7 @@
       "name": "KERNEL EXPLOIT",
       "cost": 2,
       "loud": 6,
+      "net": "inject",
       "needs": [
         "shell"
       ],
@@ -499,6 +516,7 @@
       "name": "TOKEN FORGE",
       "cost": 2,
       "loud": 3,
+      "net": "quiet",
       "needs": [
         "shell"
       ],
@@ -515,6 +533,7 @@
       "name": "TRUST HOP",
       "cost": 1,
       "loud": 0,
+      "net": "pivot",
       "needs": [
         "shell"
       ],
@@ -528,6 +547,7 @@
       "name": "WAIT FOR ADMIN",
       "cost": 1,
       "loud": 0,
+      "net": "quiet",
       "needs": [
         "shell"
       ],
