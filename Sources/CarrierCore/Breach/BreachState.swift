@@ -20,11 +20,28 @@ public struct BreachState: Codable, Sendable, Equatable {
     public internal(set) var sysopPlan: BreachIntent?
     public internal(set) var sysopIn = 0
     public internal(set) var outcome: BreachOutcome?
+    /// The password meter: what is left of its strength, and what it
+    /// started at.
+    public internal(set) var password: Int
+    public let passwordMax: Int
+    /// A combo set up this turn.
+    public internal(set) var primed = false
+    /// PIVOT: the rest of this turn's programs make half the noise.
+    public internal(set) var halfLoud = false
+    /// Programs running in RAM.
+    public internal(set) var daemons: [BreachDaemon] = []
+    /// LOGIN came through people (PHISH, PASSWORD REUSE).
+    public internal(set) var socialLogin = false
     var rng: Xoshiro256StarStar
 
     public var isOver: Bool { outcome != nil }
 
-    init(seed: UInt64, server: BreachServer, known: [String], drawPile: [CardInstance], rng: Xoshiro256StarStar) {
+    init(
+        seed: UInt64, server: BreachServer, known: [String], drawPile: [CardInstance], password: Int,
+        rng: Xoshiro256StarStar
+    ) {
+        self.password = password
+        self.passwordMax = password
         self.seed = seed
         self.server = server
         self.known = known

@@ -40,6 +40,16 @@ package struct BreachScreen {
         let have = state.access.map { content.label(access: $0) }
         lines += Columns.wrap(
             "HAVE: " + (have.isEmpty ? "NOTHING YET" : have.joined(separator: ", ")), indent: "      ")
+        if !state.access.contains("login") {
+            let left = engine.passwordLeft(state).map { "\($0)/\(state.passwordMax)" } ?? "?? (POLICY UNKNOWN)"
+            lines.append("PASSWORD " + left + (state.primed ? "  SET UP" : ""))
+        } else if state.primed {
+            lines.append("SET UP: FIRE A PAYLOAD THIS TURN")
+        }
+        if !state.daemons.isEmpty {
+            let running = state.daemons.map { engine.content.card($0.cardID)?.name ?? $0.cardID }
+            lines += Columns.wrap("RUNNING: " + running.joined(separator: ", "), indent: "         ")
+        }
         let prize = engine.prize(of: state)
         let banked = state.banked.contains(prize?.depth ?? -1) ? " (BANKED)" : ""
         lines.append("J NOW: " + (prize.map { $0.name + banked } ?? "NOTHING"))

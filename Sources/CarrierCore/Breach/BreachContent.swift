@@ -19,6 +19,12 @@ public struct BreachContent: Codable, Sendable, Equatable {
     public var sysop: BreachSysop
     public var cards: [BreachCard]
     public var starterDeck: [String]
+    /// How many programs can run at once.
+    public var ram: Int
+    /// The password's strength, by policy.
+    public var password: BreachPassword
+    /// What the alarm at the end says about how you got in.
+    public var aftermath: BreachAftermath
 
     public func card(_ id: String) -> BreachCard? { cards.first { $0.id == id } }
     public func tag(_ id: String) -> BreachTag? { tags.first { $0.id == id } }
@@ -74,6 +80,23 @@ public struct BreachRole: Codable, Sendable, Equatable {
     public var oldKernelPercent: Int
     /// The sysop carries out its plan every this many turns.
     public var sysopEvery: Int
+    /// How many servers next to this one the player owns, in this
+    /// prototype a number per role. Later: the network map.
+    public var ownedNeighbours: BreachRange
+}
+
+/// How strong a password is: what the meter starts at.
+public struct BreachPassword: Codable, Sendable, Equatable {
+    public var weak: Int
+    public var strong: Int
+}
+
+/// How you got in changes what you leave with: a breach ended at or under
+/// `quietAlarm` left a backdoor; one at or over `loudAlarm` put the org on
+/// watch.
+public struct BreachAftermath: Codable, Sendable, Equatable {
+    public var quietAlarm: Int
+    public var loudAlarm: Int
 }
 
 public struct BreachRange: Codable, Sendable, Equatable {
@@ -114,6 +137,8 @@ public struct BreachIntent: Codable, Sendable, Equatable {
     /// A tag it changes on the server, into `to`.
     public var patches: String?
     public var to: String?
+    /// The password is changed: its meter goes back to full strength.
+    public var resetsPassword: Bool?
 
     public init(
         id: String, label: String, minDepth: Int, alarm: Int? = nil, removes: [String]? = nil,

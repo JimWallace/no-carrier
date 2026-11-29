@@ -19,6 +19,18 @@ public enum BreachEvent: Codable, Sendable, Equatable {
     case sysopPlans(String, inTurns: Int)
     /// The sysop acted: the access it took away, and the alarm now.
     case sysopActs(String, removed: [String], alarm: Int)
+    /// The password lost strength (`left` of `of`, nil while unknown).
+    case chipped(by: String, amount: Int, left: Int?)
+    case passwordCracked
+    case primed(card: String)
+    /// A program started running in RAM.
+    case installed(card: String)
+    /// A running program finished its wait and gave access.
+    /// A daemon finished: it gave `gained`, or, empty, its access was gone.
+    case daemonFired(card: String, gained: [String])
+    case pivoted
+    /// What how you got in left behind.
+    case aftermath([String])
     case ended(BreachOutcome, prize: String?)
     case rejected(BreachRejectReason)
 
@@ -42,6 +54,15 @@ public enum BreachEvent: Codable, Sendable, Equatable {
             removed.isEmpty
                 ? "SYSOP \(plan). ALARM \(alarm)"
                 : "SYSOP \(plan): LOST " + removed.joined(separator: ", ") + ". ALARM \(alarm)"
+        case .chipped(let by, let amount, let left):
+            "\(by): PASSWORD -\(amount)" + (left.map { ", \($0) LEFT" } ?? "")
+        case .passwordCracked: "PASSWORD CRACKED: LOGIN"
+        case .primed(let card): "\(card): SET UP. FIRE THIS TURN"
+        case .installed(let card): "\(card) RUNNING"
+        case .daemonFired(let card, let gained):
+            "\(card): " + (gained.isEmpty ? "ACCESS GONE, UNLOADED" : gained.joined(separator: ", "))
+        case .pivoted: "PIVOT: HALF NOISE THIS TURN"
+        case .aftermath(let lines): lines.joined(separator: ". ")
         case .ended(.rooted, let prize): "ROOT ACCESS. " + (prize ?? "")
         case .ended(.jackedOut, let prize): "JACKED OUT WITH " + (prize ?? "NOTHING")
         case .ended(.traced, let prize): "LINE TRACED. KEPT " + (prize ?? "NOTHING")

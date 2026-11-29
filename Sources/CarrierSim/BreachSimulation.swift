@@ -6,18 +6,21 @@ public struct BreachSimulation: Sendable {
     public let engine: BreachEngine
     public let roleID: String
     public let policy: BreachBot.Policy
+    /// Owned neighbours for every breach, instead of the role's roll.
+    public let owned: Int?
 
-    public init(content: BreachContent, roleID: String, policy: BreachBot.Policy) {
+    public init(content: BreachContent, roleID: String, policy: BreachBot.Policy, owned: Int? = nil) {
         engine = BreachEngine(content: content)
         self.roleID = roleID
         self.policy = policy
+        self.owned = owned
     }
 
     public func run(runs: Int, seed: UInt64) -> BreachReport {
         var report = BreachReport(runs: runs, depths: engine.content.maxDepth)
         let bot = BreachBot(engine: engine, policy: policy)
         for index in 0..<max(0, runs) {
-            var (state, _) = engine.start(seed: Seed.derive(seed, "breach/\(index)"), roleID: roleID)
+            var (state, _) = engine.start(seed: Seed.derive(seed, "breach/\(index)"), roleID: roleID, owned: owned)
             var steps = 0
             while !state.isOver && steps < 500 {
                 state = engine.apply(bot.next(state), to: state).0

@@ -12,9 +12,9 @@ struct BreachPlay {
 
     var content: BreachContent { engine.content }
 
-    init(content: BreachContent, seed: UInt64, roleID: String) {
+    init(content: BreachContent, seed: UInt64, roleID: String, owned: Int? = nil) {
         engine = BreachEngine(content: content)
-        let (state, events) = engine.start(seed: seed, roleID: roleID)
+        let (state, events) = engine.start(seed: seed, roleID: roleID, owned: owned)
         self.state = state
         log = events.map(\.line)
     }

@@ -52,7 +52,16 @@ public struct BreachBot: Sendable {
         if gamble, let scan = playable.first(where: { content.card(state.hand[$0].cardID)?.isReveal ?? false }) {
             return .play(handIndex: scan)
         }
-        let best = playable.filter { !(content.card(state.hand[$0].cardID)?.isReveal ?? false) }.max { left, right in
+        // PIVOT first when something loud is about to run.
+        if let pivot = playable.first(where: { content.card(state.hand[$0].cardID)?.isPivot ?? false }),
+            playable.contains(where: { (content.card(state.hand[$0].cardID)?.loud ?? 0) >= 2 })
+        {
+            return .play(handIndex: pivot)
+        }
+        let best = playable.filter { index in
+            guard let card = content.card(state.hand[index].cardID) else { return false }
+            return !card.isReveal && !card.isPivot && score(state.hand[index], in: state) > 0
+        }.max { left, right in
             score(state.hand[left], in: state) < score(state.hand[right], in: state)
         }
         if let best { return .play(handIndex: best) }
@@ -65,12 +74,12 @@ public struct BreachBot: Sendable {
         if let dead, engine.rejection(of: .drop(handIndex: dead), in: state) == nil {
             return .drop(handIndex: dead)
         }
-        // Nothing runs: cycle the program whose access is furthest off, so
-        // the next turn draws something that can.
+        // Nothing worth running: cycle the program whose access is furthest
+        // off, so the next turn draws something that can.
         let waiting = state.hand.indices.max { left, right in
             reach(state.hand[left]) < reach(state.hand[right])
         }
-        if playable.isEmpty, let waiting, engine.rejection(of: .drop(handIndex: waiting), in: state) == nil {
+        if best == nil, let waiting, engine.rejection(of: .drop(handIndex: waiting), in: state) == nil {
             return .drop(handIndex: waiting)
         }
         return .endTurn
@@ -83,10 +92,27 @@ public struct BreachBot: Sendable {
         return card.needed.compactMap { engine.content.accessDefinition($0)?.depth }.max() ?? 0
     }
 
-    /// Deeper access first; among equals, the quieter.
+    /// What running a program is worth now: deeper access first; a chip by
+    /// how much of the password it takes; a setup only with its payload in
+    /// hand and the energy for both; quieter breaks ties.
     private func score(_ instance: CardInstance, in state: BreachState) -> Int {
-        guard let card = engine.content.card(instance.cardID) else { return 0 }
-        let depth = card.given.compactMap { engine.content.accessDefinition($0)?.depth }.max() ?? 0
+        let content = engine.content
+        guard let card = content.card(instance.cardID) else { return 0 }
+        if card.isPrimer {
+            let payload = state.hand.contains { content.card($0.cardID)?.needsPrimed ?? false }
+            let payloadCost =
+                state.hand.compactMap { content.card($0.cardID) }.first { $0.needsPrimed ?? false }?.cost ?? 0
+            return payload && state.energy >= card.cost + payloadCost ? 290 - card.loud : 0
+        }
+        if let daemon = card.daemon {
+            return daemon.afterTurns != nil ? 310 : 130
+        }
+        if card.chips {
+            let chip = (card.chip ?? 0) + (card.chipPerOwned ?? 0) * state.server.ownedNeighbours
+            return chip >= state.password ? 200 - card.loud : 120 + chip - card.loud * 2
+        }
+        let depth =
+            (card.given + (card.daemon?.gives ?? [])).compactMap { content.accessDefinition($0)?.depth }.max() ?? 0
         return depth * 100 - card.loud
     }
 }

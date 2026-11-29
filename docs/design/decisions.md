@@ -957,3 +957,24 @@ password won rather than guessed, and a choice of when to stop
 - **Not yet:** a run of breaches with rewards, keyword tooltips on breach
   cards, the MCP tools.
 
+## Addendum 04 v2 — Tools per stage (2026-11-29, the maintainer's direction)
+
+The maintainer asked that different tools help at different stages, that
+different approaches succeed in different ways, and that some depend on
+owned neighbours (addendum 04, §5 and §6).
+
+- **CREDENTIALS is a password meter** sized by the hidden policy (weak 6,
+  strong 18), chipped by programs; PHISH and PASSWORD REUSE skip it.
+- **SHELL is a combo:** OVERFLOW sets up, PAYLOAD pays off in the same turn.
+- **ROOT comes from properties, trust or waiting.** SHADOW DUMP, PASS THE
+  HASH and REMOTE LOGIN are gone.
+- **Daemons stay in RAM** (2 slots, `ram`), not in the discard.
+- **Owned neighbours are a number per server** (the role's range, or
+  `--owned`), not a network map. The maintainer said yes to "owned
+  neighbours"; the number was the proposal's lighter option.
+- **The approach decides the aftermath** (quiet under 35 alarm, loud at 70,
+  social): the overlay says it; nothing reads it until runs.
+- **ROTATES PASSWORDS refills the meter.** Without it, any chip re-cracked
+  the password at once.
+- **Jacking out keeps a banked prize** even after the access is lost.
+

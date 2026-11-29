@@ -10,7 +10,9 @@ enum BreachAnimator {
     typealias Stage = CrackAnimator.Stage
 
     /// Hides what the events will reveal, before the first frame shows it.
-    static func prepare(_ events: [BreachEvent], refs: BreachView.Refs, play: BreachPlay, previousAlarm: Int) {
+    static func prepare(
+        _ events: [BreachEvent], refs: BreachView.Refs, play: BreachPlay, previousAlarm: Int, previousPassword: Int
+    ) {
         var gained: [String] = []
         var depths: [Int] = []
         var noisy = false
@@ -21,6 +23,7 @@ enum BreachAnimator {
                 noisy = true
             case .reachedDepth(let depth, _): depths.append(depth)
             case .fizzled, .sysopActs: noisy = true
+            case .chipped: refs.password.value = Double(previousPassword)
             default: break
             }
         }
@@ -42,10 +45,20 @@ enum BreachAnimator {
         }
     }
 
+    /// Slides the password meter down to `value`, starting at `time`.
+    private static func slide(_ bar: ProgressBar, to value: Int, at time: Double) {
+        let tween = bar.createTween()
+        _ = tween.tweenInterval(time: time)
+        _ = tween.tweenProperty(object: bar, property: "value", finalVal: Double(value).toVariant(), duration: 0.35)
+            .setTrans(.cubic).setEase(.out)
+    }
+
     static func run(
-        _ events: [BreachEvent], refs: BreachView.Refs, play: BreachPlay, stage: Stage, previousAlarm: Int,
-        done: @escaping () -> Void
+        _ events: [BreachEvent], refs: BreachView.Refs, play: BreachPlay, stage: Stage,
+        previous: (alarm: Int, password: Int), done: @escaping () -> Void
     ) {
+        let previousAlarm = previous.alarm
+        var password = previous.password
         let max = play.content.alarm.max
         var alarm = previousAlarm
         var time = 0.05
@@ -103,6 +116,30 @@ enum BreachAnimator {
                 banner("JACKED OUT\n" + (prize ?? "NOTHING"), Phosphor.bright, size: 60, hold: 1.0)
             case .ended(.traced, _):
                 time = CrackAnimator.traced(stage: stage, at: time)
+            case .chipped(let by, let amount, _):
+                password = Swift.max(0, password - amount)
+                slide(refs.password, to: password, at: time)
+                CrackAnimator.flashTile(refs.password, color: Phosphor.amber, at: time)
+                banner("\(by): PASSWORD -\(amount)", Phosphor.amber, size: 40, hold: 0.25)
+            case .passwordCracked:
+                CrackAnimator.shake(stage, amplitude: 6, at: time, duration: 0.2)
+                banner("PASSWORD CRACKED", Phosphor.bright, size: 60, hold: 0.45)
+            case .primed(let card):
+                banner("\(card): SET UP", Phosphor.bright, size: 44, hold: 0.25)
+            case .installed(let card):
+                CrackAnimator.blink(refs.running, at: time, times: 2)
+                banner("\(card) RUNNING", Phosphor.green, size: 44, hold: 0.25)
+            case .daemonFired(let card, let gained):
+                CrackAnimator.blink(refs.running, at: time, times: 2)
+                banner(
+                    "\(card): " + (gained.isEmpty ? "UNLOADED" : gained.joined(separator: ", ")), Phosphor.bright,
+                    size: 48, hold: 0.4)
+            case .pivoted:
+                banner("PIVOT: HALF NOISE", Phosphor.green, size: 44, hold: 0.25)
+            case .aftermath(let lines):
+                for line in lines {
+                    banner(line, line.hasPrefix("LOUD") ? Phosphor.red : Phosphor.amber, size: 40, hold: 0.6)
+                }
             case .drew:
                 for (index, card) in refs.hand.enumerated() {
                     CrackAnimator.fadeIn(card, at: time + Double(index) * 0.06, scale: 0.85)

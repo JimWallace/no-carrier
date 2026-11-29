@@ -28,6 +28,9 @@ public enum BreachRejectReason: String, Codable, Sendable, Equatable {
     case missingAccess
     case wrongSystem
     case nothingToGain
+    case needsOwned
+    case needsSetup
+    case ramFull
 
     public var label: String {
         switch self {
@@ -37,6 +40,9 @@ public enum BreachRejectReason: String, Codable, Sendable, Equatable {
         case .missingAccess: "MISSING ACCESS"
         case .wrongSystem: "WRONG SYSTEM"
         case .nothingToGain: "NOTHING TO GAIN"
+        case .needsOwned: "NEEDS AN OWNED NEIGHBOUR"
+        case .needsSetup: "NEEDS A SETUP THIS TURN"
+        case .ramFull: "RAM FULL"
         }
     }
 }

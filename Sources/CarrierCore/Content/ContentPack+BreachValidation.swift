@@ -28,9 +28,13 @@ extension ContentPack {
             let field = "breach.cards.\(card.id)"
             check(card.needed + card.given, in: access, field: field)
             check(card.neededTags + card.oneOfTags, in: tags, field: field)
-            if card.given.isEmpty && !card.isReveal {
-                errors.append(.invalidValue(field: field, reason: "a program must give access or reveal"))
+            let acts =
+                !card.given.isEmpty || card.isReveal || card.chips || card.isPrimer || card.isPivot
+                || card.daemon != nil
+            if !acts {
+                errors.append(.invalidValue(field: field, reason: "a program must do something"))
             }
+            check(card.daemon?.gives ?? [], in: access, field: field)
             if engine.rules(card).split(separator: " ").count > 10 {
                 errors.append(.invalidValue(field: field, reason: "its text is over ten words"))
             }
@@ -44,12 +48,33 @@ extension ContentPack {
         }
         if breach.prizes.isEmpty { errors.append(.emptyList(field: "breach.prizes")) }
         if breach.starterDeck.isEmpty { errors.append(.emptyList(field: "breach.starterDeck")) }
-        if breach.energy < 1 || breach.handSize < 1 || breach.dropCost < 0 || breach.loudAlarm < 0 {
-            errors.append(.invalidValue(field: "breach", reason: "energy and handSize at least 1, costs not negative"))
-        }
-        for role in breach.roles where role.osFamilies.isEmpty || role.services.min > role.services.max {
+        if breach.energy < 1 || breach.handSize < 1 || breach.ram < 1 || breach.dropCost < 0 || breach.loudAlarm < 0
+            || breach.password.weak < 1 || breach.password.strong < 1
+        {
             errors.append(
-                .invalidValue(field: "breach.roles.\(role.id)", reason: "needs an OS and services min <= max"))
+                .invalidValue(
+                    field: "breach", reason: "energy, handSize, ram and passwords at least 1, costs not negative"))
+        }
+        if breach.aftermath.quietAlarm > breach.aftermath.loudAlarm {
+            errors.append(.invalidValue(field: "breach.aftermath", reason: "quietAlarm <= loudAlarm"))
+        }
+        for role in breach.roles
+        where role.osFamilies.isEmpty || role.services.min > role.services.max
+            || role.ownedNeighbours.min < 0 || role.ownedNeighbours.min > role.ownedNeighbours.max
+        {
+            errors.append(
+                .invalidValue(
+                    field: "breach.roles.\(role.id)", reason: "needs an OS, services and neighbours min <= max"))
+        }
+        let mostOwned = breach.roles.map(\.ownedNeighbours.max).max() ?? 0
+        for card in breach.cards {
+            if card.neededOwned > mostOwned {
+                errors.append(
+                    .invalidValue(field: "breach.cards.\(card.id)", reason: "needs more neighbours than any role"))
+            }
+            if let daemon = card.daemon, (daemon.chipPerTurn ?? 1) < 1 || (daemon.afterTurns ?? 1) < 1 {
+                errors.append(.invalidValue(field: "breach.cards.\(card.id)", reason: "a daemon acts at least 1"))
+            }
         }
         // The sysop needs a move for a breach with no access yet.
         if !breach.sysop.intents.contains(where: { $0.minDepth == 0 }) {

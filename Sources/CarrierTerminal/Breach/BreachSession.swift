@@ -6,9 +6,9 @@ package struct BreachSession {
     package private(set) var state: BreachState
     package private(set) var log: [String] = []
 
-    package init(engine: BreachEngine, seed: UInt64, roleID: String) {
+    package init(engine: BreachEngine, seed: UInt64, roleID: String, owned: Int? = nil) {
         self.engine = engine
-        let (state, events) = engine.start(seed: seed, roleID: roleID)
+        let (state, events) = engine.start(seed: seed, roleID: roleID, owned: owned)
         self.state = state
         append(events)
     }

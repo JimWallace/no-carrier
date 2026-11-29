@@ -134,7 +134,11 @@
       },
       "weakPolicyPercent": 80,
       "oldKernelPercent": 80,
-      "sysopEvery": 2
+      "sysopEvery": 2,
+      "ownedNeighbours": {
+        "min": 0,
+        "max": 1
+      }
     },
     {
       "id": "corporate",
@@ -151,7 +155,11 @@
       },
       "weakPolicyPercent": 50,
       "oldKernelPercent": 50,
-      "sysopEvery": 1
+      "sysopEvery": 1,
+      "ownedNeighbours": {
+        "min": 0,
+        "max": 2
+      }
     },
     {
       "id": "root",
@@ -166,7 +174,11 @@
       },
       "weakPolicyPercent": 25,
       "oldKernelPercent": 25,
-      "sysopEvery": 1
+      "sysopEvery": 1,
+      "ownedNeighbours": {
+        "min": 1,
+        "max": 2
+      }
     }
   ],
   "access": [
@@ -255,7 +267,8 @@
         "minDepth": 2,
         "removes": [
           "login"
-        ]
+        ],
+        "resetsPassword": true
       },
       {
         "id": "kick",
@@ -334,39 +347,31 @@
       ]
     },
     {
-      "id": "shadow-dump",
-      "name": "SHADOW DUMP",
+      "id": "brute-force",
+      "name": "BRUTE FORCE",
       "cost": 1,
-      "loud": 1,
+      "loud": 2,
       "needs": [
-        "files"
+        "foothold"
       ],
-      "anyTags": [
-        "os:linnet",
-        "os:lunaris"
-      ],
-      "gives": [
-        "hashes"
-      ]
+      "chip": 3
     },
     {
       "id": "dictionary",
       "name": "DICTIONARY",
       "cost": 1,
-      "loud": 2,
+      "loud": 1,
       "needs": [
-        "hashes"
+        "foothold"
       ],
       "needsTags": [
         "policy:weak"
       ],
-      "gives": [
-        "login"
-      ]
+      "chip": 10
     },
     {
-      "id": "pass-the-hash",
-      "name": "PASS THE HASH",
+      "id": "rainbow-table",
+      "name": "RAINBOW TABLE",
       "cost": 1,
       "loud": 1,
       "needs": [
@@ -375,9 +380,30 @@
       "needsTags": [
         "hash:lm"
       ],
-      "gives": [
-        "login"
-      ]
+      "chip": 8
+    },
+    {
+      "id": "keylogger",
+      "name": "KEYLOGGER",
+      "cost": 2,
+      "loud": 0,
+      "needs": [
+        "foothold"
+      ],
+      "daemon": {
+        "chipPerTurn": 2
+      }
+    },
+    {
+      "id": "botnet",
+      "name": "BOTNET",
+      "cost": 1,
+      "loud": 1,
+      "needs": [
+        "foothold"
+      ],
+      "needsOwned": 1,
+      "chipPerOwned": 3
     },
     {
       "id": "phish",
@@ -389,19 +415,53 @@
       ],
       "gives": [
         "login"
-      ]
+      ],
+      "social": true
     },
     {
-      "id": "remote-login",
-      "name": "REMOTE LOGIN",
+      "id": "password-reuse",
+      "name": "PASSWORD REUSE",
+      "cost": 1,
+      "loud": 0,
+      "needs": [
+        "foothold"
+      ],
+      "needsOwned": 1,
+      "gives": [
+        "login"
+      ],
+      "social": true
+    },
+    {
+      "id": "overflow",
+      "name": "OVERFLOW",
       "cost": 1,
       "loud": 1,
       "needs": [
         "login"
       ],
+      "primes": true
+    },
+    {
+      "id": "payload",
+      "name": "PAYLOAD",
+      "cost": 1,
+      "loud": 1,
+      "needs": [
+        "login"
+      ],
+      "needsPrimed": true,
       "gives": [
         "shell"
       ]
+    },
+    {
+      "id": "pivot",
+      "name": "PIVOT",
+      "cost": 0,
+      "loud": 0,
+      "needsOwned": 1,
+      "halvesLoud": true
     },
     {
       "id": "sudo-misuse",
@@ -449,6 +509,34 @@
       "gives": [
         "root"
       ]
+    },
+    {
+      "id": "trust-hop",
+      "name": "TRUST HOP",
+      "cost": 1,
+      "loud": 0,
+      "needs": [
+        "shell"
+      ],
+      "needsOwned": 1,
+      "gives": [
+        "root"
+      ]
+    },
+    {
+      "id": "wait-for-admin",
+      "name": "WAIT FOR ADMIN",
+      "cost": 1,
+      "loud": 0,
+      "needs": [
+        "shell"
+      ],
+      "daemon": {
+        "afterTurns": 3,
+        "gives": [
+          "root"
+        ]
+      }
     }
   ],
   "starterDeck": [
@@ -457,15 +545,33 @@
     "smb-null",
     "telnet",
     "web-shell",
-    "shadow-dump",
+    "brute-force",
+    "brute-force",
     "dictionary",
-    "pass-the-hash",
+    "rainbow-table",
     "phish",
-    "remote-login",
-    "remote-login",
+    "password-reuse",
+    "overflow",
+    "overflow",
+    "payload",
+    "payload",
     "sudo-misuse",
     "kernel-exploit",
-    "token-forge"
+    "token-forge",
+    "trust-hop",
+    "wait-for-admin",
+    "keylogger",
+    "botnet",
+    "pivot"
   ],
-  "loudAlarm": 7
+  "loudAlarm": 7,
+  "ram": 2,
+  "password": {
+    "weak": 6,
+    "strong": 18
+  },
+  "aftermath": {
+    "quietAlarm": 35,
+    "loudAlarm": 70
+  }
 }

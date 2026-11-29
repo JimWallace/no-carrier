@@ -17,6 +17,10 @@ enum BreachOverlay {
         if let prize {
             box.addChild(node: Phosphor.label(prize.text, color: Phosphor.green))
         }
+        for line in play.engine.aftermath(of: play.state) {
+            box.addChild(
+                node: Phosphor.label(line, color: line.hasPrefix("LOUD") ? Phosphor.red : Phosphor.amber, size: 18))
+        }
         box.addChild(node: Phosphor.label("TURNS \(play.state.turn)  ALARM \(play.state.alarm)", color: Phosphor.dim))
         box.addChild(node: Phosphor.label("SEED \(Seed.display(play.state.seed))", color: Phosphor.dim))
         box.addChild(node: Phosphor.button("NEW BREACH", action: again))

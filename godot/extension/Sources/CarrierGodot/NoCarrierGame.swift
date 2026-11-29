@@ -30,6 +30,7 @@ final class NoCarrierGame: Control {
     private var crack: CrackPlay?
     private var breach: BreachPlay?
     private var breachRole = "corporate"
+    private var breachOwned: Int?
     private var crackServer: String?
     /// The page inside the screen, which a shake moves; the background
     /// behind it stays, so the window's edge never shows.
@@ -76,6 +77,7 @@ final class NoCarrierGame: Control {
         liveGap = options.liveGap ?? liveGap
         if options.mode == "breach" {
             breachRole = options.role ?? breachRole
+            breachOwned = options.owned
             newBreach(seed: options.seed)
             liveInputs = LaunchOptions.parseBreachLive(options.live ?? "").map { .breach($0) }
             liveMode = !liveInputs.isEmpty
@@ -288,7 +290,7 @@ final class NoCarrierGame: Control {
             return
         }
         let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
-        breach = BreachPlay(content: content, seed: seed, roleID: breachRole)
+        breach = BreachPlay(content: content, seed: seed, roleID: breachRole, owned: breachOwned)
     }
 
     private func handle(_ input: BreachView.Input) {
@@ -301,12 +303,16 @@ final class NoCarrierGame: Control {
         }
         guard let after = breach else { return }
         let acted = after.log.count != before.log.count
-        redrawBreach(after, events: acted ? after.lastEvents : [], previousAlarm: before.state.alarm)
+        redrawBreach(
+            after, events: acted ? after.lastEvents : [],
+            previous: (before.state.alarm, before.state.password))
     }
 
     /// Draws the breach; with `events`, plays them out first, and the end
     /// dialog comes after.
-    private func redrawBreach(_ play: BreachPlay, events: [BreachEvent] = [], previousAlarm: Int = 0) {
+    private func redrawBreach(
+        _ play: BreachPlay, events: [BreachEvent] = [], previous: (alarm: Int, password: Int) = (0, 0)
+    ) {
         let input: (BreachView.Input) -> Void = { [weak self] input in self?.handle(input) }
         let (board, refs) = BreachView.make(play, input: input)
         if play.state.isOver && events.isEmpty {
@@ -335,9 +341,10 @@ final class NoCarrierGame: Control {
             return
         }
         animating = true
-        BreachAnimator.prepare(events, refs: refs, play: play, previousAlarm: previousAlarm)
+        BreachAnimator.prepare(
+            events, refs: refs, play: play, previousAlarm: previous.alarm, previousPassword: previous.password)
         pendingAnimation = { [weak self] in
-            BreachAnimator.run(events, refs: refs, play: play, stage: stage, previousAlarm: previousAlarm) {
+            BreachAnimator.run(events, refs: refs, play: play, stage: stage, previous: previous) {
                 guard let self else { return }
                 self.animating = false
                 pressure()
@@ -451,6 +458,8 @@ struct LaunchOptions {
     var live: String?
     /// `--role` for a breach: kiosk, corporate or root.
     var role: String?
+    /// `--owned` for a breach: the owned neighbours, instead of the roll.
+    var owned: Int?
     var liveGap: Double?
     var server: String?
 
@@ -471,6 +480,7 @@ struct LaunchOptions {
                     GD.printErr("NO CARRIER: --mode \(value) is not breach, crack or contract; playing breach")
                 }
             case "--role": role = rest.popFirst()
+            case "--owned": owned = rest.popFirst().flatMap { Int($0) }
             case "--server": server = rest.popFirst()
             case "--crack-actions": crackActions = rest.popFirst().map(Self.parseCrack) ?? []
             case "--live": live = rest.popFirst()

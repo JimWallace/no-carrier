@@ -25,6 +25,9 @@ enum BreachView {
         var jackOut = Button()
         var log = Control()
         var hand: [Control] = []
+        var password = ProgressBar()
+        var passwordLabel = Label()
+        var running = Control()
     }
 
     static func make(_ play: BreachPlay, input: @escaping (Input) -> Void) -> (view: Control, refs: Refs) {
@@ -109,6 +112,22 @@ enum BreachView {
         let sysopPanel = Phosphor.panel(sysop)
         refs.sysop = sysopPanel
         column.addChild(node: sysopPanel)
+
+        let running = Phosphor.vbox(separation: 4)
+        running.addChild(
+            node: Phosphor.label(
+                "RUNNING  \(state.daemons.count)/\(play.content.ram) RAM", color: Phosphor.bright, size: 18))
+        if state.daemons.isEmpty {
+            running.addChild(node: Phosphor.label("NOTHING", color: Phosphor.dim))
+        }
+        for daemon in state.daemons {
+            let name = play.content.card(daemon.cardID)?.name ?? daemon.cardID
+            let wait = daemon.turnsLeft.map { "  \($0) TURNS" } ?? ""
+            running.addChild(node: Phosphor.label(name + wait, color: Phosphor.green))
+        }
+        let runningPanel = Phosphor.panel(running)
+        refs.running = runningPanel
+        column.addChild(node: runningPanel)
         column.addChild(node: Phosphor.spacer())
         let note = Phosphor.label("DEEPER ACCESS WAKES THE SYSOP.", color: Phosphor.dim, size: 12)
         note.autowrapMode = .wordSmart
@@ -177,6 +196,7 @@ enum BreachView {
             stages.addChild(node: panel)
         }
         column.addChild(node: stages)
+        column.addChild(node: passwordMeter(play, refs: refs))
 
         let prize = play.engine.prize(of: state)
         let jack = Phosphor.button(prize.map { "JACK OUT WITH \($0.name)" } ?? "JACK OUT EMPTY-HANDED") {
@@ -226,6 +246,35 @@ enum BreachView {
         drop.tooltipText = "THEN CLICK A CARD TO DROP IT."
         buttons.addChild(node: drop)
         row.addChild(node: buttons)
+        return row
+    }
+
+    /// The CREDENTIALS stage's lock: the password meter, shown in full once
+    /// the policy is known; and whether a combo is set up.
+    private static func passwordMeter(_ play: BreachPlay, refs: Refs) -> Control {
+        let state = play.state
+        let row = Phosphor.hbox(separation: 10)
+        row.alignment = .center
+        let cracked = state.access.contains("login")
+        row.addChild(node: Phosphor.label("PASSWORD", color: cracked ? Phosphor.dim : Phosphor.bright, size: 18))
+        let bar = ProgressBar()
+        bar.maxValue = Double(max(state.passwordMax, 1))
+        bar.value = Double(cracked ? 0 : state.password)
+        bar.showPercentage = false
+        bar.customMinimumSize = Vector2(x: 300, y: 20)
+        bar.sizeFlagsVertical = .shrinkCenter
+        bar.addThemeStyleboxOverride(name: "fill", stylebox: Phosphor.box(fill: Phosphor.amber, border: Phosphor.amber))
+        row.addChild(node: bar)
+        let left = play.engine.passwordLeft(state)
+        let text = cracked ? "CRACKED" : (left.map { "\($0)/\(state.passwordMax)" } ?? "?? POLICY UNKNOWN")
+        let label = Phosphor.label(text, color: cracked ? Phosphor.bright : Phosphor.amber, size: 16)
+        row.addChild(node: label)
+        if left == nil && !cracked { bar.modulate = Color(r: 1, g: 1, b: 1, a: 0.35) }
+        if state.primed {
+            row.addChild(node: Phosphor.label("SET UP: FIRE A PAYLOAD", color: Phosphor.bright, size: 16))
+        }
+        refs.password = bar
+        refs.passwordLabel = label
         return row
     }
 }
