@@ -998,3 +998,16 @@ Addendum 04, §12.
   by the frontend (`BreachRigGenerator` in `CarrierGen`), because
   `CarrierCore` cannot read the org and OS tables of the contract content.
 
+## Sound and music (2026-11-29, the maintainer's answers)
+
+- **The rule against sound before the MVP playtest is lifted,** and so is
+  the one against a CRT shader (the scan-line overlay). Steam still waits.
+- **A full game soundtrack, everywhere:** the breach, the crack, the map
+  and the fight, and the menus.
+- **More ambient than clubby,** with room to lift the tempo as the alarm
+  rises.
+- **The music follows the player's rig, not each server,** so a run keeps
+  one sound until the rig changes. It may become a fixed set of tracks
+  later rather than strictly procedural.
+- **The music never draws from the game's PRNG** and no rule reads it.
+

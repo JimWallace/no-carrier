@@ -261,8 +261,8 @@ questions.
   or `CarrierGen`.
 - Do not draw a random number from anything but the state's PRNG.
 - Do not write a tuning number or a card stat in Swift.
-- Do not start on sound, a CRT shader or Steam before the MVP has been
-  playtested.
+- Do not start on Steam before the MVP has been playtested. (Sound and the
+  scan-line overlay are lifted: the maintainer's decision, 2026-11-29.)
 - Do not use a real product, OS, CPU or company name in content.
 - Do not add an environment variable.
 - Do not use `@unchecked Sendable`.
