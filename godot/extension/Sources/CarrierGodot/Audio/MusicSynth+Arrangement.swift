@@ -1,4 +1,5 @@
 import CarrierCore
+import CarrierMusic
 import Foundation
 
 /// The arrangement: which layers play on each 16th, and how. The numbers
@@ -10,6 +11,11 @@ extension MusicSynth {
 
     func sequence(step: Int) {
         let stressPercent = Int(stress)
+        let beat = layer(arrangement.beatDepth)
+        // The phrase only shapes the track once the beat plays: a breakdown
+        // drops the drums, the hats and the bass, and leaves the arpeggio,
+        // the pads and the drone, so the drop lands.
+        let resting = beat > 0.01 && (section == .breakdown || section == .build)
         let driving = stressPercent >= arrangement.drivingFrom
         let arp = layer(arrangement.arpDepth)
         if arp > 0.01 {
@@ -17,14 +23,84 @@ extension MusicSynth {
             if step.isMultiple(of: 4) && stressPercent < arrangement.drivingFrom { tick(step: step, gain: arp) }
         }
         let bass = layer(arrangement.bassDepth)
-        if bass > 0.01 {
+        if bass > 0.01 && !resting {
             self.bass(step: step, gain: bass, driving: driving)
             hats(step: step, gain: bass, driving: driving)
         }
-        let beat = layer(arrangement.beatDepth)
-        if beat > 0.01 { drums(step: step, gain: beat) }
+        if beat > 0.01 {
+            switch section {
+            case .groove: drums(step: step, gain: beat)
+            case .drop:
+                if step == 0 { drop(gain: beat) }
+                drums(step: step, gain: beat)
+            case .breakdown: break
+            case .build: build(step: step, gain: beat)
+            }
+        }
         if stressPercent >= arrangement.pulseFrom && (step == 0 || step == 8) { pulse() }
         glitches(step: step)
+    }
+
+    /// The drop: a crash and a low brass swell under the first kick.
+    private func drop(gain: Float) {
+        var crash = voice(.noise, 1, amplitude: 0.09 * gain, decay: 1.4, gate: 0.01)
+        crash.filter = SynthFilter(kind: .highPass)
+        crash.cutoff = 4200
+        crash.cutoffTarget = 4200
+        crash.resonance = 0.7
+        crash.space = 0.55
+        add(crash)
+        swell(gain: gain)
+    }
+
+    /// The swell: the root, fifth and octave on detuned saws, low and dark,
+    /// its filter opening over a bar and closing as it fades.
+    func swell(gain: Float) {
+        let bar = stepSeconds * Float(MusicScore.steps)
+        let root = score.root + 12 + (chord.first ?? 0)
+        for (index, offset) in [0, 7, 12].enumerated() {
+            for side: Float in [-1, 1] {
+                var brass = voice(
+                    .saw, SynthDSP.frequency(root + offset), amplitude: 0.055 * gain, attack: 0.12, decay: 1.2,
+                    sustain: 0.7, release: 1.4, gate: bar * 1.2)
+                brass.second = 1 + 0.004 * side * Float(1 + index)
+                brass.pan = 0.4 * side
+                brass.space = 0.45
+                brass.cutoff = 180
+                brass.cutoffTarget = 1400 + 900 * tension
+                brass.cutoffGlide = SynthDSP.decay(bar * 0.35, rate: rate)
+                brass.resonance = 1.1
+                brass.drive = 1.6
+                brass.ducks = true
+                add(brass)
+            }
+        }
+    }
+
+    /// The build: a snare roll that thickens over the bar (8ths, then 16ths)
+    /// and rises in pitch and level, with noise sweeping up behind it.
+    private func build(step: Int, gain: Float) {
+        let rise = Float(step + 1) / Float(MusicScore.steps)
+        if step == 0 {
+            var sweep = voice(
+                .noise, 1, amplitude: 0.05 * gain, attack: stepSeconds * 14, decay: 0.1, sustain: 1, release: 0.05,
+                gate: stepSeconds * Float(MusicScore.steps))
+            sweep.filter = SynthFilter(kind: .bandPass)
+            sweep.cutoff = 400
+            sweep.cutoffTarget = 7000
+            sweep.cutoffGlide = SynthDSP.decay(stepSeconds * 7, rate: rate)
+            sweep.resonance = 2.5
+            sweep.space = 0.5
+            add(sweep)
+        }
+        guard step >= 8 || step.isMultiple(of: 2) else { return }
+        var roll = voice(.noise, 1, amplitude: (0.06 + 0.16 * rise) * gain, decay: 0.07, gate: 0.005)
+        roll.filter = SynthFilter(kind: .bandPass)
+        roll.cutoff = 1400 + 1600 * rise
+        roll.cutoffTarget = roll.cutoff
+        roll.resonance = 0.8
+        roll.space = 0.35
+        add(roll)
     }
 
     /// The pad: each chord tone twice, detuned apart left and right, with
@@ -45,6 +121,7 @@ extension MusicSynth {
                 pad.cutoffTarget = cutoff
                 pad.cutoffGlide = SynthDSP.decay(length * 0.4, rate: rate)
                 pad.resonance = 0.9
+                pad.ducks = true
                 add(pad)
             }
         }
@@ -73,6 +150,7 @@ extension MusicSynth {
             arp.resonance = 2.2
             arp.pan = step % 4 < 2 ? -0.35 : 0.35
             arp.space = 0.6
+            arp.ducks = true
             arp.delay = Int(Float(hit) * length * rate)
             add(arp)
         }
@@ -101,6 +179,7 @@ extension MusicSynth {
             bass.sweep = 1
             bass.sweepDecay = SynthDSP.decay(0.12, rate: rate)
             bass.resonance = 1.2
+            bass.ducks = true
             add(bass)
             return
         }
@@ -123,6 +202,7 @@ extension MusicSynth {
         bass.sweepDecay = SynthDSP.decay(0.06, rate: rate)
         bass.resonance = 2 + 2.5 * tension
         bass.drive = 1.5 + 2.5 * tension
+        bass.ducks = true
         add(bass)
     }
 
@@ -155,7 +235,7 @@ extension MusicSynth {
             : (stressPercent >= 40 ? [0, 3, 8, 11] : [0, 3])
         if kicks.contains(step) {
             let soft = !floor && step % 8 == 3
-            let level: Float = floor ? 0.34 : (soft ? 0.14 : 0.22)
+            let level: Float = floor ? 0.4 : (soft ? 0.14 : 0.24)
             kick(amplitude: level * gain)
         }
         if stressPercent >= arrangement.backbeatFrom && (floor ? step % 8 == 4 : step == 8) {
@@ -180,6 +260,9 @@ extension MusicSynth {
         kick.frequencyGlide = SynthDSP.decay(0.03, rate: rate)
         kick.drive = 1.8
         add(kick)
+        // The sidechain: everything held ducks under the kick, more when it
+        // hits harder.
+        duck(min(0.75, amplitude * 2.2))
     }
 
     private func snare(gain: Float) {

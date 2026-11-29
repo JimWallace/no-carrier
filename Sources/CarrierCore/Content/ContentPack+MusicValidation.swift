@@ -41,6 +41,16 @@ extension ContentPack {
             errors.append(.invalidValue(field: "music.tempo.stressBoostPercent", reason: "0 to 100"))
         }
         errors += validateArrangement(music.arrangement)
+        let phrasing = music.phrasing
+        if phrasing.bars < 2 || phrasing.breakdownBars < 0 || phrasing.breakdownBars >= phrasing.bars
+            || phrasing.buildBars < 0 || phrasing.buildBars > phrasing.breakdownBars
+            || !(0...101).contains(phrasing.breakdownsBelow)
+        {
+            errors.append(
+                .invalidValue(
+                    field: "music.phrasing",
+                    reason: "2 or more bars, a shorter breakdown, a build within it, stress 0 to 101"))
+        }
         for track in music.tracks {
             errors += validateTrack(track)
         }

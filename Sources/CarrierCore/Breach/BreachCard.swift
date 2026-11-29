@@ -34,6 +34,8 @@ public struct BreachCard: Codable, Sendable, Equatable {
     public var social: Bool?
     /// It keeps running in RAM after it is played.
     public var daemon: BreachDaemonSpec?
+    /// How it looks on the wire in a frontend. No rule reads it.
+    public var net: BreachNetPattern?
 
     public var needed: [String] { needs ?? [] }
     public var neededTags: [String] { needsTags ?? [] }

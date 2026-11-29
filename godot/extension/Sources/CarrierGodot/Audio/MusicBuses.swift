@@ -12,11 +12,14 @@ final class MusicBuses {
     init() {
         let music = Self.bus(named: Self.dryName, send: "Master")
         if AudioServer.getBusEffectCount(busIdx: music) == 0 {
+            // The synth leaves headroom for stingers: the limiter lifts it 3 dB
+            // and holds the peaks at -1 dB. The lift is the limiter's pre-gain,
+            // not the bus volume, because Godot applies a bus's volume after its
+            // effects, which pushed the limited peaks back over 0 dB.
             let limiter = AudioEffectHardLimiter()
+            limiter.preGainDb = 3
             limiter.ceilingDb = -1
             AudioServer.addBusEffect(busIdx: music, effect: limiter)
-            // The synth leaves headroom for stingers; the limiter catches the rest.
-            AudioServer.setBusVolumeDb(busIdx: music, volumeDb: 3)
         }
         let space = Self.bus(named: Self.spaceName, send: Self.dryName)
         if AudioServer.getBusEffectCount(busIdx: space) == 0 {

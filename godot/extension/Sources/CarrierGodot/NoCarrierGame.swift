@@ -102,6 +102,10 @@ final class NoCarrierGame: Control {
             breachRole = options.role ?? breachRole
             breachOwned = options.owned
             newBreach(seed: options.seed)
+            if let gallery = options.gallery, let breach {
+                replace(with: Gallery.makeBreach(gallery, play: breach))
+                return
+            }
             liveInputs = LaunchOptions.parseBreachLive(options.live ?? "").map { .breach($0) }
             liveMode = !liveInputs.isEmpty
             redraw()
