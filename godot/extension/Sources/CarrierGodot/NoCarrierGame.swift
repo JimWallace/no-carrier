@@ -135,6 +135,8 @@ final class NoCarrierGame: Control {
         objectiveID = options.objective
         newContract(seed: options.seed)
         for action in options.actions { session?.send(action) }
+        liveInputs = LaunchOptions.parse(options.live ?? "").map { .contract($0) }
+        liveMode = !liveInputs.isEmpty
         if let gallery = options.gallery, let session {
             replace(with: Gallery.make(gallery, session: session))
             return
@@ -215,7 +217,19 @@ final class NoCarrierGame: Control {
     private func send(_ action: ContractAction) {
         let logCount = session?.log.count ?? 0
         let fight = session?.state.fight
+        let wasFighting = session.map { Self.isFighting($0.state.phase) } ?? false
         session?.send(action)
+        if let session, let screen {
+            let fighting = Self.isFighting(session.state.phase)
+            if !wasFighting, fighting, case .fight(let node, _, _) = session.state.phase {
+                dialIn(node: node, session: session, screen: screen)
+                return
+            }
+            if wasFighting, !fighting {
+                hangUp(screen: screen)
+                return
+            }
+        }
         redraw()
         // When the turn ends the fight, the overlay for the new phase says
         // what happened, so the banner shows only while the fight goes on.
@@ -334,6 +348,7 @@ final class NoCarrierGame: Control {
         switch liveInputs.removeFirst() {
         case .crack(let input): handle(input)
         case .breach(let input): handle(input)
+        case .contract(let action): send(action)
         }
         liveWait = liveInputs.isEmpty ? 3.0 : liveGap
     }
@@ -500,6 +515,43 @@ final class NoCarrierGame: Control {
         }
         crt?.visible = !onDesk
         replace(with: page, margin: onDesk ? 0 : 16)
+    }
+
+    /// The battle is on screen in these phases; the desk in the others.
+    static func isFighting(_ phase: ContractPhase) -> Bool {
+        switch phase {
+        case .fight, .accessChoice: true
+        default: false
+        }
+    }
+
+    /// Desk to battle: the zoom, the modem, the CRT warming up.
+    private func dialIn(node: Int, session: ContractSession, screen: Control) {
+        animating = true
+        let machine = session.state.network.nodes[node].machine
+        let lines = [
+            "ATDT 555-0\(100 + node)", "CARRIER \(machine.modem.name)", "CONNECT \(machine.hostname)",
+        ]
+        DialTransition.dialIn(
+            on: self, screen: screen, toward: DeskMapView.screenPoint(of: node, in: session.state.network),
+            lines: lines,
+            swap: { [weak self] in
+                self?.redraw()
+                return self?.screen
+            },
+            done: { [weak self] in self?.animating = false })
+    }
+
+    /// Battle to desk: NO CARRIER, the monitor switching off, the desk.
+    private func hangUp(screen: Control) {
+        animating = true
+        DialTransition.hangUp(
+            on: self, screen: screen,
+            swap: { [weak self] in
+                self?.redraw()
+                return self?.screen
+            },
+            done: { [weak self] in self?.animating = false })
     }
 
     static func phaseName(_ phase: CrackRunPhase) -> String {
@@ -698,4 +750,5 @@ struct LaunchOptions {
 enum LiveInput {
     case crack(CrackView.Input)
     case breach(BreachView.Input)
+    case contract(ContractAction)
 }

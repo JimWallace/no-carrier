@@ -1239,9 +1239,16 @@ telephone switchboard), the maintainer chose the desk.
   `objectives.json` (it was always TAKEOVER).
 - **Dropped from the old map:** the MAP KEY. A node's meaning is in its
   hover note instead, so the desk carries no legend.
-- **Not yet:** the transition (pick up the phone, the modem dials, the
-  camera pushes into the monitor; NO CARRIER and a pull back out), the
-  dialogs over the desk (loot, upgrade, the end) still use the phosphor
+- **The transition** (`DialTransition`). Dialling in: the desk zooms
+  into the node clicked and goes dark, a modem dials on black phosphor
+  (`ATDT 555-01NN`, `CARRIER <the machine's modem>`, `CONNECT <host>`; the
+  number is decoration), and a CRT warms up, a bright line opening into
+  the battle. Hanging up, when a fight ends: NO CARRIER over the battle,
+  the monitor folds to a line and a dot, and the desk pulls back in from
+  close up. Both take the clicks while they run, and hold `--live`.
+  Contract mode takes `--live` too, so the loop can be recorded with
+  Godot's `--write-movie`.
+- **Not yet:** a modem sound under the dial-in, the dialogs over the desk (loot, upgrade, the end) still use the phosphor
   look, the player's own pencil route, and the contract as mission risk:
   each contract shaping how the subnet is best approached.
 

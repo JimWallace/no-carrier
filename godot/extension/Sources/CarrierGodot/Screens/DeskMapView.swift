@@ -86,7 +86,7 @@ enum DeskMapView {
         let state = session.state
         let paper = Panel()
         paper.addThemeStyleboxOverride(name: "panel", stylebox: Desk.sheet(Desk.paper, shadow: 22))
-        Desk.place(paper, at: Vector2(x: 330, y: 92), size: paperSize, degrees: -1.2)
+        Desk.place(paper, at: paperOrigin, size: paperSize, degrees: -1.2)
         // Green bars and the tractor-feed holes of continuous paper.
         var y: Float = 36
         while y < paperSize.y {
@@ -115,13 +115,7 @@ enum DeskMapView {
         paper.addChild(node: header)
 
         let nodes = state.network.nodes
-        let columns = Float((nodes.map(\.column).max() ?? 0) + 1)
-        let rows = Float((nodes.map(\.row).max() ?? 0) + 1)
-        let area = (origin: Vector2(x: 56, y: 60), size: Vector2(x: paperSize.x - 112, y: paperSize.y - 110))
-        let cell = Vector2(x: area.size.x / columns, y: area.size.y / rows)
-        func center(_ node: NetworkNode) -> Vector2 {
-            area.origin + Vector2(x: (Float(node.column) + 0.5) * cell.x, y: (Float(node.row) + 0.5) * cell.y)
-        }
+        func center(_ node: NetworkNode) -> Vector2 { point(of: node, in: state.network) }
         for link in state.network.links where link.count == 2 {
             let a = nodes[link[0]]
             let b = nodes[link[1]]
@@ -150,6 +144,24 @@ enum DeskMapView {
             for mark in notes(on: node, session: session, at: center(node)) { paper.addChild(node: mark) }
         }
         return paper
+    }
+
+    static var paperOrigin: Vector2 { Vector2(x: 330, y: 92) }
+
+    /// Where a node's box sits on the printout. `screenPoint` adds the
+    /// printout's place on the desk, for the dial-in zoom.
+    static func point(of node: NetworkNode, in network: Network) -> Vector2 {
+        let columns = Float((network.nodes.map(\.column).max() ?? 0) + 1)
+        let rows = Float((network.nodes.map(\.row).max() ?? 0) + 1)
+        let origin = Vector2(x: 56, y: 60)
+        let area = Vector2(x: paperSize.x - 112, y: paperSize.y - 110)
+        let cell = Vector2(x: area.x / columns, y: area.y / rows)
+        return origin + Vector2(x: (Float(node.column) + 0.5) * cell.x, y: (Float(node.row) + 0.5) * cell.y)
+    }
+
+    static func screenPoint(of node: Int, in network: Network) -> Vector2 {
+        guard network.nodes.indices.contains(node) else { return screen / 2 }
+        return paperOrigin + point(of: network.nodes[node], in: network)
     }
 
     /// A printed box: the number and type, then the hostname. A node you
