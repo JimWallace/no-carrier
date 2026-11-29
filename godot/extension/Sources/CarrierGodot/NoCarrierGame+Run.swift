@@ -1,4 +1,5 @@
 import CarrierCore
+import CarrierGen
 import SwiftGodot
 
 /// The run of breaches (`BreachRun`): what comes after a breach ends.
@@ -26,5 +27,29 @@ extension NoCarrierGame {
                 self?.breachRun?.restart(play.content)
                 next()
             })
+    }
+
+    /// Starts the run's next breach, with the run's deck.
+    func newBreach(seed: UInt64?) {
+        guard let pack = content, let content = pack.breach else {
+            show(message: "CONTENT ERROR\nBREACH.JSON IS MISSING")
+            return
+        }
+        let run = breachRun ?? BreachRun(content: content, fixedRole: breachRole)
+        breachRun = run
+        let role = run.role(content)
+        guard content.role(role) != nil else {
+            show(message: "CONTENT ERROR\nBREACH.JSON HAS NO ROLE \(role.uppercased())")
+            return
+        }
+        let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
+        let generator = BreachRigGenerator(content: pack)
+        let play = BreachPlay(content: content, seed: seed, roleID: role, deck: run.deck, owned: breachOwned) {
+            generator.generate(seed: seed, server: $0)
+        }
+        consoleBooted = false
+        breach = play
+        ambient = AmbientFeed(play: play)
+        dropHand()
     }
 }

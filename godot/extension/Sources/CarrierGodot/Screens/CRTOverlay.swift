@@ -7,10 +7,13 @@ import SwiftGodot
 enum CRTOverlay {
     static let shaderPath = "res://shaders/crt.gdshader"
 
-    static func attach(to node: Node) {
+    /// Adds the overlay and returns its layer, so a screen that is not a
+    /// monitor (the planning desk) can hide it.
+    @discardableResult
+    static func attach(to node: Node) -> CanvasLayer? {
         guard let shader = ResourceLoader.load(path: shaderPath) as? Shader else {
             GD.printErr("NO CARRIER: no CRT shader at \(shaderPath); the screen is drawn without it")
-            return
+            return nil
         }
         let material = ShaderMaterial()
         material.shader = shader
@@ -22,5 +25,6 @@ enum CRTOverlay {
         layer.layer = 100
         layer.addChild(node: screen)
         node.addChild(node: layer)
+        return layer
     }
 }

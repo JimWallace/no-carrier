@@ -120,4 +120,36 @@ extension NoCarrierGame {
         }
         Input.flushBufferedEvents()
     }
+
+    /// The breach board with the hand over it, synced to what `events` did.
+    /// The draw and the strike wait for the breach's timeline when the
+    /// events will play out.
+    func breachWithHand(
+        _ view: Control, refs: BreachView.Refs, play: BreachPlay, events: [BreachEvent], played: Int?,
+        click: @escaping (Int) -> Void
+    ) -> Control {
+        let refused = events.filter { if case .rejected = $0 { true } else { false } }.count
+        let animates = !events.isEmpty && refused < events.count
+        let reshuffled = events.reduce(0) { total, event in
+            if case .reshuffled(let count) = event { total + count } else { total }
+        }
+        let turnEnded = events.contains { if case .handDiscarded = $0 { true } else { false } }
+        let sync = HandSync(
+            deck: BreachView.deck(play),
+            change: HandLayer.Change(played: played, turnEnded: turnEnded, reshuffled: reshuffled),
+            anchors: refs.anchors, cardSize: BreachCardView.size, node: nil, schedule: animates ? .onCue : .now,
+            interactive: !play.state.isOver)
+        let board = withHand(view, sync, play: click)
+        refs.hand = hand
+        return board
+    }
+
+    /// A card that the contract battle refused shakes.
+    func shakeIfRefused(_ action: ContractAction) {
+        guard case .fight(.play(let index)) = action,
+            session?.lastEvents.contains(where: { if case .fight(.actionRejected) = $0 { true } else { false } })
+                == true
+        else { return }
+        hand?.refuse(index)
+    }
 }

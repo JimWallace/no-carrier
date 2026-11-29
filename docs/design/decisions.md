@@ -1268,8 +1268,8 @@ remove DROP, and a small generic deck with a pick after each breach.
   5 is drawn. A 10-card deck reshuffles every second turn. This changes the
   breach's rule outright, without a flag: the breach has no `RuleSet`
   (its numbers are all in `breach.json`), and it has no golden transcript.
-- **DROP is gone** (the action, `dropCost`, the button, the terminal's
-  `D N`): the end of the turn clears dead cards. The DISK rig part no
+- **DROP is gone** (the action, `dropCost`, the button): the end of the
+  turn clears dead cards. The DISK rig part no
   longer stands for a number.
 - **The starter deck is 10 cards of 5 kinds, all generic**: PORT KNOCK x2,
   BRUTE FORCE x3, OVERFLOW x2, PAYLOAD x2, WAIT FOR ADMIN. None needs a
@@ -1282,8 +1282,8 @@ remove DROP, and a small generic deck with a pick after each breach.
   picks one of 3 programs from the pool (every other card) or skips; the
   offer draws from its own seed (`BreachEngine.rewardOffer`). A trace, or
   the last server, ends the run, and the next starts from the starter deck.
-  The run is the Godot screen's (`BreachRun`); `carrier breach` still plays
-  one breach. `--role` keeps every breach of a run on one role.
+  The run is the Godot screen's (`BreachRun`); `carrier breach --sim` still
+  plays single breaches. `--role` keeps every breach of a run on one role.
 - **Why the run starts on a kiosk.** The sim (500 breaches, a bot that
   never stops, no rewards) roots 60% of kiosks with the new starter (68%
   with the old deck) but 4% of corporate hosts (26% with the old deck) and
@@ -1326,3 +1326,71 @@ soundtrack.
 - The sound of each part (the swell's voicing, the pump's depth and
   recovery, the roll) is in the synth, as before; where each comes in is
   `music.json`.
+
+## One frontend: Godot (2026-11-29, the maintainer's decision)
+
+Two frontends caused confusion: a session showed the maintainer the
+terminal game while every other session showed Godot. Godot is the only
+frontend now.
+
+- **Removed:** `CarrierTerminal` (the 40-column screens, the play, fight,
+  crack and breach sessions, the parsers, `Phosphor`), `CarrierMCP` and
+  `carrier mcp`, `carrier play` and `carrier fight`, the interactive halves
+  of `carrier crack` and `carrier breach`, `.mcp.json`, the `macOS binary`
+  workflow and the MCP playtest runbook. Their tests went with them.
+- **Kept as dev tools in `carrier`:** `gen`, `sim`, `rules`, `replay` (now
+  the event log from the engines, with no screen) and `crack --sim` /
+  `breach --sim`.
+- **Playtesting by Claude** uses the Godot frontend's own options instead
+  of MCP: `--actions` and `--screenshot` for a contract,
+  `--live` with `--write-movie` for a recording, under `xvfb-run` on
+  Linux (`godot/README.md`).
+- **The card-impact presentation** ("Making card impact visible") stays in
+  CarrierCore (`FightState.readout`, `Engine.preview`, `FightNarration`,
+  `CardDefinition.under`) for the Godot battle to use. Until it does, only
+  `under` reaches the screen.
+
+## The map is a planning desk (2026-11-29, the maintainer's direction)
+
+The contract becomes the map half of the game, and the breach the other
+half. The map must look and feel nothing like the breach, as a palette
+cleanser. Of three mock-ups (a planning desk, a BBS in ANSI colour, a
+telephone switchboard), the maintainer chose the desk.
+
+- **The screen.** `DeskMapView` (in `godot/extension`) replaces the green
+  map in every map phase: a dark wooden desk under a lamp. The subnet is a
+  dot-matrix printout; the contract is a fax; an LED clock shows the tick
+  (02:00 at tick 1, a quarter of an hour a tick, display only); a police
+  scanner shows the Alert in ten lights; sticky notes hold trace,
+  integrity, the deck size (hover it for the cards) and the sysop's next
+  move; the printout's header carries the seed; a strip of printer paper
+  holds the last log lines; paper tags are WAIT and JACK OUT.
+- **Your notes are the state.** Ink and pencil on the printout come from
+  what the player knows: "ours" on player nodes, SYSOP in marker on the
+  sysop's, the ICE names under a scanned node, "?" on a detected one, a
+  red "!" on a contested one, "way in" on an accessed one, the TARGET or
+  (in a capture-ROOT contract) ROOT circled in red. A node the player can
+  dial is inked heavier; the highlighter shows on hover. With fog, the
+  printout starts nearly empty and fills in.
+- **Its own look.** `Desk` holds the colours and the faces in
+  `godot/project/fonts` (Caveat, OFL; Special Elite and Permanent Marker,
+  Apache 2.0; licences beside them) and a system monospace for the
+  printer (a Courier where the machine has one). The CRT
+  overlay is hidden on the desk and comes back for the battle.
+- **`--objective ID`** starts a Godot contract on any objective in
+  `objectives.json` (it was always TAKEOVER).
+- **Dropped from the old map:** the MAP KEY. A node's meaning is in its
+  hover note instead, so the desk carries no legend.
+- **The transition** (`DialTransition`). Dialling in: the desk zooms
+  into the node clicked and goes dark, a modem dials on black phosphor
+  (`ATDT 555-01NN`, `CARRIER <the machine's modem>`, `CONNECT <host>`; the
+  number is decoration), and a CRT warms up, a bright line opening into
+  the battle. Hanging up, when a fight ends: NO CARRIER over the battle,
+  the monitor folds to a line and a dot, and the desk pulls back in from
+  close up. Both take the clicks while they run, and hold `--live`.
+  Contract mode takes `--live` too, so the loop can be recorded with
+  Godot's `--write-movie`.
+- **Not yet:** a modem sound under the dial-in, the dialogs over the desk (loot, upgrade, the end) still use the phosphor
+  look, the player's own pencil route, and the contract as mission risk:
+  each contract shaping how the subnet is best approached.
+

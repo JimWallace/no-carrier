@@ -2,15 +2,13 @@ import ArgumentParser
 import CarrierCore
 import CarrierGen
 import CarrierSim
-import CarrierTerminal
 
-/// `carrier breach`: the attack-chain prototype (addendum 04). One server,
-/// built from its OS and role; go as deep as you dare, then jack out.
+/// `carrier breach --sim N`: bots play the attack-chain prototype
+/// (addendum 04) and report, for tuning. The breach is played in Godot.
 struct BreachCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "breach",
-        abstract: "Break into one server, link by link (prototype).",
-        discussion: "N runs hand card N; E ends the turn and discards the hand; J jacks out with the prize shown; HELP."
+        abstract: "Simulate the breach with bots, per stopping rule (--sim N). Play it in Godot."
     )
 
     @OptionGroup var seedOption: SeedOption
@@ -38,24 +36,11 @@ struct BreachCommand: ParsableCommand {
             throw ValidationError("--owned: \(owned) is not 0 to \(mostOwned)")
         }
         let seed = try seedOption.resolve()
-        let style = Phosphor.forStandardOutput()
         if let sim {
-            let lines = Self.report(breach, role: role.lowercased(), runs: sim, seed: seed, owned: owned)
-            Output.write(style.screen(lines) + "\n")
+            Output.lines(Self.report(breach, role: role.lowercased(), runs: sim, seed: seed, owned: owned))
             return
         }
-        var session = BreachSession(
-            engine: BreachEngine(content: breach), seed: seed, roleID: role.lowercased(), owned: owned,
-            rig: { BreachRigGenerator(content: pack).generate(seed: seed, server: $0) })
-        Output.write(style.screen(BreachScreen(session: session, style: style).lines(prompt: nil)) + "\n")
-        while !session.state.isOver, let line = readLine() {
-            if !session.submit(line) { break }
-            Output.write(style.screen(BreachScreen(session: session, style: style).lines(prompt: nil)) + "\n")
-        }
-        let prize = session.engine.prize(of: session.state)?.name ?? "NOTHING"
-        Output.write(
-            style.screen(["", "KEPT: \(prize)", "AGAIN: carrier breach --role \(role) --seed \(Seed.display(seed))"])
-                + "\n")
+        throw ValidationError("carrier breach only simulates now (--sim N). Play the breach in Godot.")
     }
 
     /// Each stopping rule against the same seeds: what it kept, how often

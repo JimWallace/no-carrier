@@ -30,28 +30,32 @@ import SwiftGodot
 /// in play).
 @Godot
 final class NoCarrierGame: Control {
-    private var content: ContentPack?
-    private var session: ContractSession?
+    var content: ContentPack?
+    var session: ContractSession?
     private var crack: CrackPlay?
-    private var breach: BreachPlay?
+    var breach: BreachPlay?
     /// The run of breaches: the deck and the next server.
     var breachRun: BreachRun?
-    private var breachRole: String?
-    private var breachOwned: Int?
+    var breachRole: String?
+    var breachOwned: Int?
     /// The breach screen's parts, for the card a click launches.
     private var breachRefs: BreachView.Refs?
     /// The ambient activity round the breach; it outlives each redraw.
-    private var ambient: AmbientFeed?
+    var ambient: AmbientFeed?
     /// Types the rig panels' new lines out; it outlives each redraw.
     private let console = Console()
     /// Whether the breach on screen has typed its panels in yet.
-    private var consoleBooted = false
+    var consoleBooted = false
     private var crackServer: String?
     /// The page inside the screen, which a shake moves; the background
     /// behind it stays, so the window's edge never shows.
     private var screenPage: Control?
     private var screen: Control?
     private var screenshotPath: String?
+    /// The CRT overlay, hidden on the planning desk.
+    private var crt: CanvasLayer?
+    /// `--objective`: the contract every new game starts.
+    private var objectiveID = "takeover"
     private var framesUntilShot = 0
     private var clicks: [PointerStep] = []
     private var hover: Vector2?
@@ -103,7 +107,7 @@ final class NoCarrierGame: Control {
         if options.music, let content { music = MusicPlayer(parent: self, content: content) }
         liveGap = options.liveGap ?? liveGap
         if !options.noCRT && options.gallery == nil {
-            CRTOverlay.attach(to: self)
+            crt = CRTOverlay.attach(to: self)
         }
         if options.mode == "breach" {
             breachRole = options.role
@@ -138,13 +142,16 @@ final class NoCarrierGame: Control {
                 // One line for the CI smoke test, as for a contract below.
                 let server = crack.crack?.server.name ?? "-"
                 GD.print(
-                    "NO CARRIER: CRACK \(server) TURN \(crack.crack?.turn ?? 0) PHASE \(Self.phaseName(crack.state.phase))"
+                    "NO CARRIER: CRACK \(server) TURN \(crack.crack?.turn ?? 0) PHASE \(crack.state.phase.screenName)"
                 )
             }
             return
         }
+        objectiveID = options.objective
         newContract(seed: options.seed)
         for action in options.actions { session?.send(action) }
+        liveInputs = LaunchOptions.parse(options.live ?? "").map { .contract($0) }
+        liveMode = !liveInputs.isEmpty
         if let gallery = options.gallery, let session {
             replace(with: Gallery.make(gallery, session: session))
             return
@@ -153,7 +160,7 @@ final class NoCarrierGame: Control {
         if let session {
             // One line for the CI smoke test: the extension loaded, the
             // content validated and the actions reached the engine.
-            GD.print("NO CARRIER: \(session.state.network.orgName) PHASE \(Self.phaseName(session.state.phase))")
+            GD.print("NO CARRIER: \(session.state.network.orgName) PHASE \(session.state.phase.screenName)")
         }
     }
 
@@ -214,7 +221,7 @@ final class NoCarrierGame: Control {
         dropHand()
         let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
         do throws(SessionError) {
-            session = try ContractSession(content: content, seed: seed, objectiveID: "takeover")
+            session = try ContractSession(content: content, seed: seed, objectiveID: objectiveID)
         } catch {
             show(message: error.description)
         }
@@ -223,17 +230,23 @@ final class NoCarrierGame: Control {
     private func send(_ action: ContractAction) {
         let logCount = session?.log.count ?? 0
         let fight = session?.state.fight
+        let wasFighting = session.map(\.state.phase.showsBattle) ?? false
         session?.send(action)
+        if let session, let screen {
+            let fighting = session.state.phase.showsBattle
+            if !wasFighting, fighting, case .fight(let node, _, _) = session.state.phase {
+                dialIn(node: node, session: session, screen: screen)
+                return
+            }
+            if wasFighting, !fighting {
+                hangUp(screen: screen)
+                return
+            }
+        }
         contractAction = action
         redraw()
         contractAction = nil
-        // A card that cannot run shakes.
-        if case .fight(.play(let index)) = action,
-            session?.lastEvents.contains(where: { if case .fight(.actionRejected) = $0 { true } else { false } })
-                == true
-        {
-            hand?.refuse(index)
-        }
+        shakeIfRefused(action)
         // When the turn ends the fight, the overlay for the new phase says
         // what happened, so the banner shows only while the fight goes on.
         if case .fight(.endTurn) = action, let session, let fight, let integrity = session.state.fight?.integrity {
@@ -351,31 +364,9 @@ final class NoCarrierGame: Control {
         switch liveInputs.removeFirst() {
         case .crack(let input): handle(input)
         case .breach(let input): handle(input)
+        case .contract(let action): send(action)
         }
         liveWait = liveInputs.isEmpty ? 3.0 : liveGap
-    }
-
-    private func newBreach(seed: UInt64?) {
-        guard let pack = content, let content = pack.breach else {
-            show(message: "CONTENT ERROR\nBREACH.JSON IS MISSING")
-            return
-        }
-        let run = breachRun ?? BreachRun(content: content, fixedRole: breachRole)
-        breachRun = run
-        let role = run.role(content)
-        guard content.role(role) != nil else {
-            show(message: "CONTENT ERROR\nBREACH.JSON HAS NO ROLE \(role.uppercased())")
-            return
-        }
-        let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
-        let generator = BreachRigGenerator(content: pack)
-        let play = BreachPlay(content: content, seed: seed, roleID: role, deck: run.deck, owned: breachOwned) {
-            generator.generate(seed: seed, server: $0)
-        }
-        consoleBooted = false
-        breach = play
-        ambient = AmbientFeed(play: play)
-        dropHand()
     }
 
     private func handle(_ input: BreachView.Input) {
@@ -430,20 +421,9 @@ final class NoCarrierGame: Control {
         // A refused card shakes and says why, at once; nothing else moves.
         let refusals = events.compactMap { if case .rejected(let reason) = $0 { reason } else { nil } }
         let animates = !events.isEmpty && refusals.count < events.count
-        let reshuffled = events.reduce(0) { total, event in
-            if case .reshuffled(let count) = event { total + count } else { total }
+        let board = breachWithHand(view, refs: refs, play: play, events: events, played: before.launch?.index) {
+            input(.card($0))
         }
-        let turnEnded = events.contains { if case .handDiscarded = $0 { true } else { false } }
-        let board = withHand(
-            view,
-            HandSync(
-                deck: BreachView.deck(play),
-                change: HandLayer.Change(played: before.launch?.index, turnEnded: turnEnded, reshuffled: reshuffled),
-                anchors: refs.anchors,
-                cardSize: BreachCardView.size, node: nil, schedule: animates ? .onCue : .now,
-                interactive: !play.state.isOver)
-        ) { index in input(.card(index)) }
-        refs.hand = hand
         console.clear()
         if !consoleBooted {
             // The dial-up: both rigs type themselves in.
@@ -513,59 +493,73 @@ final class NoCarrierGame: Control {
         music?.follow(contract: session)
         let send: (ContractAction) -> Void = { [weak self] action in self?.send(action) }
         let page: Control
+        // The desk is not a monitor: no CRT over it, and it runs to the edges.
+        var onDesk = true
         switch session.state.phase {
         case .map:
-            page = MapView.make(session, send: send)
+            page = DeskMapView.make(session, send: send)
         case .fight(let node, let fight, _):
+            onDesk = false
             page = battle(session, node: node, fight: fight, interactive: true, send: send)
         case .accessChoice(let node, let fight, _):
+            onDesk = false
             page = Overlay.over(
                 battle(session, node: node, fight: fight, interactive: false, send: send),
                 Overlay.accessChoice(node: node, send: send))
         case .reward(_, let choices):
             page = Overlay.over(
-                MapView.make(session, send: send), Overlay.reward(session, choices: choices, send: send))
+                DeskMapView.make(session, send: send), Overlay.reward(session, choices: choices, send: send))
         case .upgrade(_, let choices, _):
-            page = Overlay.over(MapView.make(session, send: send), Overlay.upgrade(choices, send: send))
+            page = Overlay.over(DeskMapView.make(session, send: send), Overlay.upgrade(choices, send: send))
         case .over(let outcome):
             page = Overlay.over(
-                MapView.make(session, send: send),
+                DeskMapView.make(session, send: send),
                 Overlay.ended(session, outcome: outcome) { [weak self] in
                     self?.newContract(seed: nil)
                     self?.redraw()
                 })
         }
-        if !session.state.phase.isFight { dropHand() }
-        replace(with: page)
+        if !session.state.phase.showsBattle { dropHand() }
+        crt?.visible = !onDesk
+        replace(with: page, margin: onDesk ? 0 : 16)
     }
 
-    static func phaseName(_ phase: CrackRunPhase) -> String {
-        switch phase {
-        case .cracking: "CRACKING"
-        case .reward: "REWARD"
-        case .won: "WON"
-        case .lost: "LOST"
-        }
+    /// Desk to battle: the zoom, the modem, the CRT warming up.
+    private func dialIn(node: Int, session: ContractSession, screen: Control) {
+        animating = true
+        let machine = session.state.network.nodes[node].machine
+        let lines = [
+            "ATDT 555-0\(100 + node)", "CARRIER \(machine.modem.name)", "CONNECT \(machine.hostname)",
+        ]
+        DialTransition.dialIn(
+            on: self, screen: screen, toward: DeskMapView.screenPoint(of: node, in: session.state.network),
+            lines: lines,
+            swap: { [weak self] in
+                self?.redraw()
+                return self?.screen
+            },
+            done: { [weak self] in self?.animating = false })
     }
 
-    static func phaseName(_ phase: ContractPhase) -> String {
-        switch phase {
-        case .map: "MAP"
-        case .fight: "FIGHT"
-        case .accessChoice: "ACCESS CHOICE"
-        case .reward: "REWARD"
-        case .upgrade: "UPGRADE"
-        case .over(let outcome): "OVER \(outcome.rawValue.uppercased())"
-        }
+    /// Battle to desk: NO CARRIER, the monitor switching off, the desk.
+    private func hangUp(screen: Control) {
+        animating = true
+        DialTransition.hangUp(
+            on: self, screen: screen,
+            swap: { [weak self] in
+                self?.redraw()
+                return self?.screen
+            },
+            done: { [weak self] in self?.animating = false })
     }
 
-    private func show(message: String) {
+    func show(message: String) {
         let label = Phosphor.label(message, color: Phosphor.red, size: 20)
         label.autowrapMode = .wordSmart
         replace(with: label)
     }
 
-    private func replace(with page: Control) {
+    private func replace(with page: Control, margin inset: Int32 = 16) {
         if let screen {
             removeChild(node: screen)
             screen.queueFree()
@@ -573,7 +567,7 @@ final class NoCarrierGame: Control {
         let margin = MarginContainer()
         margin.setAnchorsAndOffsetsPreset(.fullRect)
         for side in ["left", "right", "top", "bottom"] {
-            margin.addThemeConstantOverride(name: StringName("margin_\(side)"), constant: 16)
+            margin.addThemeConstantOverride(name: StringName("margin_\(side)"), constant: inset)
         }
         let background = ColorRect()
         background.color = Phosphor.background
@@ -587,16 +581,6 @@ final class NoCarrierGame: Control {
         addChild(node: holder)
         screen = holder
         screenPage = margin
-    }
-}
-
-extension ContractPhase {
-    /// Whether a fight is on screen: a fight, or GHOST or CLAIM over it.
-    var isFight: Bool {
-        switch self {
-        case .fight, .accessChoice: true
-        case .map, .reward, .upgrade, .over: false
-        }
     }
 }
 
@@ -635,6 +619,8 @@ struct LaunchOptions {
     var server: String?
     /// `--no-crt`: no scan lines or glow over the screen.
     var noCRT = false
+    /// `--objective` for a contract, by id from objectives.json.
+    var objective = "takeover"
     /// `--no-music` turns the soundtrack off.
     var music = true
 
@@ -656,6 +642,7 @@ struct LaunchOptions {
                 } else {
                     GD.printErr("NO CARRIER: --mode \(value) is not breach, crack or contract; playing breach")
                 }
+            case "--objective": objective = rest.popFirst() ?? objective
             case "--role": role = rest.popFirst()
             case "--owned": owned = rest.popFirst().flatMap { Int($0) }
             case "--server": server = rest.popFirst()
@@ -754,4 +741,5 @@ struct LaunchOptions {
 enum LiveInput {
     case crack(CrackView.Input)
     case breach(BreachView.Input)
+    case contract(ContractAction)
 }

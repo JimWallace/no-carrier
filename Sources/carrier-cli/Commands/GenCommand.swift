@@ -1,7 +1,6 @@
 import ArgumentParser
 import CarrierCore
 import CarrierGen
-import CarrierTerminal
 
 /// `carrier gen`: print generated machines, to check the procgen flavour.
 struct GenCommand: ParsableCommand {
@@ -29,7 +28,6 @@ struct GenCommand: ParsableCommand {
         let content = try contentOptions.load()
         let seed = try seedOption.resolve()
         let generator = MachineGenerator(content: content)
-        let style = Phosphor.forStandardOutput()
         var lines = ["NO CARRIER GEN  SEED \(Seed.display(seed))", ""]
         for index in 0..<max(0, count) {
             let machineRole = fixedRole ?? NodeRole.allCases[index % NodeRole.allCases.count]
@@ -38,6 +36,6 @@ struct GenCommand: ParsableCommand {
             lines += MachineReadout.lines(for: machine, content: content)
             lines.append("")
         }
-        print(style.screen(lines))
+        Output.lines(lines)
     }
 }

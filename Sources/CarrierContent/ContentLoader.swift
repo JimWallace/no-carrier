@@ -4,7 +4,7 @@ public import Foundation
 /// Reads the content JSON into a validated `ContentPack`.
 ///
 /// The bundled content is in `Content/` beside this file. A playtester can
-/// point `carrier fight --content <dir>` (or `gen`) at a copy of that folder to tune without
+/// point `carrier --content <dir>` (`gen`, `sim`) at a copy of that folder to tune without
 /// a rebuild.
 public enum ContentLoader {
     /// The file names a content directory holds.
@@ -51,7 +51,7 @@ public enum ContentLoader {
             return try decodeJSON(type, name, from: data)
         }
         // The crack prototype is optional, so a content directory copied
-        // before it existed still loads for `carrier fight` and `play`.
+        // before it existed still loads.
         func decodeOptional<T: Decodable>(_ type: T.Type, _ name: String) throws(ContentLoadError) -> T? {
             guard let data = try read(name) else { return nil }
             return try decodeJSON(type, name, from: data)
