@@ -1072,6 +1072,9 @@ clips came before it; this is the first version in the game.
   (PolyBLEP saws and squares, a state-variable filter, envelopes) fill two
   `AudioStreamGenerator`s from `_process`, and Godot's own delay, reverb
   and hard limiter on the `Music` and `MusicSpace` buses do the rest.
+  The limiter's pre-gain (+3 dB) lifts the mix and its ceiling (-1 dB) is
+  the last word: Godot applies a bus's volume after its effects, so a bus
+  volume would push limited peaks back over 0 dB (it did, in the loud demo).
   `scripts/check-core-purity.sh` covers `CarrierMusic`.
 - **The seed is the rig.** `MusicSeed.rig` hashes the breach rig's part
   slots and names (`breach.json`, `rig.parts`); the composer draws from its
