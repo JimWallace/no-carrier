@@ -37,7 +37,7 @@ let package = Package(
         // The rules, procgen and content, for the Godot frontend in
         // godot/extension, which is its own package so that `swift build`
         // here never builds SwiftGodot.
-        .library(name: "CarrierEngine", targets: ["CarrierCore", "CarrierGen", "CarrierContent"]),
+        .library(name: "CarrierEngine", targets: ["CarrierCore", "CarrierGen", "CarrierContent", "CarrierMusic"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.8.2"),
@@ -69,6 +69,15 @@ let package = Package(
             name: "CarrierSim",
             dependencies: ["CarrierCore", "CarrierGen"],
             path: "Sources/CarrierSim",
+            swiftSettings: sourceSettings
+        ),
+        // The soundtrack's pure half: a track composed from a seed, and the
+        // mood and cues a game state and its events ask for. Integers only,
+        // like CarrierCore; the frontends synthesize. No rule reads it.
+        .target(
+            name: "CarrierMusic",
+            dependencies: ["CarrierCore"],
+            path: "Sources/CarrierMusic",
             swiftSettings: sourceSettings
         ),
         // Reads the content JSON (cards, ICE, OS families, hardware, orgs,
@@ -133,6 +142,13 @@ let package = Package(
             name: "CarrierGenTests",
             dependencies: ["CarrierCore", "CarrierGen", "CarrierContent", "TestSupport"],
             path: "Tests/CarrierGenTests",
+            exclude: ["Snapshots"],
+            swiftSettings: sourceSettings
+        ),
+        .testTarget(
+            name: "CarrierMusicTests",
+            dependencies: ["CarrierCore", "CarrierGen", "CarrierMusic", "TestSupport"],
+            path: "Tests/CarrierMusicTests",
             exclude: ["Snapshots"],
             swiftSettings: sourceSettings
         ),
