@@ -1011,3 +1011,49 @@ Addendum 04, §12.
   later rather than strictly procedural.
 - **The music never draws from the game's PRNG** and no rule reads it.
 
+## The breach screen comes alive (2026-11-29, the maintainer's direction)
+
+"Let's start fine-tuning the visual. I want this to feel more retro without
+degrading the graphics. Can we simulate scan lines, and have more activity
+on the screen? ... Players should feel that when they play a card they also
+feel powerful, enabled, agentic." All of it is in the Godot frontend; no
+rule, tuning number or event changed.
+
+- **A light CRT overlay** (the rule against it is lifted; see "Sound and
+  music" above):
+  `godot/project/shaders/crt.gdshader` on a canvas layer over every screen
+  (`CRTOverlay`). One-pixel scan lines every third physical row (14% darker),
+  a faint glow round bright pixels, a slow roll bar off screen part of the
+  time, a soft edge. No blur, no curvature, no noise: text stays sharp at
+  1440x900. `--no-crt` turns it off; the component gallery never has it.
+  Steam still waits.
+- **Ambient activity round the breach** (`AmbientFeed`, `AmbientText`,
+  `AmbientView`): the player's terminal scrolls code (hex dumps, disassembly,
+  shell commands), the server's syslog scrolls its daemons, and a NET panel
+  shows packets each way, a load sparkline, byte counts, a hex stream and the
+  open ports. It names only what the player knows (the OS, the known
+  services and hash), never a hidden property. Events put their own lines
+  in: the program just run, what it gained, the password rounds, the sysop's
+  commands in red. It quickens as the alarm climbs.
+- **Ambient text is deterministic.** It draws from its own
+  `Xoshiro256StarStar`, seeded with `Seed.derive(seed, "ambient")`, and moves
+  with the frame's delta, so a Movie Maker recording (fixed frame rate) of
+  the same seed and inputs is the same. Godot's `randf` and the system RNG
+  are never used. It lives in `NoCarrierGame` across redraws and binds to
+  each new screen's labels.
+- **Cards hit** (`CardFX`, `BreachTimeline`). Under the mouse a card lifts
+  18 px and glows. Played, a copy of it winds up (0.07 s), snaps to what it
+  hit (0.17 s): the access chip it gained, the password meter, RAM, the
+  server panel for what it found or failed on, the discard for a drop. The
+  hit is a ring, a burst of code scraps, a flash in the hit's color, a screen
+  kick in proportion to the card (cost, noise, what it got), and a 0.07 s
+  hit-stop (the card hangs on its target, white-hot, before the hit goes
+  off; a tween, not `Engine.timeScale`, so nothing else stalls). The result lands at once as a pop where it
+  happened (`+FOOTHOLD`, `-3`), instead of a banner that holds the screen:
+  the core hit is under 0.4 s. Depth, password cracked and the sysop keep
+  their banners.
+- **A refused card shakes and says why above itself,** at once, and blocks
+  nothing.
+- **The top corners stay free** for the rig panels (the player's and the
+  server's): the feeds sit lower, under the server's panels on the left and
+  below a reserved gap on the right.
