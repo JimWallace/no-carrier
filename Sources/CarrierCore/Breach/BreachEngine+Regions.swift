@@ -177,4 +177,20 @@ extension BreachEngine {
         let needText = needs.isEmpty ? "" : "NEEDS " + needs.joined(separator: ", ") + ". "
         return needText + does.joined(separator: " ")
     }
+
+    /// A region turn: energy ramps with the turn; the opening hand on turn
+    /// 1, then one card a turn from the deck, which never reshuffles.
+    func startRegionTurn(_ state: inout BreachState, _ events: inout [BreachEvent]) {
+        guard let regions = content.regions else { return }
+        state.energy = min(regions.startEnergy + state.turn - 1, regions.maxEnergy)
+        events.append(.turnStarted(turn: state.turn, energy: state.energy))
+        let count = (state.turn == 1 ? regions.openingHand : 0) + regions.drawPerTurn
+        var drawn: [String] = []
+        for _ in 0..<count where state.hand.count < regions.maxHand && !state.drawPile.isEmpty {
+            let card = state.drawPile.removeFirst()
+            state.hand.append(card)
+            drawn.append(name(card))
+        }
+        if !drawn.isEmpty { events.append(.drew(cards: drawn)) }
+    }
 }

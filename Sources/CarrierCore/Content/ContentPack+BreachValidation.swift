@@ -166,6 +166,13 @@ extension ContentPack {
                     .invalidValue(field: "breach.cards.\(card.id)", reason: "a hit on \"\(hit.region)\" is not valid"))
             }
         }
+        if regions.openingHand < 0 || regions.drawPerTurn < 0 || regions.maxHand < 1
+            || regions.maxHand < regions.openingHand + regions.drawPerTurn || regions.startEnergy < 1
+            || regions.maxEnergy < regions.startEnergy
+        {
+            errors.append(
+                .invalidValue(field: "breach.regions", reason: "the hand and energy numbers must be playable"))
+        }
         if regions.window < 1 || regions.hold < 1 || regions.hold > regions.list.count {
             errors.append(.invalidValue(field: "breach.regions", reason: "window and hold must be winnable"))
         }

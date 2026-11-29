@@ -281,7 +281,10 @@ enum BreachView {
         let end = Phosphor.button("END TURN") { input(.end) }
         end.customMinimumSize = Vector2(x: 170, y: 56)
         end.addThemeFontSizeOverride(name: "font_size", fontSize: 20)
-        end.tooltipText = "DISCARD THE HAND. THE SYSOP'S CLOCK MOVES. DRAW A NEW HAND."
+        end.tooltipText =
+            play.engine.isRegionBreach(state)
+            ? "KEEP THE HAND. THE SYSOP'S CLOCK MOVES. DRAW ONE CARD."
+            : "DISCARD THE HAND. THE SYSOP'S CLOCK MOVES. DRAW A NEW HAND."
         refs.endTurn = end
         buttons.addChild(node: end)
         row.addChild(node: buttons)

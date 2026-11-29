@@ -395,11 +395,14 @@ public struct BreachEngine: Sendable {
     }
 
     private func endTurn(_ state: inout BreachState, _ events: inout [BreachEvent]) {
-        // The whole hand goes, so the deck cycles every turn or two.
-        let count = state.hand.count
-        state.discardPile += state.hand
-        state.hand = []
-        events.append(.handDiscarded(count: count))
+        // The whole hand goes, so the deck cycles every turn or two; the
+        // region breach keeps it.
+        if !isRegionBreach(state) {
+            let count = state.hand.count
+            state.discardPile += state.hand
+            state.hand = []
+            events.append(.handDiscarded(count: count))
+        }
         runDaemons(&state, &events)
         guard !state.isOver else { return }
         state.primed = false
@@ -493,6 +496,10 @@ public struct BreachEngine: Sendable {
 
     private func startTurn(_ state: inout BreachState, _ events: inout [BreachEvent]) {
         state.turn += 1
+        if isRegionBreach(state) {
+            startRegionTurn(&state, &events)
+            return
+        }
         state.energy = content.energy
         events.append(.turnStarted(turn: state.turn, energy: state.energy))
         var drawn: [String] = []

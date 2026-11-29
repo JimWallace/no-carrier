@@ -1416,4 +1416,11 @@ several play styles ([addendum 05](addendum-05-region-breach.md)).
 - **First tuning:** PORT KNOCK hits NETWORK 4 and PAYLOAD SYSTEM 6, so one
   good card or combo breaks a weak lock. With 3 and 5, a careful bot rooted
   1 kiosk in 24 breaches.
+- **The deck is seen about once** (the maintainer, the same day: "if we
+  make this more like snap we would only draw the whole deck once"). In
+  the region breach: 3 cards to start, 1 a turn, the hand kept, no
+  reshuffle, energy 1 rising to 6 (`regions` in `breach.json`). With the
+  chain's draw (5 a turn, discard, reshuffle) six turns saw a 10-card deck
+  three times, so no card was scarce. The bot over 200 seeds: kiosk 51%,
+  corporate 3%, sysop root 1% (the chain's starter: 60%, 4%, 2%).
 

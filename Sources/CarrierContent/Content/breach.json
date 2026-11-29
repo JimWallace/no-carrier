@@ -733,6 +733,11 @@
   "regions": {
     "window": 6,
     "hold": 2,
+    "openingHand": 3,
+    "drawPerTurn": 1,
+    "maxHand": 7,
+    "startEnergy": 1,
+    "maxEnergy": 6,
     "list": [
       { "id": "network", "name": "NETWORK", "access": "foothold", "strength": 4, "shows": "svc", "showsName": "PORTS" },
       { "id": "accounts", "name": "ACCOUNTS", "access": "login", "strength": 0, "usesPassword": true, "shows": "policy", "showsName": "POLICY" },

@@ -103,6 +103,9 @@ extension BreachView {
                 color: state.sysopIn == 0 ? Phosphor.red : Phosphor.amber, size: 13)
             threat.horizontalAlignment = .center
             threat.autowrapMode = .wordSmart
+            // A dark plate, so the warning reads on a held (lit) panel too.
+            threat.addThemeStyleboxOverride(
+                name: "normal", stylebox: Phosphor.box(fill: Phosphor.background, border: Phosphor.red, padding: 3))
             box.addChild(node: threat)
         }
         let panel = PanelContainer()

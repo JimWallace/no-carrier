@@ -12,12 +12,22 @@ import Testing
 
     /// A region breach whose hand holds exactly `cards` every turn, with
     /// energy to spare.
-    func start(_ cards: [String], role: String = "kiosk", seed: UInt64 = 3) -> (BreachEngine, BreachState) {
-        var rich = content
-        rich.energy = 30
-        rich.handSize = cards.count
-        let engine = BreachEngine(content: rich)
+    func start(
+        _ cards: [String], role: String = "kiosk", seed: UInt64 = 3, opening: Int? = nil, perTurn: Int = 0
+    ) -> (BreachEngine, BreachState) {
+        let engine = BreachEngine(content: rich(opening: opening ?? cards.count, perTurn: perTurn))
         return (engine, engine.start(seed: seed, roleID: role, deck: cards, owned: 0, regions: true).0)
+    }
+
+    /// The bundled content with energy to spare and the given draws.
+    func rich(opening: Int, perTurn: Int) -> BreachContent {
+        var rich = content
+        rich.regions?.startEnergy = 30
+        rich.regions?.maxEnergy = 30
+        rich.regions?.openingHand = opening
+        rich.regions?.drawPerTurn = perTurn
+        rich.regions?.maxHand = 30
+        return rich
     }
 
     func play(_ id: String, _ engine: BreachEngine, _ state: BreachState) throws -> (BreachState, [BreachEvent]) {
@@ -43,9 +53,7 @@ import Testing
     }
 
     @Test func aLockAtNothingGivesTheRegion() throws {
-        var strong = content
-        strong.energy = 30
-        strong.handSize = 2
+        var strong = rich(opening: 2, perTurn: 0)
         strong.regions?.list[0].strength = 8
         let engine = BreachEngine(content: strong)
         let state = engine.start(seed: 3, roleID: "kiosk", deck: ["port-knock", "port-knock"], owned: 0, regions: true)
@@ -75,10 +83,11 @@ import Testing
 
     @Test(arguments: 1...12 as ClosedRange<UInt64>)
     func theWindowClosingWithEnoughRegionsGivesRoot(seed: UInt64) throws {
-        var (engine, state) = start(["port-knock", "port-knock", "wait-for-admin"], seed: seed)
+        let deck = Array(repeating: "port-knock", count: 12) + ["wait-for-admin"]
+        var (engine, state) = start(deck, seed: seed, opening: 3, perTurn: 2)
         var closed: [String]?
         while !state.isOver {
-            for id in ["port-knock", "port-knock", "wait-for-admin"] {
+            for id in ["port-knock", "wait-for-admin"] {
                 if let index = state.hand.firstIndex(where: { $0.cardID == id }),
                     engine.rejection(of: .play(handIndex: index), in: state) == nil
                 {
@@ -95,10 +104,10 @@ import Testing
 
     @Test func theSysopTakingARegionBackResetsItsLock() throws {
         for seed in 1...60 as ClosedRange<UInt64> {
-            var (engine, state) = start(["port-knock", "port-knock"], role: "corporate", seed: seed)
+            let deck = Array(repeating: "port-knock", count: 14)
+            var (engine, state) = start(deck, role: "corporate", seed: seed, opening: 2, perTurn: 2)
             while !state.isOver {
                 if !state.access.contains("foothold") {
-                    state = try play("port-knock", engine, state).0
                     state = try play("port-knock", engine, state).0
                 }
                 let (next, events) = engine.apply(.endTurn, to: state)
@@ -130,6 +139,40 @@ import Testing
             state = next
         }
         #expect(fired == ["SYSTEM"])
+    }
+
+    @Test func theOpeningHandIsThreeAndOneCardComesEachTurn() throws {
+        let regions = try #require(content.regions)
+        let engine = BreachEngine(content: content)
+        let deck = Array(repeating: "brute-force", count: 10)
+        var state = engine.start(seed: 3, roleID: "kiosk", deck: deck, owned: 0, regions: true).0
+        #expect(state.hand.count == regions.openingHand + regions.drawPerTurn)
+        state = engine.apply(.endTurn, to: state).0
+        #expect(state.hand.count == regions.openingHand + 2 * regions.drawPerTurn)
+    }
+
+    @Test func theHandIsKeptAndTheDeckNeverReshuffles() throws {
+        let engine = BreachEngine(content: rich(opening: 2, perTurn: 1))
+        var state = engine.start(
+            seed: 3, roleID: "kiosk", deck: ["brute-force", "brute-force", "port-knock"], owned: 0, regions: true
+        ).0
+        state = try play("port-knock", engine, state).0
+        let kept = state.hand.map(\.uid)
+        let (next, events) = engine.apply(.endTurn, to: state)
+        #expect(next.hand.map(\.uid) == kept)
+        #expect(!events.contains { if case .handDiscarded = $0 { true } else { false } })
+        #expect(!events.contains { if case .reshuffled = $0 { true } else { false } })
+        #expect(next.drawPile.isEmpty)
+    }
+
+    @Test func energyRampsWithTheTurn() throws {
+        let regions = try #require(content.regions)
+        let engine = BreachEngine(content: content)
+        var state = engine.start(seed: 3, roleID: "kiosk", deck: ["brute-force"], owned: 0, regions: true).0
+        #expect(state.energy == regions.startEnergy)
+        state = engine.apply(.endTurn, to: state).0
+        state = engine.apply(.endTurn, to: state).0
+        #expect(state.energy == min(regions.startEnergy + 2, regions.maxEnergy))
     }
 
     @Test func noProgramGivesRootInARegionBreach() throws {

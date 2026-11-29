@@ -25,6 +25,11 @@ keeps the prize of the deepest region held, as in the chain.
 
 ## 2. What changes from the chain
 
+- **The deck is seen about once** (the maintainer's direction, as in a
+  card game with locations): 3 cards to start, 1 drawn each turn, the hand
+  kept between turns, no reshuffle. The 10-card starter shows 9 of its
+  cards in a breach. Energy ramps: 1 on turn 1, up to 6. All in
+  `regions` in `breach.json`.
 - **No order.** A program's `needs` (access) do not apply: any region can
   be hit first. Server properties (`needsTags`, `anyTags`), owned
   neighbours and the OVERFLOW-then-PAYLOAD setup still do.
@@ -58,8 +63,8 @@ lights the panel; a lost region flashes red.
 ## 4. First numbers, by a simple bot
 
 A bot that plays every useful card unless it would push the alarm past
-93, with the starter deck: kiosk 7 of 12 seeds rooted, corporate host 0
-of 12. The chain's starter roots about 60% of kiosks and 4% of corporate
+93, with the starter deck and the draw above, over 200 seeds: kiosk 51%
+rooted, corporate host 3%, sysop root 1%. The chain's starter roots about 60% of kiosks and 4% of corporate
 hosts, so the region breach starts in the same place; the run's picks
 are meant to carry a corporate host.
 
@@ -67,7 +72,8 @@ are meant to carry a corporate host.
 
 - Whether the sysop, retaking a region every turn on a corporate host, is
   a fair opponent or a treadmill.
-- The run's pick overlay still describes programs in the chain's words.
+- The run's pick overlay still describes programs in the chain's words,
+  and the YOUR RIG panel still shows the chain's energy and hand size.
 - More region rules from the server (a slow modem caps programs, a
   honeypot eats the first one) and cards built for regions: spread to the
   next region, protect a held region, fight over the same lock.
