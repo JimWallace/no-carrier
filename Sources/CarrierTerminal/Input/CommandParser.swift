@@ -2,7 +2,7 @@
 /// vocabulary"). A card plays by its number or its name, case-insensitive;
 /// a unique prefix is enough. Only cards in hand can be typed.
 package struct CommandParser {
-    package static let commands = ["END", "LOGOUT", "HELP", "INFO", "QUIT"]
+    package static let commands = ["END", "LOGOUT", "HELP", "INFO", "LS", "QUIT"]
 
     /// The names of the cards in hand, in hand order.
     package let handNames: [String]
@@ -72,6 +72,7 @@ package struct CommandParser {
         case "END": .endTurn
         case "LOGOUT": .logout
         case "HELP": .help
+        case "LS", "DIR": .files
         case "QUIT", "EXIT": .quit
         default: nil
         }

@@ -13,6 +13,11 @@ extension FightResolver {
         if let required = card.requiresLayer, fight.currentLayer != required {
             return .wrongLayer(cardID: cardID, required: required)
         }
+        if flags[.services], card.needsOpenPort, fight.currentLayer == .firewall,
+            terminalHasServices, fight.openServices(content: content).isEmpty
+        {
+            return .noOpenPort(cardID: cardID)
+        }
         if let daemon = card.daemon, usedRAM + daemon.ram > fight.rig.ram {
             return .notEnoughRAM(cardID: cardID, needed: daemon.ram, free: fight.rig.ram - usedRAM)
         }
@@ -35,10 +40,16 @@ extension FightResolver {
         emit(.cardPlayed(cardID: card.id, cyclesSpent: spent))
 
         let before = events.count
+        if flags[.machineStatus], card.type == .exploit {
+            expiringStatuses = fight.statuses.filter { $0.until == .nextExploit }.map(\.name)
+        }
         resolve(card.effects, card: card, xCycles: spent)
         if !card.effects.isEmpty && events.count == before {
             emit(.cardHadNoEffect(cardID: card.id))
         }
+        let usedUp = expiringStatuses
+        expiringStatuses = []
+        expireStatuses { usedUp.contains($0.name) }
 
         if let daemon = card.daemon {
             fight.daemons.append(instance)
@@ -96,6 +107,14 @@ extension FightResolver {
         case .traceShield(let amount):
             fight.turnTraceShield += amount
             emit(.traceShielded(amount: fight.turnTraceShield))
+        case .status(let status):
+            guard flags[.machineStatus] else { return }
+            fight.statuses.removeAll { $0.name == status.name }
+            fight.statuses.append(status)
+            expiringStatuses.removeAll { $0 == status.name }
+            emit(.statusSet(name: status.name))
+        case .takeAccount:
+            takeAccount()
         case .ifLayer(let layer, let then, let otherwise):
             resolve(fight.currentLayer == layer ? then : otherwise, card: card, xCycles: xCycles)
         }
@@ -109,6 +128,29 @@ extension FightResolver {
         }
         let (amount, modifier) = exploitDamage(base, card: card)
         hit(amount, modifier: modifier)
+    }
+
+    /// Whether the OS family lists any services: a machine without them
+    /// has no port to wait for.
+    private var terminalHasServices: Bool {
+        !(fight.terminal(content: content)?.services.isEmpty ?? true)
+    }
+
+    /// The `accounts` flag: the next user not held, while AUTH stands.
+    private mutating func takeAccount() {
+        guard flags[.accounts], let auth = fight.layer(.auth), !auth.isBreached,
+            let user = fight.machine.users.first(where: { !fight.accounts.contains($0) })
+        else { return }
+        fight.accounts.append(user)
+        emit(.accountTaken(user: user))
+    }
+
+    /// Removes the statuses that match, in order, with an event for each.
+    mutating func expireStatuses(where matches: (MachineStatus) -> Bool) {
+        for status in fight.statuses where matches(status) {
+            emit(.statusExpired(name: status.name))
+        }
+        fight.statuses.removeAll(where: matches)
     }
 
     /// DEFRAG: malware in the hand goes first, then the discard pile.

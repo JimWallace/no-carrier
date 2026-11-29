@@ -18,5 +18,7 @@ public enum AbilityGlossary {
         ("SPENT", "GONE FROM THE DECK AFTER USE"),
         ("NOISE", "RAISES ALERT"),
         ("DEAD", "CANNOT BE PLAYED"),
+        ("+ACCOUNT", "TAKES A USER: MORE DMG VS AUTH"),
+        ("PORT", "NEEDS AN OPEN PORT ON THE FIREWALL"),
     ]
 }

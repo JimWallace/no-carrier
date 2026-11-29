@@ -29,12 +29,19 @@ extension FightResolver {
         }
     }
 
-    /// An exploit's hit after its modifiers: KEYLOGGER's bonus first, then
+    /// The `accounts` flag: each account held adds to exploit hits on AUTH.
+    var accountBonus: Int {
+        guard flags[.accounts], fight.currentLayer == .auth else { return 0 }
+        return fight.accounts.count * tuning.accounts.authBonus
+    }
+
+    /// An exploit's hit after its modifiers: KEYLOGGER's and the accounts'
+    /// bonuses first, then
     /// the weakness or resistance percent, rounded down. A tag the OS is
     /// weak to beats one it resists.
     func exploitDamage(_ base: Int, card: CardDefinition) -> (amount: Int, modifier: DamageModifier?) {
         guard card.type == .exploit else { return (base, nil) }
-        let boosted = base + exploitBonus
+        let boosted = base + exploitBonus + accountBonus
         if card.tags.contains(where: fight.machine.weak.contains) {
             return (boosted * tuning.weakPercent / 100, .weak)
         }

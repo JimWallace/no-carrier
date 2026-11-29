@@ -84,7 +84,7 @@ enum BattleView {
         cards.sizeFlagsHorizontal = .expandFill
         cards.alignment = .center
         for (index, instance) in fight.hand.enumerated() {
-            guard let card = session.content.card(instance.cardID) else { continue }
+            guard let card = session.content.card(instance.cardID)?.under(session.state.rules.flags) else { continue }
             let refusal = session.refusal(forPlaying: index)
             cards.addChild(node: CardView.make(card, refusal: refusal) { send(.fight(.play(handIndex: index))) })
         }

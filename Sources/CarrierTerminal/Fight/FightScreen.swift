@@ -68,7 +68,7 @@ package struct FightScreen {
             }
         }
         for group in groups {
-            guard let card = content.card(group.cardID) else { continue }
+            guard let card = content.card(group.cardID)?.under(rules.flags) else { continue }
             lines += CardText.details(
                 card, numbers: group.numbers, revealedWeak: fight.revealed ? fight.machine.weak : nil,
                 revealedResist: fight.revealed ? fight.machine.resist : nil, width: width)
@@ -113,19 +113,42 @@ package struct FightScreen {
         }
         let current = fight.currentLayerIndex
         for (index, layer) in fight.machine.layers.enumerated() {
-            let bar = Columns.bar(layer.hp, of: layer.maxHP, cells: 10)
-            let line = pad(layer.kind.label, 9) + bar + " " + padLeft("\(layer.hp)/\(layer.maxHP)", 7)
-            lines.append(index == current ? style.bright(line + " <") : line)
+            // `AUTH     [###---] 9/18< USER mwong`: the words say what the
+            // HP stands for on this machine.
+            let bar = Columns.bar(layer.hp, of: layer.maxHP, cells: 6)
+            let marker = index == current ? "<" : " "
+            let readout = fight.readout(of: layer.kind, content: content, flags: rules.flags) ?? ""
+            let line = CardText.clip(
+                pad(layer.kind.label, 9) + bar + " " + padLeft("\(layer.hp)/\(layer.maxHP)", 5) + marker + " "
+                    + readout, Columns.textWidth)
+            lines.append(index == current ? style.bright(line) : line)
         }
         if let transfer = fight.transfer {
-            let bar = Columns.bar(transfer.doneMB, of: transfer.totalMB, cells: 10)
-            let line = pad("TRANSFER", 9) + bar + " " + padLeft("\(transfer.doneMB)/\(transfer.totalMB)MB", 7)
-            lines.append(transfer.started && !transfer.isComplete ? style.bright(line + " <") : line)
+            let bar = Columns.bar(transfer.doneMB, of: transfer.totalMB, cells: 6)
+            let marker = transfer.started && !transfer.isComplete ? "<" : " "
+            let line =
+                pad("TRANSFER", 9) + bar + " " + padLeft("\(transfer.doneMB)/\(transfer.totalMB)", 5) + marker + " MB"
+            lines.append(marker == "<" ? style.bright(line) : line)
         }
         let weak = fight.revealed ? MachineReadout.tags(fight.machine.weak) : "???"
         let resist = fight.revealed ? MachineReadout.tags(fight.machine.resist) : "???"
         lines += Columns.wrap("WEAK: \(weak)  RESIST: \(resist)")
+        lines += statusLines()
         return lines
+    }
+
+    /// `STATUS: CORE DUMP  ACCT: jli,mwong`, when a flag has put anything
+    /// there.
+    private func statusLines() -> [String] {
+        var parts: [String] = []
+        if rules.isOn(.machineStatus), !fight.statuses.isEmpty {
+            parts.append(fight.statuses.map(\.name).joined(separator: ", "))
+        }
+        if rules.isOn(.accounts), !fight.accounts.isEmpty {
+            parts.append("ACCT: " + fight.accounts.joined(separator: ","))
+        }
+        guard !parts.isEmpty else { return [] }
+        return Columns.wrap("STATUS: " + parts.joined(separator: "  "), indent: "        ")
     }
 
     private func status() -> [String] {
@@ -148,10 +171,14 @@ package struct FightScreen {
     /// cannot run now says why (`NO CYC: ATK 13`).
     private func hand() -> [String] {
         if fight.hand.isEmpty { return ["(NO CARDS IN HAND)"] }
+        let state = GameState(seed: 0, fight: fight, rules: rules)
         return fight.hand.enumerated().map { index, instance in
-            guard let card = content.card(instance.cardID) else { return "\(index + 1) \(instance.cardID)" }
+            guard let card = content.card(instance.cardID)?.under(rules.flags) else {
+                return "\(index + 1) \(instance.cardID)"
+            }
             let refusal = engine.rejection(forPlaying: index, in: fight, rules: rules)
-            return CardText.handLine(number: index, card: card, refusal: refusal)
+            let preview = engine.preview(playing: index, in: state)?.label
+            return CardText.handLine(number: index, card: card, refusal: refusal, preview: preview)
         }
     }
 

@@ -87,6 +87,12 @@ extension ContentPack {
             for name in family.cpus where cpu(named: name) == nil {
                 errors.append(.unknownCPU(name: name, referencedBy: "OS family \(family.id)"))
             }
+            if let terminal = family.terminal, terminal.kernel.count != 3 {
+                errors.append(
+                    .invalidValue(
+                        field: "OS family \(family.id) terminal.kernel",
+                        reason: "needs 3 entries (intact, damaged, breached), has \(terminal.kernel.count)"))
+            }
         }
         for model in hardware.cpus where tuning.cpuTier(model.tier) == nil {
             errors.append(

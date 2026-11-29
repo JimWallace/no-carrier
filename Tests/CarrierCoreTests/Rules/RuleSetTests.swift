@@ -25,7 +25,9 @@ import Testing
         let infiltrate = RuleSet.defaults(content: content, objective: try objective("infiltrate"))
         #expect(on(infiltrate) == [.alert, .revoke, .ghost, .fog, .scan, .jackOut])
         let exfiltration = RuleSet.defaults(content: content, objective: try objective("exfiltration"))
-        #expect(on(exfiltration) == MechanicFlag.allCases)
+        // Every flag but the experiments, which only --flag switches on.
+        #expect(
+            on(exfiltration) == [.alert, .revoke, .ghost, .fog, .scan, .jackOut, .transfer, .objectiveLoot])
     }
 
     @Test func theSandboxGetsTheBaseLayer() {

@@ -32,6 +32,12 @@ public indirect enum Effect: Sendable, Equatable {
     /// ICE TRACE intents add `amount` less Trace until the next turn
     /// (NULL ROUTE).
     case traceShield(amount: Int)
+    /// Leaves a status on the machine (the `machineStatus` flag; off, it
+    /// does nothing). A status of the same name is replaced.
+    case status(MachineStatus)
+    /// Takes the next user account the player does not hold, while AUTH
+    /// stands (the `accounts` flag; off, it does nothing).
+    case takeAccount
     /// Runs `then` when the current layer is `layer`, else `otherwise`.
     case ifLayer(layer: LayerKind, then: [Effect], otherwise: [Effect])
 
@@ -51,6 +57,8 @@ public indirect enum Effect: Sendable, Equatable {
         case .retaliate(let amount): "\(amount) BACK IF ATTACKED"
         case .transferBoost(let amount): "+\(amount) MB TRANSFER"
         case .traceShield(let amount): "ICE TRACE -\(amount) THIS TURN"
+        case .status(let status): "\(status.name): \(status.passive.summary)"
+        case .takeAccount: "TAKE AN ACCOUNT"
         case .ifLayer(let layer, let then, let otherwise):
             "\(Self.summary(of: otherwise)); \(layer.label): \(Self.summary(of: then))"
         }
