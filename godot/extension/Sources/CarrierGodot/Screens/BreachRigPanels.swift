@@ -20,7 +20,7 @@ enum BreachRigPanels {
     static func player(_ play: BreachPlay, refs: BreachView.Refs) -> Control {
         let column = Phosphor.vbox(separation: 3)
         column.addChild(node: title("YOUR RIG", ""))
-        for spec in play.engine.rigSpecs() {
+        for spec in play.engine.rigSpecs(for: play.state) {
             column.addChild(node: row(spec, refs: refs, player: true))
             if spec.label == "RAM" {
                 let slots = daemonSlots(play)

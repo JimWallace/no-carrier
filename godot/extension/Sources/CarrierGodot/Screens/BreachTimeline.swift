@@ -122,6 +122,72 @@ final class BreachTimeline {
             for line in lines {
                 banner(line, line.hasPrefix("LOUD") ? Phosphor.red : Phosphor.amber, size: 40, hold: 0.6)
             }
+        case .ruleRevealed(let region, let rule, let text):
+            if let panel = panel(region) { CrackAnimator.flashTile(panel, color: Phosphor.amber, at: time) }
+            banner("\(region): \(rule)\n\(text)", Phosphor.amber, size: 44, hold: 0.7)
+        case .programRun(let uid, _, _, let power):
+            if let chip = unit(uid) {
+                CrackAnimator.fadeIn(chip, at: time, scale: 1.6)
+                CrackAnimator.flashTile(chip, color: Phosphor.bright, at: time + 0.05)
+                pop("PWR \(power)", on: chip, Phosphor.bright, size: 28)
+            }
+            time += 0.2
+        case .trapSprung(let card, let region):
+            if let panel = panel(region) { CrackAnimator.flashTile(panel, color: Phosphor.red, at: time) }
+            CrackAnimator.shake(stage, amplitude: 10, at: time, duration: 0.3)
+            banner("HONEYPOT\n\(card) DELETED", Phosphor.red, size: 52, hold: 0.5)
+        case .sysopWillPlay(let plays) where !plays.isEmpty:
+            CrackAnimator.blink(refs.sysopRig, at: time, times: 2)
+        case .sysopPlays(let card, let region):
+            if let region, let panel = panel(region) { CrackAnimator.flashTile(panel, color: Phosphor.amber, at: time) }
+            banner("SYSOP: \(card)" + (region.map { "\n> \($0)" } ?? ""), Phosphor.amber, size: 52, hold: 0.45)
+        case .iceUp(let uid, _, _, _):
+            if let chip = unit(uid) {
+                CrackAnimator.fadeIn(chip, at: time, scale: 1.6)
+                CrackAnimator.flashTile(chip, color: Phosphor.amber, at: time + 0.05)
+            }
+            time += 0.25
+        case .programDeleted(_, let name, let region), .iceDeleted(_, let name, let region):
+            if let panel = panel(region) {
+                CrackAnimator.flashTile(panel, color: Phosphor.red, at: time)
+                pop("\(name) DELETED", on: panel, Phosphor.red, size: 30)
+            }
+            CrackAnimator.shake(stage, amplitude: 8, at: time, duration: 0.25)
+            time += 0.45
+        case .iceStolen(_, let name, let region):
+            if let panel = panel(region) {
+                CrackAnimator.flashTile(panel, color: Phosphor.bright, at: time)
+                pop("\(name) IS YOURS", on: panel, Phosphor.bright, size: 30)
+            }
+            time += 0.45
+        case .weakened(let region, let amount):
+            if let panel = panel(region) {
+                CrackAnimator.flashTile(panel, color: Phosphor.red, at: time)
+                pop("YOUR PROGRAMS -\(amount)", on: panel, Phosphor.red, size: 30)
+            }
+            time += 0.45
+        case .trapSet(let region):
+            if let panel = panel(region) { pop("HONEYPOT SET", on: panel, Phosphor.red, size: 28) }
+            time += 0.35
+        case .grew(let uid, _, _, let power):
+            if let chip = unit(uid) { pop("GROWS TO \(power)", on: chip, Phosphor.bright, size: 24) }
+            time += 0.3
+        case .traitFound(let name, let text, let how):
+            CrackAnimator.flashTile(refs.sysopRig, color: Phosphor.amber, at: time)
+            CrackAnimator.shake(stage, amplitude: 6, at: time, duration: 0.2)
+            banner("SYSOP TRAIT FOUND\n\(name)\n\(text)\n(\(how))", Phosphor.amber, size: 40, hold: 0.9)
+        case .traitFired(let name):
+            pop(name, on: refs.sysopRig, Phosphor.amber, size: 26)
+            time += 0.3
+        case .rigLearned(let lines):
+            CrackAnimator.blink(refs.sysopRig, at: time, times: 2)
+            banner("SYSOP RIG\n" + lines.joined(separator: "\n"), Phosphor.amber, size: 34, hold: 0.5)
+        case .windowClosed(let held, let needed):
+            CrackAnimator.blink(refs.window, at: time, times: 3)
+            banner(
+                "WINDOW CLOSED\nYOU HOLD \(held.count) OF \(needed)",
+                held.count >= needed ? Phosphor.bright : Phosphor.red,
+                size: 60, hold: 0.8)
         case .drew:
             // The cards fly in from the draw pile; the next beat starts as
             // the last one leaves it.
@@ -166,6 +232,9 @@ final class BreachTimeline {
         }
     }
 
+    private func panel(_ region: String) -> Control? { refs.regions.first { $0.name == region }?.panel }
+    private func unit(_ uid: Int) -> Control? { refs.units.first { $0.uid == uid }?.view }
+
     func finish(_ done: @escaping () -> Void) {
         if refs.log.modulate.alpha == 0 {
             CrackAnimator.fadeIn(refs.log, at: time, scale: 1)
@@ -185,13 +254,23 @@ final class BreachTimeline {
         alarm = Swift.max(alarm, value)
     }
 
+    /// The region breach lets the board speak: no banners or pop-up text,
+    /// only the cards, the flashes and the motion (the maintainer, after the
+    /// third video).
+    private var quiet: Bool { play.state.board != nil }
+
     private func banner(_ text: String, _ color: Color, size: Int32 = 48, hold: Double = 0.35) {
+        guard !quiet else {
+            time += 0.25
+            return
+        }
         CrackAnimator.show(banner: text, color: color, size: size, stage: stage, at: time, hold: hold)
         time += CrackAnimator.bannerTime(hold: hold)
     }
 
     /// A result popping out of the control it changed, above it.
     private func pop(_ text: String, on control: Control, _ color: Color, size: Int32) {
+        guard !quiet else { return }
         let rect = control.getGlobalRect()
         let point = Vector2(x: rect.getCenter().x, y: rect.position.y - Float(size) / 2)
         CardFX.pop(text, at: point, color: color, size: size, layer: stage.layer, at: time)

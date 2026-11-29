@@ -41,6 +41,10 @@ final class NoCarrierGame: Control {
     var breachRun: BreachRun?
     var breachRole: String?
     var breachOwned: Int?
+    /// `--mode regions`: the region breach (addendum 05) instead of the chain.
+    var breachRegions = false
+    /// `--deck`: the run starts with these programs instead of the starter.
+    var breachDeck: [String]?
     /// The breach screen's parts, for the card a click launches.
     private var breachRefs: BreachView.Refs?
     /// The ambient activity round the breach; it outlives each redraw.
@@ -120,7 +124,9 @@ final class NoCarrierGame: Control {
         if !options.noCRT && options.gallery == nil {
             crt = CRTOverlay.attach(to: self)
         }
-        if options.mode == "breach" {
+        if options.mode == "breach" || options.mode == "regions" {
+            breachRegions = options.mode == "regions"
+            breachDeck = options.deck
             breachRole = options.role
             breachOwned = options.owned
             newBreach(seed: options.seed)
@@ -387,7 +393,10 @@ final class NoCarrierGame: Control {
         switch input {
         case .card(let index):
             breach?.clickCard(index)
-            clicked = index
+            if before.state.board == nil { clicked = index }
+        case .region(let index):
+            clicked = before.selectedCard
+            breach?.clickRegion(index)
         case .end:
             breach?.send(.endTurn)
             endedTurn = before.state.turn
@@ -406,17 +415,6 @@ final class NoCarrierGame: Control {
             before: BreachAnimator.Before(
                 alarm: before.state.alarm, password: before.state.password, launch: launch, endedTurn: endedTurn),
             learned: learned)
-    }
-
-    /// The server panel's lines whose value the action just showed.
-    private static func learned(before: BreachPlay, after: BreachPlay) -> [String] {
-        let old = before.engine.serverPanel(before.state)
-        return after.engine.serverPanel(after.state).compactMap { spec in
-            guard spec.value != nil, old.first(where: { $0.label == spec.label })?.value != spec.value else {
-                return nil
-            }
-            return spec.label
-        }
     }
 
     /// Draws the breach; with `events`, plays them out first, and the end
@@ -617,7 +615,8 @@ struct LaunchOptions {
     var hover: (x: Float, y: Float)?
     var quit = false
     var gallery: String?
-    /// `breach` (the default), `crack` or `contract`.
+    /// `breach` (the default), `regions` (the region breach), `crack` or
+    /// `contract`.
     var mode = "breach"
     var crackActions: [CrackRunAction] = []
     /// `--live`, read by the mode's own parser.
@@ -626,6 +625,8 @@ struct LaunchOptions {
     var role: String?
     /// `--owned` for a breach: the owned neighbours, instead of the roll.
     var owned: Int?
+    /// `--deck a,b,c` for a breach: the run's starting deck, by card id.
+    var deck: [String]?
     var liveGap: Double?
     var server: String?
     /// `--no-crt`: no scan lines or glow over the screen.
@@ -654,7 +655,7 @@ struct LaunchOptions {
             case "--actions": actions = rest.popFirst().map(Self.parse) ?? []
             case "--mode":
                 let value = rest.popFirst() ?? mode
-                if ["breach", "crack", "contract"].contains(value) {
+                if ["breach", "regions", "crack", "contract"].contains(value) {
                     mode = value
                 } else {
                     GD.printErr("NO CARRIER: --mode \(value) is not breach, crack or contract; playing breach")
@@ -662,6 +663,7 @@ struct LaunchOptions {
             case "--objective": objective = rest.popFirst() ?? objective
             case "--role": role = rest.popFirst()
             case "--owned": owned = rest.popFirst().flatMap { Int($0) }
+            case "--deck": deck = rest.popFirst().map { $0.split(separator: ",").map(String.init) }
             case "--server": server = rest.popFirst()
             case "--crack-actions": crackActions = rest.popFirst().map(Self.parseCrack) ?? []
             case "--live": live = rest.popFirst()
@@ -741,14 +743,19 @@ struct LaunchOptions {
     }
 
     /// `--live` for a breach: `card:N` (from 0), `end`, `jack`.
+    /// `card:N`, `end`, `jack`; in a region breach `card:N@R` picks up
+    /// card N and drops it on region R (from 1).
     static func parseBreachLive(_ text: String) -> [BreachView.Input] {
-        text.split(separator: ",").compactMap { word in
+        text.split(separator: ",").flatMap { word -> [BreachView.Input] in
             let parts = word.split(separator: ":").map(String.init)
             switch (parts.first, parts.count) {
-            case ("card", 2): return Int(parts[1]).map { .card($0) }
-            case ("end", 1): return .end
-            case ("jack", 1): return .jackOut
-            default: return nil
+            case ("card", 2):
+                let target = parts[1].split(separator: "@").compactMap { Int($0) }
+                guard let card = target.first else { return [] }
+                return target.count == 2 ? [.card(card), .region(target[1] - 1)] : [.card(card)]
+            case ("end", 1): return [.end]
+            case ("jack", 1): return [.jackOut]
+            default: return []
             }
         }
     }

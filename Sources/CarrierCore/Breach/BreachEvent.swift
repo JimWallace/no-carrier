@@ -32,6 +32,33 @@ public enum BreachEvent: Codable, Sendable, Equatable {
     /// A daemon finished: it gave `gained`, or, empty, its access was gone.
     case daemonFired(card: String, gained: [String])
     case pivoted
+    // The region breach (addendum 05).
+    /// A region's rule came into force.
+    case ruleRevealed(region: String, rule: String, text: String)
+    /// A program went into a region with this power.
+    case programRun(uid: Int, card: String, region: String, power: Int)
+    /// A HONEYPOT deleted the program as it arrived.
+    case trapSprung(card: String, region: String)
+    case programDeleted(uid: Int, name: String, region: String)
+    /// The sysop's plan for the end of this turn: card and region, in order.
+    case sysopWillPlay([String])
+    /// The sysop played a card (into a region, or none).
+    case sysopPlays(card: String, region: String?)
+    case iceUp(uid: Int, card: String, region: String, power: Int)
+    case iceDeleted(uid: Int, name: String, region: String)
+    /// The player took an ICE; it plays for them now.
+    case iceStolen(uid: Int, name: String, region: String)
+    case weakened(region: String, amount: Int)
+    case trapSet(region: String)
+    case grew(uid: Int, name: String, region: String, power: Int)
+    /// A sysop trait was found: by firing, by intel or by FINGERPRINT.
+    case traitFound(name: String, text: String, how: String)
+    /// A known trait fired again.
+    case traitFired(name: String)
+    /// The sysop's rig numbers just learned, as its panel shows them.
+    case rigLearned([String])
+    /// The connection window closed with these regions held.
+    case windowClosed(held: [String], needed: Int)
     /// What how you got in left behind.
     case aftermath([String])
     case ended(BreachOutcome, prize: String?)
@@ -66,6 +93,25 @@ public enum BreachEvent: Codable, Sendable, Equatable {
             "\(card): " + (gained.isEmpty ? "ACCESS GONE, UNLOADED" : gained.joined(separator: ", "))
         case .specsLearned(let lines): "LEARNED: " + lines.joined(separator: ", ")
         case .pivoted: "PIVOT: HALF NOISE THIS TURN"
+        case .ruleRevealed(let region, let rule, let text): "\(region) IS \(rule): \(text)"
+        case .programRun(_, let card, let region, let power): "\(card) INTO \(region): PWR \(power)"
+        case .trapSprung(let card, let region): "HONEYPOT IN \(region) DELETES \(card)"
+        case .programDeleted(_, let name, let region): "\(name) IN \(region) DELETED"
+        case .sysopWillPlay(let plays):
+            "SYSOP WILL PLAY: " + (plays.isEmpty ? "NOTHING" : plays.joined(separator: ", "))
+        case .sysopPlays(let card, let region): "SYSOP PLAYS \(card)" + (region.map { " INTO \($0)" } ?? "")
+        case .iceUp(_, let card, let region, let power): "\(card) UP IN \(region): PWR \(power)"
+        case .iceDeleted(_, let name, let region): "\(name) IN \(region) DELETED"
+        case .iceStolen(_, let name, let region): "\(name) IN \(region) IS YOURS"
+        case .weakened(let region, let amount): "YOUR PROGRAMS IN \(region) -\(amount)"
+        case .trapSet(let region): "HONEYPOT SET IN \(region)"
+        case .grew(_, let name, let region, let power): "\(name) IN \(region) GROWS TO \(power)"
+        case .traitFound(let name, let text, let how): "SYSOP TRAIT FOUND (\(how)): \(name). \(text)"
+        case .traitFired(let name): "SYSOP TRAIT: \(name)"
+        case .rigLearned(let lines): "SYSOP RIG: " + lines.joined(separator: ", ")
+        case .windowClosed(let held, let needed):
+            "WINDOW CLOSED. HELD \(held.count), NEEDED \(needed): "
+                + (held.isEmpty ? "NONE" : held.joined(separator: ", "))
         case .aftermath(let lines): lines.joined(separator: ". ")
         case .ended(.rooted, let prize): "ROOT ACCESS. " + (prize ?? "")
         case .ended(.jackedOut, let prize): "JACKED OUT WITH " + (prize ?? "NOTHING")
