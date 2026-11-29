@@ -1087,10 +1087,10 @@ clips came before it; this is the first version in the game.
   synth.
 - **`music.json` holds every choice and every curve:** the roots, modes and
   chord loops a seed can pick, the tempo range and how much stress lifts it
-  (40% at full stress), and where each part comes in. The sound itself
+  (40% at full stress then; 20% now), and where each part comes in. The sound itself
   (envelopes, levels, filter shapes) is in the synth, as the animation
   timings are in the animators. `ContentPack.validate()` checks the file.
-- **Ambient first.** Depth 0 is a drone and a pad (a chord every two bars,
+- **Ambient first** (since retuned; see "A Tron-style soundtrack" below). Depth 0 is a drone and a pad (a chord every two bars,
   slow attack). Depth 1 adds an arpeggio in 8ths and soft ticks; depth 2 a
   bass pulse and sparse hats; depth 3 a heartbeat kick. Stress drives the
   rest: from 50 a chord every bar, from 55 a bass in 16ths and the
@@ -1115,3 +1115,37 @@ clips came before it; this is the first version in the game.
 - **Cost.** About 3% of one core in an optimized build (95 s of the
   busiest arrangement render in 3 s). Play and record from
   `godot/scripts/build.sh release`.
+
+## A Tron-style soundtrack (2026-11-29, the maintainer's direction)
+
+"For the music, we need to be more Tron (like Disney's Daft Punk
+soundtrack): a little more cyber, upbeat, electronic ... sometimes there's
+a strong beat, sometimes it dies off for more ambience." This replaces
+"more ambient than clubby" in "Sound and music" above. The style is the
+reference, not the material: no melody, chord loop or sample from that
+soundtrack.
+
+- **Faster.** A calm track is 100 to 112 BPM (was 82 to 94), and full
+  stress lifts it 20% (was 40%), so the top is about 134 rather than 132:
+  the music starts upbeat instead of getting there.
+- **The beat comes in earlier and drives sooner.** The bass pulse joins the
+  arpeggio at depth 1, the kick at depth 2 (was 3). From stress 35 the
+  bass rolls in 16ths and the kick is four on the floor (was 55 and 78);
+  from 45 a snare backs it (was 60). Hats start denser (35% at no stress).
+- **Phrases: the beat comes and goes** (`music.json`, `phrasing`;
+  `MusicPhrasing.section` in CarrierMusic). Once the kick plays, each
+  16-bar phrase grooves for 12 bars, then the drums, hats and bass stop
+  for 4 while the arpeggio, pads and drone carry on. The last bar of that builds (a snare roll that thickens and
+  rises, noise sweeping up), and the next phrase opens on a drop: a crash
+  and a low brass swell. From stress 85 there are no breakdowns: a line
+  that hot never rests.
+- **The sidechain pump.** The pads, the drone, the bass, the arpeggio and
+  the swell duck under each kick, deeper the harder it hits (at most 75%),
+  and come back over about a beat. The drone also steps back (to 45%)
+  while the drums play and swells back in a breakdown. In a breakdown
+  there is no kick, so the pads open out, which is what makes the drop
+  land. Measured offline on the bundled rig's track, the low end swings
+  about twice as hard in a groove as before.
+- The sound of each part (the swell's voicing, the pump's depth and
+  recovery, the roll) is in the synth, as before; where each comes in is
+  `music.json`.
