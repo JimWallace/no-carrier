@@ -25,6 +25,10 @@ public struct BreachContent: Codable, Sendable, Equatable {
     public var password: BreachPassword
     /// What the alarm at the end says about how you got in.
     public var aftermath: BreachAftermath
+    /// The player's rig and relic slots.
+    public var rig: BreachRig
+    /// How a server's hardware is drawn and revealed.
+    public var serverRig: BreachServerRigTables
 
     public func card(_ id: String) -> BreachCard? { cards.first { $0.id == id } }
     public func tag(_ id: String) -> BreachTag? { tags.first { $0.id == id } }

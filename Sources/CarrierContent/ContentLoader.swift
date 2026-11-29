@@ -10,7 +10,7 @@ public enum ContentLoader {
     /// The file names a content directory holds.
     public static let fileNames = [
         "cards.json", "ice.json", "os_families.json", "hardware.json", "orgs.json", "tuning.json", "maps.json",
-        "objectives.json", "flags.json", "crack.json", "breach.json",
+        "objectives.json", "flags.json", "crack.json", "breach.json", "music.json",
     ]
 
     /// The content that ships with this build.
@@ -67,7 +67,8 @@ public enum ContentLoader {
             objectives: try decode([ObjectiveDefinition].self, "objectives.json"),
             flags: try decode([FlagDefinition].self, "flags.json"),
             crack: try decodeOptional(CrackContent.self, "crack.json"),
-            breach: try decodeOptional(BreachContent.self, "breach.json")
+            breach: try decodeOptional(BreachContent.self, "breach.json"),
+            music: try decodeOptional(MusicContent.self, "music.json")
         )
         let errors = pack.validate()
         guard errors.isEmpty else { throw .invalidContent(errors) }

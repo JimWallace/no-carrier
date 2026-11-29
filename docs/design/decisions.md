@@ -978,3 +978,137 @@ owned neighbours (addendum 04, §5 and §6).
   the password at once.
 - **Jacking out keeps a banked prize** even after the access is lost.
 
+## The two rigs (2026-11-29, the maintainer's answers)
+
+Addendum 04, §12.
+
+- **One rig, and it is the player's relic bar.** The breach shows it from
+  `breach.json` (`rig`). When the fight and the breach merge, they read the
+  same rig; the fight's `tuning.json` rig waits for that.
+- **A rig part shows a number the rules already use.** The starting rig
+  gives today's numbers, so nothing plays differently.
+- **Loudness stays on programs.** The modem shows no number.
+- **A server's hardware explains and changes no rule yet** (the
+  maintainer: "explain for now"). Making it change a rule would be a
+  flagged mechanic.
+- **The server reveals itself with depth** (`serverRig.reveal`), and stays
+  revealed when access is lost (`BreachState.deepest`). The engine sends
+  `specsLearned` so a frontend can show the new lines.
+- **The server's hardware draws from `Seed.derive(seed, "rig")`,** passed in
+  by the frontend (`BreachRigGenerator` in `CarrierGen`), because
+  `CarrierCore` cannot read the org and OS tables of the contract content.
+
+## Sound and music (2026-11-29, the maintainer's answers)
+
+- **The rule against sound before the MVP playtest is lifted,** and so is
+  the one against a CRT shader (the scan-line overlay). Steam still waits.
+- **A full game soundtrack, everywhere:** the breach, the crack, the map
+  and the fight, and the menus.
+- **More ambient than clubby,** with room to lift the tempo as the alarm
+  rises.
+- **The music follows the player's rig, not each server,** so a run keeps
+  one sound until the rig changes. It may become a fixed set of tracks
+  later rather than strictly procedural.
+- **The music never draws from the game's PRNG** and no rule reads it.
+
+## The breach screen comes alive (2026-11-29, the maintainer's direction)
+
+"Let's start fine-tuning the visual. I want this to feel more retro without
+degrading the graphics. Can we simulate scan lines, and have more activity
+on the screen? ... Players should feel that when they play a card they also
+feel powerful, enabled, agentic." All of it is in the Godot frontend; no
+rule, tuning number or event changed.
+
+- **A light CRT overlay** (the rule against it is lifted; see "Sound and
+  music" above):
+  `godot/project/shaders/crt.gdshader` on a canvas layer over every screen
+  (`CRTOverlay`). One-pixel scan lines every third physical row (14% darker),
+  a faint glow round bright pixels, a slow roll bar off screen part of the
+  time, a soft edge. No blur, no curvature, no noise: text stays sharp at
+  1440x900. `--no-crt` turns it off; the component gallery never has it.
+  Steam still waits.
+- **Ambient activity round the breach** (`AmbientFeed`, `AmbientText`,
+  `AmbientView`): the player's terminal scrolls code (hex dumps, disassembly,
+  shell commands), the server's syslog scrolls its daemons, and a NET panel
+  shows packets each way, a load sparkline, byte counts, a hex stream and the
+  open ports. It names only what the player knows (the OS, the known
+  services and hash), never a hidden property. Events put their own lines
+  in: the program just run, what it gained, the password rounds, the sysop's
+  commands in red. It quickens as the alarm climbs.
+- **Ambient text is deterministic.** It draws from its own
+  `Xoshiro256StarStar`, seeded with `Seed.derive(seed, "ambient")`, and moves
+  with the frame's delta, so a Movie Maker recording (fixed frame rate) of
+  the same seed and inputs is the same. Godot's `randf` and the system RNG
+  are never used. It lives in `NoCarrierGame` across redraws and binds to
+  each new screen's labels.
+- **Cards hit** (`CardFX`, `BreachTimeline`). Under the mouse a card lifts
+  18 px and glows. Played, a copy of it winds up (0.07 s), snaps to what it
+  hit (0.17 s): the access chip it gained, the password meter, RAM, the
+  server panel for what it found or failed on, the discard for a drop. The
+  hit is a ring, a burst of code scraps, a flash in the hit's color, a screen
+  kick in proportion to the card (cost, noise, what it got), and a 0.07 s
+  hit-stop (the card hangs on its target, white-hot, before the hit goes
+  off; a tween, not `Engine.timeScale`, so nothing else stalls). The result lands at once as a pop where it
+  happened (`+FOOTHOLD`, `-3`), instead of a banner that holds the screen:
+  the core hit is under 0.4 s. Depth, password cracked and the sysop keep
+  their banners.
+- **A refused card shakes and says why above itself,** at once, and blocks
+  nothing.
+- **The top corners stay free** for the rig panels (the player's and the
+  server's): the feeds sit lower, under the server's panels on the left and
+  below a reserved gap on the right.
+
+
+## The soundtrack, as built (2026-11-29)
+
+How the music in the Godot frontend works. Sketches and the first listening
+clips came before it; this is the first version in the game.
+
+- **Two halves.** `CarrierMusic` (main package, in the `CarrierEngine`
+  product) is pure and integer-only, like the rules: it composes a
+  `MusicScore` from a seed and reads a `MusicMood` (stress 0 to 100, depth
+  0 to 3, a blow coming, the scene) and `MusicCue`s from each mode's state
+  and events. The synth is in `godot/extension/.../Audio/`: Swift voices
+  (PolyBLEP saws and squares, a state-variable filter, envelopes) fill two
+  `AudioStreamGenerator`s from `_process`, and Godot's own delay, reverb
+  and hard limiter on the `Music` and `MusicSpace` buses do the rest.
+  `scripts/check-core-purity.sh` covers `CarrierMusic`.
+- **The seed is the rig.** `MusicSeed.rig` hashes the breach rig's part
+  slots and names (`breach.json`, `rig.parts`); the composer draws from its
+  own `Xoshiro256StarStar` on `Seed.derive(seed, "music")`. Same rig, same
+  track; the game's PRNG is never touched. A snapshot pins the bundled
+  rig's track.
+- **A track is data.** `MusicScore` is `Codable`, and `music.json` has a
+  `tracks` list. When it holds any, the seed picks one of them instead of
+  composing, so a fixed set of authored tracks needs no change to the
+  synth.
+- **`music.json` holds every choice and every curve:** the roots, modes and
+  chord loops a seed can pick, the tempo range and how much stress lifts it
+  (40% at full stress), and where each part comes in. The sound itself
+  (envelopes, levels, filter shapes) is in the synth, as the animation
+  timings are in the animators. `ContentPack.validate()` checks the file.
+- **Ambient first.** Depth 0 is a drone and a pad (a chord every two bars,
+  slow attack). Depth 1 adds an arpeggio in 8ths and soft ticks; depth 2 a
+  bass pulse and sparse hats; depth 3 a heartbeat kick. Stress drives the
+  rest: from 50 a chord every bar, from 55 a bass in 16ths and the
+  arpeggio in 16ths, from 60 a half-time snare, from 70 the tonic and
+  flat-two loop and the alarm's pulse, from 78 four on the floor. Glitches
+  (modem chirps, stutters, crushes) start above 30.
+- **Each mode's mood.** The breach: alarm, access depth, and a sysop move
+  due after this turn that would hurt (it takes access the player holds,
+  patches the server, or pushes the alarm past 70); a corporate sysop
+  acts every turn, so a riser on every move would mean nothing. The crack: alarm, servers cracked plus the first
+  guess, one HOLD from the trace. The contract map: the trace or the alert,
+  the share of the network held. The fight: the trace or lost integrity,
+  layers breached. Rewards and upgrades are calm.
+- **Cues land one a 16th,** in the order of the action's events, so a
+  batch follows the screen as it plays the events out.
+- **Endings.** Root (and a won run or contract): the arrangement clears
+  and a major-seventh chord opens. Traced: the tape stops, line noise, the
+  2100 Hz carrier tone, silence, then the drone returns. Jacked out: a fade
+  and a hang-up click.
+- **Options.** `--no-music` on the Godot command line; M mutes in play. No
+  environment variable.
+- **Cost.** About 3% of one core in an optimized build (95 s of the
+  busiest arrangement render in 3 s). Play and record from
+  `godot/scripts/build.sh release`.

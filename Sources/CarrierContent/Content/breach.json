@@ -573,5 +573,107 @@
   "aftermath": {
     "quietAlarm": 35,
     "loudAlarm": 70
+  },
+  "rig": {
+    "parts": [
+      {
+        "slot": "CPU",
+        "name": "M486DX2/66",
+        "sets": "energy"
+      },
+      {
+        "slot": "RAM",
+        "name": "8 MB",
+        "sets": "ram"
+      },
+      {
+        "slot": "CACHE",
+        "name": "64K",
+        "sets": "handSize"
+      },
+      {
+        "slot": "MODEM",
+        "name": "2400 BAUD"
+      },
+      {
+        "slot": "DISK",
+        "name": "40 MB",
+        "sets": "dropCost"
+      }
+    ],
+    "relicSlots": 2
+  },
+  "serverRig": {
+    "roles": [
+      {
+        "role": "kiosk",
+        "orgs": [
+          "university",
+          "isp"
+        ],
+        "ramMB": [
+          4,
+          8
+        ],
+        "lines": [
+          "2400 BAUD",
+          "9600 BAUD"
+        ]
+      },
+      {
+        "role": "corporate",
+        "orgs": [
+          "bank",
+          "corp",
+          "isp"
+        ],
+        "ramMB": [
+          8,
+          16,
+          24
+        ],
+        "lines": [
+          "9600 BAUD",
+          "14.4K BAUD"
+        ]
+      },
+      {
+        "role": "root",
+        "orgs": [
+          "bank",
+          "corp"
+        ],
+        "ramMB": [
+          24,
+          32
+        ],
+        "lines": [
+          "14.4K BAUD",
+          "28.8K BAUD"
+        ]
+      }
+    ],
+    "reveal": [
+      {
+        "spec": "host",
+        "depth": 0
+      },
+      {
+        "spec": "line",
+        "depth": 0
+      },
+      {
+        "spec": "cpu",
+        "depth": 1
+      },
+      {
+        "spec": "ram",
+        "depth": 2
+      },
+      {
+        "spec": "org",
+        "depth": 3
+      }
+    ]
   }
 }

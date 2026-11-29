@@ -32,6 +32,9 @@ public struct BreachState: Codable, Sendable, Equatable {
     public internal(set) var daemons: [BreachDaemon] = []
     /// LOGIN came through people (PHISH, PASSWORD REUSE).
     public internal(set) var socialLogin = false
+    /// The deepest depth reached: what the player has learned of the
+    /// server stays learned when access is lost.
+    public internal(set) var deepest = 0
     var rng: Xoshiro256StarStar
 
     public var isOver: Bool { outcome != nil }

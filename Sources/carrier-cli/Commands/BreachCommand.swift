@@ -1,5 +1,6 @@
 import ArgumentParser
 import CarrierCore
+import CarrierGen
 import CarrierSim
 import CarrierTerminal
 
@@ -25,7 +26,8 @@ struct BreachCommand: ParsableCommand {
     var owned: Int?
 
     func run() throws {
-        guard let breach = try contentOptions.load().breach else {
+        let pack = try contentOptions.load()
+        guard let breach = pack.breach else {
             throw ValidationError("content: breach.json is missing")
         }
         guard breach.role(role.lowercased()) != nil else {
@@ -43,7 +45,8 @@ struct BreachCommand: ParsableCommand {
             return
         }
         var session = BreachSession(
-            engine: BreachEngine(content: breach), seed: seed, roleID: role.lowercased(), owned: owned)
+            engine: BreachEngine(content: breach), seed: seed, roleID: role.lowercased(), owned: owned,
+            rig: { BreachRigGenerator(content: pack).generate(seed: seed, server: $0) })
         Output.write(style.screen(BreachScreen(session: session, style: style).lines(prompt: nil)) + "\n")
         while !session.state.isOver, let line = readLine() {
             if !session.submit(line) { break }

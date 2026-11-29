@@ -24,10 +24,24 @@ enum BreachView {
         var sysop = Control()
         var jackOut = Button()
         var log = Control()
+        /// Each card's holder (which a draw fades in) and the card itself
+        /// (which lifts, flies and shakes).
         var hand: [Control] = []
+        var faces: [Control] = []
+        var discard = Control()
+        var ttyLines: [Label] = []
+        var syslogLines: [Label] = []
+        var wireLines: [Label] = []
         var password = ProgressBar()
         var passwordLabel = Label()
         var running = Control()
+        /// The rig panels' lines, for the console to type out.
+        var rigRows: [BreachRigPanels.Row] = []
+        var serverRows: [BreachRigPanels.Row] = []
+
+        var ambient: AmbientView.Refs? {
+            AmbientView.refs(tty: ttyLines, syslog: syslogLines, wire: wireLines)
+        }
     }
 
     static func make(_ play: BreachPlay, input: @escaping (Input) -> Void) -> (view: Control, refs: Refs) {
@@ -39,6 +53,7 @@ enum BreachView {
         middle.sizeFlagsVertical = .expandFill
         middle.addChild(node: side(play, refs: refs))
         middle.addChild(node: chain(play, refs: refs, input: input))
+        middle.addChild(node: serverSide(play, refs: refs))
         root.addChild(node: middle)
         let log = LogPanel.make(play.log, lines: 4)
         refs.log = log
@@ -83,55 +98,14 @@ enum BreachView {
         return Phosphor.panel(row)
     }
 
-    /// What is known of the server, and what the sysop will do.
+    /// The player's side: the rig, and the terminal under it.
     private static func side(_ play: BreachPlay, refs: Refs) -> Control {
-        let state = play.state
-        let column = Phosphor.vbox(separation: 12)
+        let column = Phosphor.vbox(separation: 10)
         column.customMinimumSize = Vector2(x: 300, y: 0)
-        let properties = Phosphor.vbox(separation: 4)
-        properties.addChild(node: Phosphor.label("THE SERVER", color: Phosphor.bright, size: 18))
-        for line in play.engine.describe(state) {
-            let unknown = line.hasPrefix("?")
-            properties.addChild(
-                node: Phosphor.label(
-                    unknown ? line + " (UNKNOWN)" : line, color: unknown ? Phosphor.amber : Phosphor.green))
-        }
-        let propertiesPanel = Phosphor.panel(properties)
-        refs.properties = propertiesPanel
-        column.addChild(node: propertiesPanel)
-
-        let sysop = Phosphor.vbox(separation: 4)
-        sysop.addChild(node: Phosphor.label("SYSOP", color: Phosphor.bright, size: 18))
-        if let plan = state.sysopPlan {
-            let when = BreachEngine.when(turns: state.sysopIn)
-            let line = Phosphor.label(
-                "\(plan.label)\n\(when)", color: state.sysopIn == 0 ? Phosphor.red : Phosphor.amber, size: 18)
-            line.autowrapMode = .wordSmart
-            sysop.addChild(node: line)
-        }
-        let sysopPanel = Phosphor.panel(sysop)
-        refs.sysop = sysopPanel
-        column.addChild(node: sysopPanel)
-
-        let running = Phosphor.vbox(separation: 4)
-        running.addChild(
-            node: Phosphor.label(
-                "RUNNING  \(state.daemons.count)/\(play.content.ram) RAM", color: Phosphor.bright, size: 18))
-        if state.daemons.isEmpty {
-            running.addChild(node: Phosphor.label("NOTHING", color: Phosphor.dim))
-        }
-        for daemon in state.daemons {
-            let name = play.content.card(daemon.cardID)?.name ?? daemon.cardID
-            let wait = daemon.turnsLeft.map { "  \($0) TURNS" } ?? ""
-            running.addChild(node: Phosphor.label(name + wait, color: Phosphor.green))
-        }
-        let runningPanel = Phosphor.panel(running)
-        refs.running = runningPanel
-        column.addChild(node: runningPanel)
-        column.addChild(node: Phosphor.spacer())
-        let note = Phosphor.label("DEEPER ACCESS WAKES THE SYSOP.", color: Phosphor.dim, size: 12)
-        note.autowrapMode = .wordSmart
-        column.addChild(node: note)
+        column.addChild(node: BreachRigPanels.player(play, refs: refs))
+        let tty = AmbientView.feed(title: "TTY0  YOUR TERMINAL", lines: 16, minimumLines: 3)
+        refs.ttyLines = tty.labels
+        column.addChild(node: tty.panel)
         return column
     }
 
@@ -144,6 +118,7 @@ enum BreachView {
         let column = Phosphor.vbox(separation: 16)
         column.sizeFlagsHorizontal = .expandFill
         column.alignment = .center
+        column.addChild(node: Phosphor.spacer())
 
         let chips = Phosphor.hbox(separation: 8)
         chips.alignment = .center
@@ -185,7 +160,7 @@ enum BreachView {
                 box.addChild(node: tag)
             }
             let panel = PanelContainer()
-            panel.customMinimumSize = Vector2(x: 168, y: 118)
+            panel.customMinimumSize = Vector2(x: 150, y: 118)
             let fill = reached ? (prize.depth == content.maxDepth ? Phosphor.amber : Phosphor.bright) : Phosphor.panel
             panel.addThemeStyleboxOverride(
                 name: "panel",
@@ -211,7 +186,48 @@ enum BreachView {
         jack.sizeFlagsHorizontal = .shrinkCenter
         refs.jackOut = jack
         column.addChild(node: jack)
+        column.addChild(node: Phosphor.spacer())
+        column.addChild(node: AmbientView.wire(&refs.wireLines))
         return column
+    }
+
+    /// The server's side: its rig, the sysop's next move, and its log.
+    private static func serverSide(_ play: BreachPlay, refs: Refs) -> Control {
+        let state = play.state
+        let column = Phosphor.vbox(separation: 10)
+        column.customMinimumSize = Vector2(x: 320, y: 0)
+        column.addChild(node: BreachRigPanels.server(play, refs: refs))
+        let sysop = Phosphor.vbox(separation: 2)
+        let every = play.content.role(state.server.roleID)?.sysopEvery ?? 1
+        let head = Phosphor.hbox(separation: 8)
+        head.addChild(node: Phosphor.label("SYSOP", color: Phosphor.bright, size: 18))
+        head.addChild(node: Phosphor.spacer())
+        head.addChild(
+            node: Phosphor.label(every <= 1 ? "EVERY TURN" : "EVERY \(every) TURNS", color: Phosphor.dim, size: 12))
+        sysop.addChild(node: head)
+        if let plan = state.sysopPlan {
+            let when = BreachEngine.when(turns: state.sysopIn)
+            let line = Phosphor.label(
+                "\(plan.label) \(when)", color: state.sysopIn == 0 ? Phosphor.red : Phosphor.amber, size: 16)
+            line.autowrapMode = .wordSmart
+            sysop.addChild(node: line)
+        }
+        let sysopPanel = Phosphor.panel(sysop)
+        refs.sysop = sysopPanel
+        column.addChild(node: sysopPanel)
+        let log = AmbientView.feed(title: "SYSLOG  THE SERVER", lines: 32, minimumLines: 3)
+        refs.syslogLines = log.labels
+        column.addChild(node: log.panel)
+        return column
+    }
+
+    /// A hand card as the hand shows it.
+    static func model(_ play: BreachPlay, card: BreachCard) -> BreachCardView.Model {
+        let state = play.state
+        return BreachCardView.Model(
+            card: card, rules: play.engine.rules(card),
+            refusal: state.isOver ? nil : play.engine.refusal(card, in: state)?.label,
+            gamble: play.engine.gamble(card, in: state), dropping: play.dropping)
     }
 
     private static func hand(
@@ -224,16 +240,16 @@ enum BreachView {
         cards.alignment = .center
         for (index, instance) in state.hand.enumerated() {
             guard let card = play.content.card(instance.cardID) else { continue }
-            let model = BreachCardView.Model(
-                card: card, rules: play.engine.rules(card),
-                refusal: state.isOver ? nil : play.engine.refusal(card, in: state)?.label,
-                gamble: play.engine.gamble(card, in: state), dropping: play.dropping)
-            let view = BreachCardView.make(model) { input(.card(index)) }
-            refs.hand.append(view)
-            cards.addChild(node: view)
+            let face = BreachCardView.make(model(play, card: card)) { input(.card(index)) }
+            let slot = CardFX.hoverSlot(face)
+            refs.hand.append(slot)
+            refs.faces.append(face)
+            cards.addChild(node: slot)
         }
         row.addChild(node: cards)
-        row.addChild(node: PileView.make("DISCARD", count: state.discardPile.count))
+        let discard = PileView.make("DISCARD", count: state.discardPile.count)
+        refs.discard = discard
+        row.addChild(node: discard)
         let buttons = Phosphor.vbox(separation: 6)
         let end = Phosphor.button("END TURN") { input(.end) }
         end.customMinimumSize = Vector2(x: 170, y: 56)
@@ -276,5 +292,21 @@ enum BreachView {
         refs.password = bar
         refs.passwordLabel = label
         return row
+    }
+}
+
+extension BreachView {
+    /// The card clicked at `index` on the screen `refs` drew from `play`,
+    /// ready to fly (`CardFX.strike`), with what it did (`events`).
+    static func launch(
+        _ index: Int, play: BreachPlay, refs: Refs?, events: [BreachEvent], feed: AmbientFeed?
+    ) -> CardFX.Launch? {
+        guard let face = refs?.faces[safe: index], let instance = play.state.hand[safe: index],
+            let card = play.content.card(instance.cardID)
+        else { return nil }
+        let power = CardFX.power(of: card, events: events)
+        let tokens = (0..<(6 + power)).map { _ in feed?.token() ?? "NOP" }
+        return CardFX.Launch(
+            index: index, model: model(play, card: card), rect: face.getGlobalRect(), power: power, tokens: tokens)
     }
 }

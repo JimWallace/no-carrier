@@ -57,6 +57,9 @@ package struct BreachScreen {
             let when = BreachEngine.when(turns: state.sysopIn)
             lines += Columns.wrap("SYSOP \(plan.label) \(when)", indent: "      ")
         }
+        if let host = engine.serverPanel(state).first(where: { $0.label == "HOST" })?.value {
+            lines.append("HOST: " + host)
+        }
         lines += Columns.wrap("KNOWN: " + engine.describe(state).joined(separator: ", "), indent: "       ")
         return lines
     }
