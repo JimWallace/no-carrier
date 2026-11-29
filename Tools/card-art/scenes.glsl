@@ -540,3 +540,300 @@ vec2 nullRoute(vec3 p) {
   float lampBase = sdCyl(q - vec3(-0.65, 0.64, 0.), 0.04, 0.03);
   return U(U(vec2(min(legs, lampBase), 3.), vec2(boards, 7.)), vec2(lamp, 5.));
 }
+
+// ---- The breach deck. Cards that share an id with a contract card
+// (DICTIONARY, KEYLOGGER, PHISH, OVERFLOW, PAYLOAD) use its picture.
+
+// The key shape of SUDO, for PASSWORD REUSE.
+float keyShape(vec3 p) {
+  vec3 b = p - vec3(-0.5, 0., 0.);
+  float bow = length(vec2(length(b.xy) - 0.22, b.z)) - 0.06;
+  float shaft = sdCap(p, vec3(-0.28, 0., 0.), vec3(0.68, 0., 0.), 0.05);
+  float teeth = min(sdBox(p - vec3(0.58, -0.11, 0.), vec3(0.04, 0.1, 0.035)), sdBox(p - vec3(0.43, -0.08, 0.), vec3(0.035, 0.08, 0.035)));
+  teeth = min(teeth, sdBox(p - vec3(0.3, -0.06, 0.), vec3(0.03, 0.06, 0.035)));
+  return min(min(bow, shaft), teeth);
+}
+
+// NMAP: a sonar scope with a sweep and lit contacts.
+vec2 nmap(vec3 p) {
+  vec3 q = p - vec3(0., -0.1, 0.);
+  q.yz = rot(0.8) * q.yz;
+  float body = sdCyl(q, 0.62, 0.06);
+  float rings = 1e5;
+  for (int i = 1; i <= 3; i++) rings = min(rings, sdTorus(q - vec3(0., 0.06, 0.), float(i) * 0.15, 0.008));
+  float rim = sdTorus(q - vec3(0., 0.06, 0.), 0.6, 0.03);
+  float a = atan(q.z, q.x);
+  float sweep = max(sdBox(vec3(q.x, q.y - 0.065, q.z), vec3(0.58, 0.006, 0.58)), max(length(q.xz) - 0.58, abs(mod(a - 0.6, 6.2832) - 0.3) - 0.3));
+  float blips = 1e5;
+  for (int i = 0; i < 5; i++) {
+    float f = float(i), r = 0.15 + hash1(f * 2.1) * 0.4, b = hash1(f * 5.3) * 6.2832;
+    blips = min(blips, length(q - vec3(cos(b) * r, 0.08, sin(b) * r)) - 0.028);
+  }
+  float stand = sdCap(p, vec3(0., G, -0.3), vec3(0., -0.2, -0.3), 0.05);
+  vec2 r = U(vec2(min(body, stand), 3.), vec2(min(rings, rim), 2.));
+  return U(U(r, vec2(sweep, 10.)), vec2(blips, 5.));
+}
+
+// FTP ANON: a filing cabinet with a drawer open to anyone.
+vec2 ftpAnon(vec3 p) {
+  p.xz = rot(0.5) * p.xz;
+  vec3 q = p - vec3(0., G, 0.);
+  float cab = sdRBox(q - vec3(0., 0.55, 0.), vec3(0.32, 0.55, 0.36), 0.02);
+  for (int i = 0; i < 3; i++) cab = max(cab, -sdBox(q - vec3(0., 0.22 + float(i) * 0.34, 0.37), vec3(0.28, 0.14, 0.03)));
+  float drawer = sdRBox(q - vec3(0., 0.9, 0.56), vec3(0.28, 0.14, 0.32), 0.01);
+  drawer = max(drawer, -sdBox(q - vec3(0., 0.98, 0.56), vec3(0.26, 0.14, 0.3)));
+  float handles = 1e5;
+  for (int i = 0; i < 3; i++) handles = min(handles, sdBox(q - vec3(0., 0.22 + float(i) * 0.34, i == 2 ? 0.9 : 0.38), vec3(0.08, 0.015, 0.02)));
+  float files = 1e5;
+  for (int i = 0; i < 6; i++) {
+    vec3 f = q - vec3(0., 0.98 + hash1(float(i)) * 0.05, 0.36 + float(i) * 0.07);
+    f.yz = rot(0.15) * f.yz;
+    files = min(files, sdBox(f, vec3(0.24, 0.13, 0.006)));
+  }
+  return U(U(vec2(min(cab, drawer), 1.), vec2(handles, 2.)), vec2(files, 4.));
+}
+
+// SMB NULL: a crate, open, with nothing in it.
+vec2 smbNull(vec3 p) {
+  p.xz = rot(0.45) * p.xz;
+  vec3 q = p - vec3(0., G + 0.3, 0.);
+  float box = sdRBox(q, vec3(0.45, 0.3, 0.35), 0.02);
+  box = max(box, -sdBox(q - vec3(0., 0.05, 0.), vec3(0.41, 0.3, 0.31)));
+  vec3 l = q - vec3(0., 0.3, -0.35);
+  l.yz = rot(1.9) * l.yz;
+  float lid = sdRBox(l - vec3(0., 0., 0.35), vec3(0.46, 0.025, 0.36), 0.015);
+  vec3 s = vec3(q.x, mod(q.y + 0.3, 0.15) - 0.075, q.z);
+  float slats = max(sdBox(s, vec3(0.455, 0.006, 0.355)), box - 0.01);
+  float inside = sdBox(q - vec3(0., -0.2, 0.), vec3(0.41, 0.06, 0.31));
+  return U(U(vec2(min(box, lid), 3.), vec2(slats, 8.)), vec2(inside, 8.));
+}
+
+// TELNET: an old terminal, its screen lit.
+vec2 telnet(vec3 p) {
+  p.xz = rot(0.4) * p.xz;
+  vec3 q = p - vec3(0., G, 0.);
+  float crt = sdRBox(q - vec3(0., 0.62, -0.05), vec3(0.42, 0.34, 0.36), 0.08);
+  crt = smin(crt, sdRBox(q - vec3(0., 0.6, -0.4), vec3(0.28, 0.24, 0.2), 0.06), 0.05);
+  crt = max(crt, -sdRBox(q - vec3(0., 0.64, 0.33), vec3(0.32, 0.25, 0.06), 0.04));
+  float screen = sdRBox(q - vec3(0., 0.64, 0.27), vec3(0.31, 0.24, 0.02), 0.04);
+  float lines = 1e5;
+  for (int i = 0; i < 5; i++) lines = min(lines, sdBox(q - vec3(-0.12 + hash1(float(i)) * 0.05, 0.8 - float(i) * 0.07, 0.3), vec3(0.12 + hash1(float(i) * 3.) * 0.08, 0.012, 0.01)));
+  float stand = sdCyl(q - vec3(0., 0.15, -0.05), 0.2, 0.15);
+  float kb = sdRBox(q - vec3(0., 0.05, 0.62), vec3(0.45, 0.04, 0.16), 0.02);
+  return U(U(vec2(min(min(crt, stand), kb), 3.), vec2(screen, 10.)), vec2(lines, 5.));
+}
+
+// WEB SHELL: a wire globe with a shell lodged in it.
+vec2 webShell(vec3 p) {
+  vec3 q = p - vec3(0., 0.02, 0.);
+  q.xz = rot(0.4) * q.xz; q.xy = rot(0.25) * q.xy;
+  float wires = 1e5;
+  for (int i = -2; i <= 2; i++) {
+    float y = float(i) * 0.15;
+    wires = min(wires, sdTorus(q - vec3(0., y, 0.), sqrt(0.36 - y * y), 0.012));
+  }
+  for (int i = 0; i < 4; i++) {
+    vec3 m = q;
+    m.xz = rot(float(i) * 0.785) * m.xz;
+    wires = min(wires, length(vec2(length(m.xy) - 0.6, m.z)) - 0.012);
+  }
+  vec3 s = q - vec3(0.32, 0.18, 0.42);
+  s.xz = rot(-0.6) * s.xz;
+  float cone = sdCone2(vec2(length(s.xy), s.z), 0.16, 0.01, 0.2);
+  float ridges = sin(s.z * 60. + atan(s.y, s.x) * 2.) * 0.008;
+  float shell = cone + ridges;
+  float stand = min(sdCap(p, vec3(0., G, 0.), vec3(0., -0.55, 0.), 0.035), sdCyl(p - vec3(0., G + 0.02, 0.), 0.22, 0.02));
+  return U(U(vec2(wires, 2.), vec2(shell, 4.)), vec2(stand, 3.));
+}
+
+// PORT KNOCK: a heavy door with a ring knocker.
+vec2 portKnock(vec3 p) {
+  p.xz = rot(0.35) * p.xz;
+  vec3 q = p - vec3(0., G, 0.);
+  float frame = sdBox(q - vec3(0., 0.62, 0.), vec3(0.55, 0.62, 0.08));
+  frame = max(frame, -sdBox(q - vec3(0., 0.56, 0.), vec3(0.42, 0.56, 0.2)));
+  float door = sdBox(q - vec3(0., 0.56, -0.02), vec3(0.42, 0.56, 0.05));
+  vec3 pl = vec3(abs(q.x) - 0.2, mod(q.y, 0.37) - 0.185, q.z - 0.04);
+  float panels = max(sdRBox(pl, vec3(0.16, 0.14, 0.02), 0.02), door - 0.03);
+  vec3 k = q - vec3(0., 0.75, 0.09);
+  float ringK = length(vec2(length(k.xy - vec2(0., -0.1)) - 0.1, k.z)) - 0.018;
+  float boss = sdCyl(vec3(k.x, k.z, k.y), 0.05, 0.02);
+  float studs = 1e5;
+  for (int i = 0; i < 3; i++) studs = min(studs, length(q - vec3(0., 0.3 + float(i) * 0.1, 0.06)) - 0.02 - 0.012 * float(2 - i));
+  return U(U(vec2(min(frame, door), 1.), vec2(panels, 3.)), U(vec2(min(ringK, boss), 2.), vec2(studs, 5.)));
+}
+
+// BRUTE FORCE: a sledgehammer cracking a block.
+vec2 bruteForce(vec3 p) {
+  p.xz = rot(0.35) * p.xz;
+  vec3 b = p - vec3(0.2, G + 0.22, 0.);
+  float block = sdRBox(b, vec3(0.32, 0.22, 0.3), 0.02);
+  float crack = abs(b.x + 0.06 * sin(b.y * 25.) + 0.04 * sin(b.z * 17.)) - 0.012;
+  block = max(block, -max(crack, -(b.y - 0.0)));
+  vec3 h = p - vec3(-0.15, 0.3, 0.);
+  h.xy = rot(0.65) * h.xy;
+  float head = sdRBox(h - vec3(0., -0.02, 0.), vec3(0.12, 0.22, 0.12), 0.02);
+  float handle = sdCap(h, vec3(0., 0., 0.), vec3(-0.85, 0., 0.), 0.035);
+  float chips = 1e5;
+  for (int i = 0; i < 7; i++) {
+    float f = float(i);
+    vec3 c = p - vec3(0.25 + (hash1(f) - 0.5) * 0.7, G + 0.5 + hash1(f * 2.) * 0.35, (hash1(f * 3.) - 0.5) * 0.5);
+    c.xy = rot(f) * c.xy;
+    chips = min(chips, sdBox(c, vec3(0.035, 0.025, 0.03)));
+  }
+  return U(U(vec2(block, 3.), vec2(head, 1.)), U(vec2(handle, 3.), vec2(chips, 4.)));
+}
+
+// RAINBOW TABLE: a table, and a prism fanning light across it.
+vec2 rainbowTable(vec3 p) {
+  p.xz = rot(0.4) * p.xz;
+  vec3 q = p - vec3(0., G, 0.);
+  float table = sdRBox(q - vec3(0., 0.5, 0.), vec3(0.75, 0.03, 0.45), 0.01);
+  vec3 l = vec3(abs(q.x) - 0.65, q.y - 0.25, abs(q.z) - 0.37);
+  table = min(table, sdBox(l, vec3(0.03, 0.25, 0.03)));
+  vec3 pr = q - vec3(-0.3, 0.75, 0.);
+  pr.xz = rot(1.2) * pr.xz;
+  float prism = max(sdBox(pr, vec3(0.25, 0.25, 0.2)), max(abs(pr.x) * 0.866 + pr.y * 0.5 - 0.1, -pr.y - 0.22));
+  float beams = sdBox(q - vec3(-0.85, 0.72, 0.), vec3(0.45, 0.012, 0.015));
+  for (int i = 0; i < 4; i++) {
+    vec3 c = q - vec3(-0.22, 0.7 - float(i) * 0.025, 0.);
+    c.xz = rot(-0.25 + float(i) * 0.17) * c.xz;
+    beams = min(beams, sdBox(c - vec3(0.45, 0., 0.), vec3(0.45, 0.012, 0.012 + float(i) * 0.006)));
+  }
+  float sheets = 1e5;
+  for (int i = 0; i < 4; i++) sheets = min(sheets, sdBox(q - vec3(0.35 + float(i) * 0.04, 0.54 + float(i) * 0.012, -0.18 + float(i) * 0.06), vec3(0.18, 0.004, 0.13)));
+  return U(U(vec2(table, 1.), vec2(prism, 2.)), U(vec2(beams, 5.), vec2(sheets, 6.)));
+}
+
+// BOTNET: a web of machines, the infected ones lit.
+vec2 botnet(vec3 p) {
+  p.xz = rot(0.3) * p.xz;
+  vec3 nodes[7] = vec3[7](vec3(0., 0.1, 0.), vec3(-0.7, -0.2, 0.2), vec3(0.65, -0.15, 0.3), vec3(-0.4, 0.5, -0.3), vec3(0.45, 0.5, -0.2), vec3(-0.1, -0.4, 0.5), vec3(0.2, -0.3, -0.5));
+  float boxes = 1e5, lit = 1e5, links = 1e5;
+  for (int i = 0; i < 7; i++) {
+    float d = sdRBox(p - nodes[i], vec3(0.1, 0.08, 0.08), 0.015);
+    if (i % 2 == 0) lit = min(lit, d); else boxes = min(boxes, d);
+    if (i > 0) links = min(links, sdCap(p, nodes[0], nodes[i], 0.008));
+  }
+  links = min(links, sdCap(p, nodes[1], nodes[3], 0.008));
+  links = min(links, sdCap(p, nodes[2], nodes[4], 0.008));
+  links = min(links, sdCap(p, nodes[5], nodes[2], 0.008));
+  return U(U(vec2(boxes, 3.), vec2(lit, 5.)), vec2(links, 2.));
+}
+
+// PASSWORD REUSE: one key, copied, on a ring.
+vec2 passwordReuse(vec3 p) {
+  p.xz = rot(0.35) * p.xz;
+  float keys = 1e5;
+  for (int i = 0; i < 3; i++) {
+    vec3 k = p - vec3(0.15, 0.3 - float(i) * 0.28, float(i) * 0.12 - 0.12);
+    k.xy = rot(0.12 * float(i - 1)) * k.xy;
+    keys = min(keys, keyShape(k));
+  }
+  vec3 r = p - vec3(-0.35, 0.02, 0.);
+  float ringD = length(vec2(length(r.yz) - 0.36, r.x)) - 0.022;
+  return U(vec2(ringD, 1.), vec2(keys, 2.));
+}
+
+// PIVOT: a lever on its fulcrum.
+vec2 pivot(vec3 p) {
+  p.xz = rot(0.3) * p.xz;
+  vec3 q = p - vec3(0., G, 0.);
+  vec2 t = vec2(abs(q.x) * 0.85 + q.y * 0.53 - 0.2, -q.y);
+  float fulcrum = max(max(t.x, t.y), abs(q.z) - 0.2);
+  vec3 b = q - vec3(0., 0.36, 0.);
+  b.xy = rot(0.28) * b.xy;
+  float beam = sdRBox(b, vec3(0.95, 0.03, 0.12), 0.01);
+  float load = sdRBox(q - vec3(0.72, 0.68, 0.), vec3(0.15, 0.13, 0.13), 0.02);
+  float ball = length(q - vec3(-0.78, 0.22, 0.)) - 0.11;
+  return U(U(vec2(fulcrum, 1.), vec2(beam, 3.)), U(vec2(load, 4.), vec2(ball, 5.)));
+}
+
+// SUDO MISUSE: a crown, taken.
+vec2 sudoMisuse(vec3 p) {
+  vec3 q = p - vec3(0., G + 0.05, 0.);
+  q.xz = rot(0.3) * q.xz; q.xy = rot(0.2) * q.xy;
+  float band = max(abs(length(q.xz) - 0.36) - 0.03, abs(q.y - 0.15) - 0.15);
+  float a = atan(q.z, q.x);
+  float sector = 6.2832 / 7.;
+  float an = mod(a + sector * 0.5, sector) - sector * 0.5;
+  float rr = length(q.xz);
+  vec3 sp = vec3(cos(an) * rr - 0.36, q.y - 0.3, sin(an) * rr);
+  float spikes = sdCone2(vec2(length(sp.xz), sp.y - 0.12), 0.07, 0.0, 0.12);
+  float jewels = length(sp - vec3(0., 0.25, 0.)) - 0.035;
+  float gems = length(vec3(cos(an) * rr - 0.39, q.y - 0.15, sin(an) * rr)) - 0.03;
+  float cushion = sdEll(p - vec3(0., G + 0.02, 0.), vec3(0.6, 0.05, 0.5));
+  return U(U(vec2(min(band, spikes), 2.), vec2(min(jewels, gems), 5.)), vec2(cushion, 3.));
+}
+
+// KERNEL EXPLOIT: a nut cracked open, its kernel glowing.
+vec2 kernelExploit(vec3 p) {
+  p.xz = rot(0.4) * p.xz;
+  vec3 q = p - vec3(0., G + 0.3, 0.);
+  float bumps = 0.02 * sin(q.x * 30.) * sin(q.y * 26.) * sin(q.z * 28.);
+  vec3 a = q - vec3(-0.12, 0., 0.); a.xy = rot(-0.35) * a.xy;
+  float halfA = max(abs(length(a) - 0.3) - 0.03 + bumps, a.x);
+  vec3 b = q - vec3(0.2, -0.05, 0.05); b.xy = rot(0.5) * b.xy;
+  float halfB = max(abs(length(b) - 0.3) - 0.03 + bumps, -b.x);
+  float kernel = sdEll(q - vec3(0.03, -0.02, 0.), vec3(0.17, 0.22, 0.17)) + 0.01 * sin(q.y * 40.);
+  return U(vec2(min(halfA, halfB), 1.), vec2(kernel, 5.));
+}
+
+// TOKEN FORGE: an anvil, a hammer and a coin still glowing.
+vec2 tokenForge(vec3 p) {
+  p.xz = rot(0.35) * p.xz;
+  vec3 q = p - vec3(0., G, 0.);
+  float anvil = sdRBox(q - vec3(0., 0.08, 0.), vec3(0.32, 0.08, 0.22), 0.02);
+  anvil = min(anvil, sdBox(q - vec3(0., 0.28, 0.), vec3(0.16, 0.14, 0.12)));
+  anvil = min(anvil, sdRBox(q - vec3(0.02, 0.48, 0.), vec3(0.4, 0.07, 0.16), 0.02));
+  vec3 h = q - vec3(0.58, 0.58, 0.);
+  anvil = min(anvil, sdCone2(vec2(length(h.yz), -h.x), 0.07, 0.0, 0.2));
+  float coin = sdCyl(q - vec3(-0.05, 0.57, 0.), 0.12, 0.018);
+  vec3 m = q - vec3(-0.3, 0.75, 0.2);
+  m.xy = rot(-0.7) * m.xy;
+  float hammer = min(sdRBox(m, vec3(0.08, 0.14, 0.08), 0.01), sdCap(m, vec3(0.), vec3(-0.6, 0., 0.), 0.03));
+  float sparks = 1e5;
+  for (int i = 0; i < 6; i++) {
+    float f = float(i);
+    sparks = min(sparks, length(q - vec3(-0.05 + (hash1(f) - 0.5) * 0.6, 0.62 + hash1(f * 2.) * 0.3, (hash1(f * 3.) - 0.5) * 0.4)) - 0.015);
+  }
+  return U(U(vec2(anvil, 1.), vec2(min(coin, sparks), 5.)), vec2(hammer, 3.));
+}
+
+// TRUST HOP: stepping stones across a gap, a path arcing between them.
+vec2 trustHop(vec3 p) {
+  p.xz = rot(0.25) * p.xz;
+  float stones = 1e5, path = 1e5;
+  vec3 tops[3] = vec3[3](vec3(-0.8, -0.2, 0.2), vec3(0., 0.05, -0.1), vec3(0.8, 0.3, 0.1));
+  for (int i = 0; i < 3; i++) {
+    vec3 t = tops[i];
+    stones = min(stones, sdCyl(p - vec3(t.x, (G + t.y) * 0.5, t.z), 0.18 + 0.02 * float(i), (t.y - G) * 0.5));
+    if (i < 2) {
+      vec3 n = tops[i + 1];
+      for (int k = 1; k < 8; k++) {
+        float s = float(k) / 8.;
+        vec3 c = mix(t, n, s) + vec3(0., 0.05 + sin(s * 3.1416) * 0.3, 0.);
+        path = min(path, length(p - c) - 0.022);
+      }
+    }
+  }
+  float token = length(p - (tops[2] + vec3(0., 0.08, 0.))) - 0.07;
+  return U(U(vec2(stones, 1.), vec2(path, 10.)), vec2(token, 5.));
+}
+
+// WAIT FOR ADMIN: an hourglass running.
+vec2 waitForAdmin(vec3 p) {
+  vec3 q = p - vec3(0., -0.05, 0.);
+  q.xz = rot(0.3) * q.xz;
+  float y = q.y;
+  float r = 0.06 + 0.22 * pow(abs(y) / 0.42, 1.4);
+  float glass = abs(length(q.xz) - r) - 0.012;
+  glass = max(glass, abs(y) - 0.42);
+  float caps = min(sdCyl(q - vec3(0., 0.47, 0.), 0.33, 0.04), sdCyl(q - vec3(0., -0.47, 0.), 0.33, 0.04));
+  vec3 pp = vec3(abs(q.x), q.y, abs(q.z));
+  float posts = sdCap(pp, vec3(0.26, -0.45, 0.26), vec3(0.26, 0.45, 0.26), 0.025);
+  float sandTop = max(length(q.xz) - r + 0.015, max(y - 0.16, -y));
+  float sandBot = max(length(q.xz) - r + 0.015, max(-0.42 - y, y + 0.42 - 0.18 * (1. - smoothstep(0., 0.28, length(q.xz)))));
+  float stream = sdCap(q, vec3(0., 0.02, 0.), vec3(0., -0.3, 0.), 0.008);
+  return U(U(vec2(glass, 2.), vec2(min(caps, posts), 3.)), vec2(min(min(sandTop, sandBot), stream), 4.));
+}

@@ -1,21 +1,24 @@
 // Bakes the beta card art: renders each scene in scenes.glsl to a greyscale
-// PNG in godot/project/art/cards/, and the glyph atlas the card art shader
+// PNG in godot/project/art/<deck>/, and the glyph atlas the card art shader
 // rains with to godot/project/art/glyphs.png. See README.md.
 //
 // Usage, from the repository root:
 //   node Tools/card-art/bake.cjs [card-id ...]
-// With no ids it bakes every card and the atlas.
+// With no ids it bakes every card of every deck and the atlas. An id names
+// a card in either deck.
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 
 const repo = path.resolve(__dirname, "../..");
-const outDir = path.join(repo, "godot/project/art/cards");
+const artDir = path.join(repo, "godot/project/art");
 const atlasPath = path.join(repo, "godot/project/art/glyphs.png");
 
-// The card id in cards.json, and the scene function that draws it.
-const SCENES = {
+// For each deck, its folder under godot/project/art/: each card id, and the
+// scene function that draws it. A breach card with no entry here uses the
+// contract card of the same id (CardArtView looks in breach/, then cards/).
+const CONTRACT = {
   "brute": "brute",
   "overflow": "overflow",
   "stack-smash": "stackSmash",
@@ -45,6 +48,25 @@ const SCENES = {
   "ghost-dmn": "ghost",
   "null-route": "nullRoute",
 };
+const BREACH = {
+  "nmap": "nmap",
+  "ftp-anon": "ftpAnon",
+  "smb-null": "smbNull",
+  "telnet": "telnet",
+  "web-shell": "webShell",
+  "port-knock": "portKnock",
+  "brute-force": "bruteForce",
+  "rainbow-table": "rainbowTable",
+  "botnet": "botnet",
+  "password-reuse": "passwordReuse",
+  "pivot": "pivot",
+  "sudo-misuse": "sudoMisuse",
+  "kernel-exploit": "kernelExploit",
+  "token-forge": "tokenForge",
+  "trust-hop": "trustHop",
+  "wait-for-admin": "waitForAdmin",
+};
+const DECKS = { cards: CONTRACT, breach: BREACH };
 
 // The size of a baked picture: twice the card's art window in Godot.
 const WIDTH = 368, HEIGHT = 220, SUPERSAMPLE = 2;
@@ -166,15 +188,20 @@ function save(file, dataURL) {
 
 (async () => {
   const wanted = process.argv.slice(2);
-  for (const id of wanted) if (!SCENES[id]) { console.error("bake: no scene for card " + id); process.exit(1); }
+  for (const id of wanted) {
+    if (!Object.values(DECKS).some((deck) => deck[id])) { console.error("bake: no scene for card " + id); process.exit(1); }
+  }
   const scenes = fs.readFileSync(path.join(__dirname, "scenes.glsl"), "utf8");
   const browser = await chromium.launch();
   const page = await browser.newPage();
   await page.setContent(PAGE);
-  fs.mkdirSync(outDir, { recursive: true });
-  for (const [id, fn] of Object.entries(SCENES)) {
-    if (wanted.length && !wanted.includes(id)) continue;
-    save(path.join(outDir, id + ".png"), await page.evaluate((fs) => window.render(fs), fragmentShader(scenes, fn)));
+  for (const [folder, deck] of Object.entries(DECKS)) {
+    const outDir = path.join(artDir, folder);
+    fs.mkdirSync(outDir, { recursive: true });
+    for (const [id, fn] of Object.entries(deck)) {
+      if (wanted.length && !wanted.includes(id)) continue;
+      save(path.join(outDir, id + ".png"), await page.evaluate((src) => window.render(src), fragmentShader(scenes, fn)));
+    }
   }
   if (!wanted.length) save(atlasPath, await page.evaluate(([g, a]) => window.atlas(g, a), [GLYPHS, ATLAS]));
   await browser.close();

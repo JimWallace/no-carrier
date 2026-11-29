@@ -23,6 +23,9 @@ enum CardView {
         return holder
     }
 
+    /// The picture's size on a contract card.
+    static var artSize: Vector2 { Vector2(x: 184, y: 110) }
+
     /// The face alone: a panel that grows to fit its text. An `arriving`
     /// card decrypts its picture with glyph rain; `seed` varies the rain.
     static func face(
@@ -51,7 +54,9 @@ enum CardView {
         top.addChild(node: name)
         column.addChild(node: top)
         column.addChild(node: Phosphor.label(card.type.label + tags(card), color: Phosphor.dim, size: 12))
-        column.addChild(node: CardArtView.make(cardID: card.id, arriving: arriving, dimmed: !playable, seed: seed))
+        column.addChild(
+            node: CardArtView.make(
+                cardID: card.id, size: artSize, arriving: arriving, dimmed: !playable, seed: seed))
 
         let headline = Phosphor.label(card.headline, color: Phosphor.bright, size: 18)
         headline.autowrapMode = .wordSmart

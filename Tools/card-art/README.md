@@ -1,8 +1,10 @@
 # Card art (beta)
 
-The Godot frontend shows a picture on every card
+The Godot frontend shows a picture on every contract and breach card
 (`docs/design/decisions.md`, "Card art"). The picture is a greyscale PNG in
-`godot/project/art/cards/<card-id>.png`; the shader
+`godot/project/art/cards/<card-id>.png` (the contract deck) or
+`godot/project/art/breach/<card-id>.png` (the breach deck; a breach card
+with none there uses the contract picture of the same id). The shader
 `godot/project/shaders/card_art.gdshader` turns it green, adds scanlines
 and glow, and decrypts it with glyph rain when the card arrives in hand.
 
@@ -35,8 +37,8 @@ The committed PNGs are the source of truth: another Chromium or GPU can
 bake slightly different pixels, so rebake only the cards you change.
 
 Then open the Godot project once so it imports the new pictures, and look
-at them with the gallery (`godot/scripts/gallery.sh`, sheets `cards` and
-`card-art`).
+at them with the gallery (`godot/scripts/gallery.sh`, sheets `cards`,
+`card-art` and `breach-cards`).
 
 ## Add a card
 
@@ -44,7 +46,7 @@ at them with the gallery (`godot/scripts/gallery.sh`, sheets `cards` and
    nearest surface and a material number (the list is at the top of the
    file). Keep the subject near the origin; the frame is about 3.5 units
    wide and 2.1 high there.
-2. Map the card id to it in `SCENES` in `bake.cjs`.
+2. Map the card id to it in `CONTRACT` or `BREACH` in `bake.cjs`.
 3. Bake that card.
 
 A card with no picture still plays: its art window shows rain that never
@@ -52,6 +54,6 @@ settles.
 
 ## Replace a picture
 
-Drop a greyscale PNG over `godot/project/art/cards/<card-id>.png`. Keep the
+Drop a greyscale PNG over the card's picture. Keep the
 aspect ratio, 368 by 220 pixels (twice the card's art window). Dark
 backgrounds work best: the shader maps black to an unlit screen.

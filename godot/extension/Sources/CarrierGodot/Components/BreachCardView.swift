@@ -1,11 +1,14 @@
 import CarrierCore
 import SwiftGodot
 
-/// One program: its cost and its noise, its name, what it needs and gives,
-/// and why it cannot run now. A program that depends on something not yet
+/// One program: its cost and its noise, its name, its picture, what it
+/// needs and gives, and why it cannot run now. A program that depends on something not yet
 /// known says so: it is a gamble.
 enum BreachCardView {
-    static var size: Vector2 { Vector2(x: 168, y: 196) }
+    static var size: Vector2 { Vector2(x: 168, y: 262) }
+    /// The picture's size: the card's width less its margins, and a little
+    /// wider than the pictures, which are cropped top and bottom to fit.
+    static var artSize: Vector2 { Vector2(x: 152, y: 80) }
 
     struct Model {
         var card: BreachCard
@@ -15,7 +18,11 @@ enum BreachCardView {
         var gamble: [String] = []
     }
 
-    static func make(_ model: Model, click: @escaping () -> Void) -> Control {
+    /// An `arriving` card decrypts its picture with glyph rain; `seed`
+    /// varies the rain.
+    static func make(
+        _ model: Model, arriving: Bool = false, seed: Int = 0, click: @escaping () -> Void
+    ) -> Control {
         let card = model.card
         let usable = model.refusal == nil
         let button = Button()
@@ -54,6 +61,9 @@ enum BreachCardView {
         let name = Phosphor.label(card.name, color: usable ? Phosphor.bright : Phosphor.green, size: 18)
         name.autowrapMode = .wordSmart
         face.addChild(node: name)
+        face.addChild(
+            node: CardArtView.make(
+                cardID: card.id, deck: .breach, size: artSize, arriving: arriving, dimmed: !usable, seed: seed))
         let rules = Phosphor.label(model.rules, size: 13)
         rules.autowrapMode = .wordSmart
         face.addChild(node: rules)

@@ -94,7 +94,7 @@ run repeatable:
 | `--screenshot out.png` | Saves the window after the clicks, then quits. |
 | `--quit` | Quits after the first frame. |
 | `--no-crt` | Draws the screen without the CRT overlay (scan lines, glow, roll bar). |
-| `--gallery NAME` | Shows one component sheet instead of the game: `cards`, `card-states`, `card-art`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. With `--mode breach`: `net`, a live NET panel for each card pattern. |
+| `--gallery NAME` | Shows one component sheet instead of the game: `cards`, `card-states`, `card-art`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. With `--mode breach`: `net`, a live NET panel for each card pattern, and `breach-cards`, every breach card. |
 | `--no-music` | Starts without the soundtrack. In play, M mutes and unmutes it. |
 | `--music-audition map:10:1@0,sysop:80:3@30` | Plays these moods instead of following the game: a place (`map`, `fight`, `sysop`, `breach`, `crack`), a stress (0 to 100) and a depth (0 to 3), from that many seconds in. For hearing and recording each style on its own. |
 

@@ -239,8 +239,8 @@ enum BreachView {
             guard let card = play.content.card(instance.cardID) else { return nil }
             let model = model(play, card: card)
             let look = [model.refusal ?? "", model.rules, model.gamble.joined(separator: ",")]
-            return HandLayer.Deck.Card(uid: instance.uid, look: look.joined(separator: "|")) { _ in
-                BreachCardView.make(model) {}
+            return HandLayer.Deck.Card(uid: instance.uid, look: look.joined(separator: "|")) { arriving in
+                BreachCardView.make(model, arriving: arriving, seed: instance.uid) {}
             }
         }
         let running = state.daemons.map(\.card.uid)

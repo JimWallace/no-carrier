@@ -3,24 +3,29 @@
 // highlights, grain and a slow refresh bar. When a card arrives, falling
 // glyph rain decrypts the picture first, then settles into the monitor.
 //
-// TEXTURE is the picture, from godot/project/art/cards/. Every card shares one
-// material (card_art.tres), so a card's own settings come in its
-// self_modulate color, which CardArtView sets:
-//   r  seconds since the card arrived, / 4; 1 means at rest
-//   g  1 when the card cannot be played
-//   b  a seed for the rain in [0, 0.5); plus 0.5 when the card has no picture
+// TEXTURE is the picture, from godot/project/art/<deck>/. CardArtView gives
+// each card a copy of card_art.tres and sets the uniforms below. The card's
+// modulate (the hand tints and fades a moving card) multiplies the result.
 shader_type canvas_item;
 
 uniform sampler2D glyphs : filter_linear_mipmap, repeat_disable;
 uniform vec2 glyph_grid = vec2(16.0, 2.0);
 uniform float glyph_count = 32.0;
+// Seconds since the card arrived; a card already in hand rests at 100.
+uniform float reveal = 100.0;
+// Varies the rain from card to card.
+uniform float seed = 0.0;
+// 1 when the card cannot be played.
+uniform float dim = 0.0;
+// No picture for this card: the rain never settles.
+uniform bool no_picture = false;
 // Glyph cells across and down, and scanlines down.
 uniform vec2 cells = vec2(46.0, 18.0);
 uniform float lines = 55.0;
 
-// The card's settings, from self_modulate. The fragment's COLOR already has
-// the picture multiplied in, so they are read in vertex().
-varying vec4 settings;
+// The card's modulate. The fragment's COLOR already has the picture
+// multiplied in, so it is read in vertex().
+varying vec4 tint;
 
 const float DECRYPT_END = 2.0;
 const float SETTLE_END = 2.8;
@@ -53,7 +58,7 @@ float bayer4(vec2 p) {
 
 // The picture as falling glyphs. Each cell holds a glyph; the picture is in
 // how bright it is.
-vec3 rain(sampler2D picture, vec2 uv, float t, float reveal, float seed, bool no_picture) {
+vec3 rain(sampler2D picture, vec2 uv, float t) {
 	vec2 g = uv * cells;
 	vec2 cell = floor(g);
 	vec2 f = fract(g);
@@ -91,7 +96,7 @@ vec3 rain(sampler2D picture, vec2 uv, float t, float reveal, float seed, bool no
 }
 
 // The picture on a green monitor.
-vec3 monitor(sampler2D picture, vec2 uv, vec2 texel, vec2 pixel, float t, float seed) {
+vec3 monitor(sampler2D picture, vec2 uv, vec2 texel, vec2 pixel, float t) {
 	float li = floor(uv.y * lines);
 	float lf = fract(uv.y * lines);
 	float grain = h21(pixel + fract(t * 7.0) * 91.0);
@@ -115,23 +120,19 @@ vec3 monitor(sampler2D picture, vec2 uv, vec2 texel, vec2 pixel, float t, float 
 }
 
 void vertex() {
-	settings = COLOR;
+	tint = COLOR;
 }
 
 void fragment() {
 	float t = TIME;
-	float reveal = settings.r >= 0.999 ? 100.0 : settings.r * 4.0;
-	float dim = settings.g;
-	bool no_picture = settings.b >= 0.5;
-	float seed = (no_picture ? settings.b - 0.5 : settings.b) * 194.0;
 	float settle = no_picture ? 0.0 : smoothstep(DECRYPT_END, SETTLE_END, reveal);
 	vec3 c;
 	if (settle >= 1.0) {
-		c = monitor(TEXTURE, UV, TEXTURE_PIXEL_SIZE, FRAGCOORD.xy, t, seed);
+		c = monitor(TEXTURE, UV, TEXTURE_PIXEL_SIZE, FRAGCOORD.xy, t);
 	} else if (settle <= 0.0) {
-		c = rain(TEXTURE, UV, t, reveal, seed, no_picture);
+		c = rain(TEXTURE, UV, t);
 	} else {
-		c = mix(rain(TEXTURE, UV, t, reveal, seed, no_picture), monitor(TEXTURE, UV, TEXTURE_PIXEL_SIZE, FRAGCOORD.xy, t, seed), settle);
+		c = mix(rain(TEXTURE, UV, t), monitor(TEXTURE, UV, TEXTURE_PIXEL_SIZE, FRAGCOORD.xy, t), settle);
 	}
-	COLOR = vec4(c * (1.0 - 0.55 * dim), 1.0);
+	COLOR = vec4(c * (1.0 - 0.55 * dim) * tint.rgb, tint.a);
 }

@@ -79,11 +79,13 @@ enum Gallery {
         var items: [(String, Control)] = ([0.2, 0.6, 1.0, 1.6, 2.2, 2.5] as [Double]).map { seconds in
             (
                 "brute at \(seconds)s",
-                CardArtView.make(cardID: "brute", arriving: true, dimmed: false, seed: 7, frozenAt: seconds)
+                CardArtView.make(
+                    cardID: "brute", size: CardView.artSize, arriving: true, dimmed: false, seed: 7, frozenAt: seconds)
             )
         }
-        let resting = CardArtView.make(cardID: "brute", arriving: false, dimmed: false, seed: 7)
-        let missing = CardArtView.make(cardID: "missing", arriving: false, dimmed: false, seed: 7)
+        let resting = CardArtView.make(cardID: "brute", size: CardView.artSize, arriving: false, dimmed: false, seed: 7)
+        let missing = CardArtView.make(
+            cardID: "missing", size: CardView.artSize, arriving: false, dimmed: false, seed: 7)
         items.append(("brute at rest", resting))
         items.append(("no picture", missing))
         return items
