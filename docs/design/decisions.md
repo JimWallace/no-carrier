@@ -548,12 +548,20 @@ Only §1 is built. Implants, auto-pressure, ascension levels and REIMAGE
   client with a shell could run `carrier gen` with it and see past the fog.
   The runbook tells the playtest session not to; the server does not stop
   it.
-- **The server runs the default rules** (`RuleSet.defaults`): a contract
-  under its objective's rules, the sandbox under the base rules, as
-  `carrier play` and `carrier fight` do without `--flag`. Fight questions
-  (the telegraph, a card that cannot run) go through `ContractEngine` in a
-  contract and through `Engine` with the state's rules in the sandbox.
-  `new_contract` takes no `flags` argument yet.
+- **The server runs the rules `carrier play` would.** `new_contract` takes
+  `flags` (a list of `name=on` or `name=off`, the `--flag` syntax, applied
+  in order) and `unsafe` (the `--unsafe` switch), and composes them with
+  `RuleSet.compose` for the objective. A bad flag or a broken requirement
+  is a tool error and starts no game. Without them, a contract runs its
+  objective's defaults. The sandbox fight runs the base rules, as `carrier
+  fight` does. Fight questions (the telegraph, a card that cannot run) go
+  through `ContractEngine` in a contract and through `Engine` with the
+  state's rules in the sandbox.
+- **The view lists every flag and the ones changed.** The rules are public
+  (`carrier rules` prints them), so the full view shows each flag on or
+  off, and `flags_changed` lists the differences from the objective's
+  defaults. `list_games` shows `flags_changed` too. The replay records the
+  rules, so `carrier replay` plays a flagged game under the same rules.
 
 ### Found in the Claude playtest
 
@@ -635,3 +643,472 @@ modes, a map and a battle.
   shutdown). The import itself completes, and every later run is clean. The
   Mac download ships an imported project so a playtester does not hit it.
 
+## M7 plan — One trigger system for every source (2026-11-28)
+
+Refines Addendum 01 §4 and §8 ("a small enum of hooks") and the kickoff's
+firmware chips (§5). This is a plan for M7, not built yet. The idea comes
+from Slay the Spire 2, where every game object can react to every trigger
+and most reactions are empty.
+
+- **The problem.** Each trigger point today is a separate field and a
+  separate loop: `DaemonSpec.onTurnStart` (looped in `startTurn`),
+  `CardDefinition.endOfTurnInHand` (looped in `endTurn`), `DaemonSpec.passives`
+  (summed by `reduce` in `FightResolver`), and GHOST.DMN's `quietFirstCard`,
+  which the contract reads. M7's modifiers would add a third shape
+  (`onTick`, `onCapture`, `onAlertStateChange`). Relics, boons, implants and
+  environmental effects would add more.
+- **One closed `Trigger` enum** for both levels. Fight: turn start, turn
+  end, card played, damage dealt, layer broken, ICE attacks. Contract:
+  tick, node captured, node accessed, Alert state changed, fight started,
+  fight ended. A first list; a trigger joins when a piece of content needs
+  it.
+- **Two shapes of hook.** A *reaction* (`trigger` plus a list of effects)
+  runs effects when the trigger fires. A *modifier* answers a question that
+  the engine asks (exploit damage, ICE Trace, a card's Noise, Alert gain) and
+  returns a change in integers or percents. `Passive` becomes the modifier
+  shape, open to every source and not only daemons. Arbitrary scripting is
+  still out.
+- **Every source carries hooks the same way**, as data in JSON. Hooks are a
+  sorted array, never a dictionary. The sources:
+  - *Environment:* contract modifiers (NIGHT SHIFT, HONEYPOT, FIBER
+    BACKBONE), and later conditions on a node or a machine (an OS family's
+    quirk, an implanted node).
+  - *Hardware (relics):* permanent, on the rig, for the whole run (kickoff
+    §5's firmware chips).
+  - *Boons:* temporary only, with a duration, from the BBS or an event (M8
+    or later). The other side of a boon (a curse, Heat) uses the same shape.
+  - *Daemons*, *ICE*, and *cards in hand* (malware).
+- **A fixed firing order:** environment, hardware, boons, daemons in start
+  order, ICE in slot order, cards in hand in hand order. The golden
+  transcripts pin it. A first guess: the rules of the world go first, then
+  the player's, then the opponent's.
+- **Re-entry.** A trigger that fires while a hook's effects run waits in a
+  first-in, first-out queue and fires after them. A depth cap in
+  `tuning.json` (read from `state.rules.tuning`) stops a loop and emits
+  an event.
+- **Fight effects and contract effects stay apart.** `Effect` speaks about
+  a fight (layers, Proxy, cycles). Contract hooks need their own small enum
+  (Alert, Trace, reveal a node, access a node). One enum that holds both
+  would let a card name an effect that means nothing in a fight.
+- **In Swift**, a `TriggerSource` protocol in `CarrierCore`, with
+  `reactions(to:)` and `modifiers(for:)` declared in the protocol body and
+  extension defaults that return nothing. `CardDefinition`,
+  `ICEDefinition`, the modifier, hardware and boon types conform. A method
+  that exists only in the extension would be dispatched statically, and a
+  conforming type's own version would be skipped silently.
+- **The M7 order of work.** First move daemons, malware and passives onto
+  the trigger system, keeping `daemonTriggered` and `malwareTriggered`, and
+  show that every golden transcript stays unchanged. That proves the
+  refactor. Then build GHOST CLAUSE, HONEYPOT, NIGHT SHIFT and INSIDER as
+  environment sources. The framework is not a mechanic, so it needs no flag
+  of its own. Each modifier is a `contract` flag, off by default.
+- **Not in M7:** relic hardware and boons themselves (they need runs,
+  M8), and node or machine conditions. M7 only has to show that a new kind
+  of source is one new conforming type and its JSON, with no change to the
+  engine.
+- **Relics are hardware** (the maintainer's decision). A permanent boon is
+  a hardware upgrade on the rig, as in Slay the Spire, where relics last the
+  run. Hardware comes in two kinds:
+  - *stat upgrades*, which exist now: the DATA node rewards (+1 CPU, +2 RAM,
+    +4 Storage, +10 max Integrity);
+  - *relic hardware*: a part with hooks, for example a MATH COPROCESSOR
+    (the first exploit each fight deals more) or a SURGE PROTECTOR
+    (Integrity stops at 1 once per contract).
+
+  Both are hardware sources. A stat upgrade is a source that has a modifier
+  and no reaction. "Boon" now means only something temporary.
+- **No cap on hardware for now** (the maintainer's decision). Parts pile up
+  over a run, as relics do. If the sim shows stacking running away, the
+  fallback is expansion slots from the Chassis, where a full rig means
+  pulling one part to fit another.
+- **Open for the maintainer:** does a boon last a number of contracts, a
+  number of ticks, or until it is used? Can ICE hold reactions (an ICE that
+  hits back when you play an exploit), or only intents?
+
+## Addendum 03 — Cracking codes (2026-11-28, the maintainer's direction)
+
+The maintainer asked to replace the card fight with a Mastermind-style code
+puzzle (`docs/design/addendum-03-code-cracking.md`): symbols, abstract but
+English-looking; Mastermind counts for feedback for now.
+
+- **A separate prototype first: `carrier crack`.** One lock, no map, no
+  rewards, to find out whether it is fun before anything else changes. The
+  fight, the contract, the golden transcripts and the rule set are
+  untouched.
+- **Its own content file, `crack.json`**, read into `ContentPack.crack`.
+  `CrackEngine` reads the numbers from it directly, not from the rule set:
+  there are no rule layers to compose yet. When the crack joins contracts,
+  it goes behind a flag and its numbers move under `RuleSet`.
+- **The symbols are `A E K R X Z`**: letters, easy to tell apart, none of
+  them a word. A glyph is one line of `crack.json`.
+- **A symbol appears at most twice in a code** (`maxRepeats`), because the
+  starter deck has two of each. A code with three As would be impossible to
+  enter.
+- **Empty slots may be guessed** and match nothing. With 3 energy and 4
+  slots, the first guess could not fill the board otherwise.
+- **The hand is kept and refilled to 5** (the maintainer's idea from the
+  deck talk), and a placed card stays on the board until replaced.
+- **DROP** sends a hand card to the discard pile for 1 energy, so a hand of
+  useless symbols cannot lock the player out.
+- **Not yet:** replays (`--record`), the MCP tools, the Godot screen.
+
+### Crack tuning, DIAL and PROBE (2026-11-28)
+
+The maintainer asked for difficulty tuning first, and for cards that reveal
+a slot or change their symbol in place.
+
+- **PROBE** reveals one slot's symbol (`revealed` in the state, a `KNOWN`
+  line on screen). **DIAL** sits on the board and turns to another symbol
+  for 1 energy a step, the short way round the symbol list. Both are
+  `kind`s of crack card in `crack.json`; a card without a `kind` is a
+  symbol card.
+- **One verb for cards:** `.play(handIndex:slot:)` (typed `1 3`) places a
+  symbol or dial card and probes with a probe, so the player learns one
+  command.
+- **A dial goes back to its printed symbol** when it leaves the board.
+- **A probe on a slot already known is refused**, so it cannot waste energy.
+- **`crack.json` gained required `turn` and `probe` costs.** A content
+  directory copied before them must add both; no number defaults in Swift.
+- **`carrier crack --sim N`** plays N cracks with `CrackBot`
+  (`CarrierSim`). The sweep is in `docs/playtest/2026-11-28-crack-tuning.md`.
+- **New default: 7 guesses (alarm +15), and the starter deck gains 1 DIAL
+  and 1 PROBE.** The bot wins 89%. The old default (10 guesses, no special
+  cards) was 98%.
+- **Harder servers should lengthen the code before adding symbols:** a fifth
+  slot costs the bot 6 points, two more symbols 61.
+
+### Three servers (2026-11-28)
+
+The maintainer asked how servers can feel different, and chose a
+three-server prototype (addendum 03, §6).
+
+- **The lock settings moved from the top of `crack.json` into `servers`:**
+  symbols, code length, repeats, alarm a guess, escalation, feedback style
+  and interference. The rig, the cards and the alarm's maximum stay shared.
+  A content directory from before this change must be rewritten.
+- **KIOSK TERMINAL is the default server** (the first in the list), so a
+  first crack is the gentlest.
+- **Feedback styles:** `counts`, `hits`, `slots`. Slot marks give hits
+  first, then nears left to right, so the near marks add up to the
+  Mastermind count.
+- **Interference acts at the end of a turn, after the guess,** on every turn
+  divisible by its `every`. SCRAMBLE draws its two slots from the crack's
+  PRNG. ROTATE records the guess count in `rotations`, so a solver can read
+  old feedback against the code as it was.
+- **`CrackEngine.start` takes the server** as an argument; no server is
+  defaulted in Swift, which would put lock numbers in code.
+- **`carrier crack --sim N` with no `--server` runs every server.**
+- **Tuned by bot:** KIOSK 98%, CORPORATE 92%, ROOT 69%. The bot tracks
+  ROTATE exactly, so ROOT is probably harder for a person than that.
+
+### The reward run and HOLD (2026-11-28)
+
+The maintainer asked for a run with rewards that force hard choices, and
+for HOLD (addendum 03, §7).
+
+- **`carrier crack` plays a run** (`run.servers` in `crack.json`); `--server`
+  plays one crack, as a run of one, so one session type serves both.
+- **`CrackRunEngine`** is a pure reducer around `CrackEngine`. Crack `n`
+  uses `Seed.derive(seed, "run/crack/n")`, its reward
+  `Seed.derive(seed, "run/reward/n")`.
+- **A reward is take one of 3, remove one, or skip.** The deck limit (15)
+  makes the first take fill the deck. A deck never shrinks below hand size
+  + the next code's length.
+- **HOLD** ends a turn with no guess for `alarm.hold` (4). The server still
+  acts.
+- **Seven card kinds:** SNIFF, COUNT, LOCK (on a full slot), DEBUG, SPOOF,
+  SHIFT, OVERCLOCK (alone, typed as the bare card number). A card's
+  `cost`, `amount` and `penalty` are in `crack.json`; its rules text is
+  built from them (`CrackCard.rules`).
+- **Utility cards cost 0 energy.** At 1 or 2 they lost the bot games on
+  every server; energy is the crack's bottleneck.
+- **DEBUG has no alarm surcharge** and OVERCLOCK no penalty, for now: with
+  them, both were losses.
+- **Each guess records the style it was answered in**, so a solver reads a
+  DEBUG guess as per-slot marks.
+- **A ROTATE can now come before the first guess or between guesses** (after
+  a HOLD); the bot applies rotations by the guess count stamped on each.
+  The bot test that it never rules out the real code caught this.
+- **The bot's baselines moved** with HOLD: KIOSK 100%, CORPORATE 94%, ROOT
+  70%.
+- **No mechanic flags yet.** HOLD, the card kinds and the run live only in
+  the standalone `carrier crack` prototype, outside `RuleSet`, so no
+  existing game changes. Each gets a flag when the crack joins contracts.
+- **A HOLD keeps an armed DEBUG or SPOOF** for the next real guess.
+- **Not yet:** a duplicate upgrading a card, a bot that plays whole runs
+  (it does not choose rewards), the Godot and MCP frontends.
+
+### Card text in ten words (2026-11-28, the maintainer's rule)
+
+- **Every crack card explains itself in ten words or fewer.**
+  `CrackCard.rules` builds the text from the card's kind and numbers;
+  `CrackCard.maxRuleWords` is the limit and a test checks every bundled
+  card and the longest numbers a card could have.
+- **THIS SLOT in the text means the card is played on a slot**; any other
+  card is played on its own. The text teaches the command.
+- **The reward screen shows each card's energy cost** beside its text: cost
+  was the largest factor in a card's worth in the sim.
+
+### Keywords in bold (2026-11-28, the maintainer's rule)
+
+- **Card text shows its keywords in bold; each keyword has an explanation
+  a player can call up.** On a frontend with a mouse, hovering a keyword
+  shows it; in the terminal, `? WORD` (or `DEFINE WORD`) prints it.
+- **The keywords and their explanations are content**: `keywords` in
+  `crack.json`, each one upper-case word explained in ten words or fewer
+  (validated). Now: CODE, SLOT, BOARD, GUESS, ALARM, ENERGY, SCRAMBLE,
+  ROTATE.
+- **Which words are bold is derived from the text**
+  (`CrackContent.spans`), so a card's bold words always match its rules.
+  Punctuation, a possessive `'S` and a plural `S` still find the keyword.
+- **Only card text is bold**, as in the reward offers and `INFO`. Game log
+  lines such as "E TO SLOT 3" stay plain.
+- **The terminal bolds with ANSI bold;** piped output and `--plain` show
+  plain text.
+- **Not yet: the hover.** The crack has no Godot screen. `CrackTextSpan`
+  is what a Godot card would render, a bold run with a tooltip per
+  keyword.
+
+### The crack in Godot (2026-11-28, the maintainer's decision)
+
+"Make the UI for code crack: that's our concept." The Godot frontend now
+opens on the crack run.
+
+- **Crack is Godot's default mode;** `--mode contract` shows the map and
+  the battle. The smoke test checks both.
+- **Click a card, then a slot,** to play a card on a slot; a card ON ITS
+  OWN runs on the click. Click two slots to swap. A dial has `<` `>` to turn
+  one step. DROP CARD drops the picked card. The selection lives in
+  `CrackPlay`, the frontend's holder, and never reaches the engine.
+- **Keywords are bold and bright in card text, with the meaning on hover**
+  (a BBCode `hint`, quoted so an apostrophe in the meaning is safe). The
+  text comes from `CrackContent.spans`, as in the terminal.
+- **The reward is a dialog over the board:** three offers as cards, the next
+  server's profile, the deck as buttons to remove one, and SKIP.
+- **New components:** `CrackCardView`, `SlotView`, `GuessList`,
+  `RuleText`; screens `CrackView` and `CrackOverlay`; gallery sheets
+  `crack-cards`, `crack-slots`, `crack-guesses`.
+- **`--hover X,Y`** moves the mouse for a tooltip screenshot.
+
+### Animation for tension (2026-11-28, the maintainer's direction)
+
+"Every choice and every placement matters. It needs to feel that way too."
+The Godot crack now animates each action's events (`CrackAnimator`).
+
+- **A guess is revealed slot by slot** (0.34 s a slot): the tile flashes as
+  the server reads it and the mark lands in the guess list; a 0.5 s pause;
+  then the counts, or NOTHING. The alarm bar then climbs, the screen
+  flashes red and shakes, harder the fuller the alarm. The new hand comes
+  after.
+- **Clicks wait while an animation plays,** so the verdict cannot be
+  skipped.
+- **Pressure between actions:** from 60% alarm the bar pulses, faster from
+  80%, where a red frame breathes round the screen and TRACE IMMINENT
+  blinks. A guess that would fill the alarm turns the GUESS button red with
+  LAST CHANCE (`CrackEngine.guessTraces`, so the frontend restates no
+  rule).
+- **The server's moves are banners:** SCRAMBLE jolts the two slots it swaps,
+  CODE ROTATED blinks what the probes found. Placing a card pops its tile;
+  a probe's answer blinks in.
+- **Endings:** a winning guess fills the bar quietly, then the board lights
+  up in a wave with ACCESS GRANTED; a traced line floods red, shakes hard,
+  and shows NO CARRIER. The reward or the end dialog follows.
+- **How:** the screen is still redrawn from the state after each action;
+  the animation starts from the new screen and works backwards from the
+  events (it hides the last guess's marks and puts the alarm bar back, then
+  replays them). Every tween is created on the node it moves, so a redraw
+  stops it.
+- **Recording:** `--live card:1,slot:0,guess` plays clicks one at a time
+  with the animations, then quits; with Godot's `--write-movie` and
+  `--fixed-fps 30` it records a crack frame by frame.
+- **No sound yet** (CLAUDE.md, "What Not To Do"). The timeline has the beats
+  a soundtrack would follow: a tick per slot, the pause, the verdict, the
+  alarm's pulse.
+
+## Addendum 04 — The breach (2026-11-28, the maintainer's direction)
+
+After the code puzzle, the maintainer asked for cards that are programs
+rather than values, a server whose defences come from what it is, a
+password won rather than guessed, and a choice of when to stop
+(`docs/design/addendum-04-breach.md`).
+
+- **A new prototype, `carrier breach`, beside `carrier crack`.** Its own
+  engine (`BreachEngine`), content (`breach.json`, read into
+  `ContentPack.breach`), bot (`BreachBot`) and sim.
+- **The Godot frontend opens on the breach;** `--mode crack` and
+  `--mode contract` show the others. The smoke test checks all three.
+- **The haul is lost on a trace; RECON banks on reaching a foothold.** The
+  maintainer had not answered either question; these were the defaults
+  proposed, and each is one line of `breach.json` (`banked`).
+- **A hidden property is a gamble, not a refusal:** a program that depends
+  on one can run; if the property is against it, it fails, costs its
+  energy and noise, and the property becomes known.
+- **Wrong system is refused before missing access,** because it says the
+  program can never work here.
+- **Reaching a new depth escalates the sysop's plan** to a move that depth
+  woke, but its clock keeps running: going deeper never dodges a move that
+  is due. Its plan is always shown, with when it comes.
+- **A patch reveals nothing:** the player learns the kernel was patched only
+  if they already knew it was old.
+- **Tuned by sim** (addendum 04, §8): loud 7 alarm a point, TRACES +15,
+  the sysop acting every turn on corporate and root and every 2 on a kiosk.
+- **The crack's animation pieces are shared:** the breach uses the same
+  stage, banners, alarm climb, trace and pressure (`CrackAnimator`).
+- **Not yet:** a run of breaches with rewards, keyword tooltips on breach
+  cards, the MCP tools.
+
+## Addendum 04 v2 — Tools per stage (2026-11-29, the maintainer's direction)
+
+The maintainer asked that different tools help at different stages, that
+different approaches succeed in different ways, and that some depend on
+owned neighbours (addendum 04, §5 and §6).
+
+- **CREDENTIALS is a password meter** sized by the hidden policy (weak 6,
+  strong 18), chipped by programs; PHISH and PASSWORD REUSE skip it.
+- **SHELL is a combo:** OVERFLOW sets up, PAYLOAD pays off in the same turn.
+- **ROOT comes from properties, trust or waiting.** SHADOW DUMP, PASS THE
+  HASH and REMOTE LOGIN are gone.
+- **Daemons stay in RAM** (2 slots, `ram`), not in the discard.
+- **Owned neighbours are a number per server** (the role's range, or
+  `--owned`), not a network map. The maintainer said yes to "owned
+  neighbours"; the number was the proposal's lighter option.
+- **The approach decides the aftermath** (quiet under 35 alarm, loud at 70,
+  social): the overlay says it; nothing reads it until runs.
+- **ROTATES PASSWORDS refills the meter.** Without it, any chip re-cracked
+  the password at once.
+- **Jacking out keeps a banked prize** even after the access is lost.
+
+## The two rigs (2026-11-29, the maintainer's answers)
+
+Addendum 04, §12.
+
+- **One rig, and it is the player's relic bar.** The breach shows it from
+  `breach.json` (`rig`). When the fight and the breach merge, they read the
+  same rig; the fight's `tuning.json` rig waits for that.
+- **A rig part shows a number the rules already use.** The starting rig
+  gives today's numbers, so nothing plays differently.
+- **Loudness stays on programs.** The modem shows no number.
+- **A server's hardware explains and changes no rule yet** (the
+  maintainer: "explain for now"). Making it change a rule would be a
+  flagged mechanic.
+- **The server reveals itself with depth** (`serverRig.reveal`), and stays
+  revealed when access is lost (`BreachState.deepest`). The engine sends
+  `specsLearned` so a frontend can show the new lines.
+- **The server's hardware draws from `Seed.derive(seed, "rig")`,** passed in
+  by the frontend (`BreachRigGenerator` in `CarrierGen`), because
+  `CarrierCore` cannot read the org and OS tables of the contract content.
+
+## Sound and music (2026-11-29, the maintainer's answers)
+
+- **The rule against sound before the MVP playtest is lifted,** and so is
+  the one against a CRT shader (the scan-line overlay). Steam still waits.
+- **A full game soundtrack, everywhere:** the breach, the crack, the map
+  and the fight, and the menus.
+- **More ambient than clubby,** with room to lift the tempo as the alarm
+  rises.
+- **The music follows the player's rig, not each server,** so a run keeps
+  one sound until the rig changes. It may become a fixed set of tracks
+  later rather than strictly procedural.
+- **The music never draws from the game's PRNG** and no rule reads it.
+
+## The breach screen comes alive (2026-11-29, the maintainer's direction)
+
+"Let's start fine-tuning the visual. I want this to feel more retro without
+degrading the graphics. Can we simulate scan lines, and have more activity
+on the screen? ... Players should feel that when they play a card they also
+feel powerful, enabled, agentic." All of it is in the Godot frontend; no
+rule, tuning number or event changed.
+
+- **A light CRT overlay** (the rule against it is lifted; see "Sound and
+  music" above):
+  `godot/project/shaders/crt.gdshader` on a canvas layer over every screen
+  (`CRTOverlay`). One-pixel scan lines every third physical row (14% darker),
+  a faint glow round bright pixels, a slow roll bar off screen part of the
+  time, a soft edge. No blur, no curvature, no noise: text stays sharp at
+  1440x900. `--no-crt` turns it off; the component gallery never has it.
+  Steam still waits.
+- **Ambient activity round the breach** (`AmbientFeed`, `AmbientText`,
+  `AmbientView`): the player's terminal scrolls code (hex dumps, disassembly,
+  shell commands), the server's syslog scrolls its daemons, and a NET panel
+  shows packets each way, a load sparkline, byte counts, a hex stream and the
+  open ports. It names only what the player knows (the OS, the known
+  services and hash), never a hidden property. Events put their own lines
+  in: the program just run, what it gained, the password rounds, the sysop's
+  commands in red. It quickens as the alarm climbs.
+- **Ambient text is deterministic.** It draws from its own
+  `Xoshiro256StarStar`, seeded with `Seed.derive(seed, "ambient")`, and moves
+  with the frame's delta, so a Movie Maker recording (fixed frame rate) of
+  the same seed and inputs is the same. Godot's `randf` and the system RNG
+  are never used. It lives in `NoCarrierGame` across redraws and binds to
+  each new screen's labels.
+- **Cards hit** (`CardFX`, `BreachTimeline`). Under the mouse a card lifts
+  18 px and glows. Played, a copy of it winds up (0.07 s), snaps to what it
+  hit (0.17 s): the access chip it gained, the password meter, RAM, the
+  server panel for what it found or failed on, the discard for a drop. The
+  hit is a ring, a burst of code scraps, a flash in the hit's color, a screen
+  kick in proportion to the card (cost, noise, what it got), and a 0.07 s
+  hit-stop (the card hangs on its target, white-hot, before the hit goes
+  off; a tween, not `Engine.timeScale`, so nothing else stalls). The result lands at once as a pop where it
+  happened (`+FOOTHOLD`, `-3`), instead of a banner that holds the screen:
+  the core hit is under 0.4 s. Depth, password cracked and the sysop keep
+  their banners.
+- **A refused card shakes and says why above itself,** at once, and blocks
+  nothing.
+- **The top corners stay free** for the rig panels (the player's and the
+  server's): the feeds sit lower, under the server's panels on the left and
+  below a reserved gap on the right.
+
+
+## The soundtrack, as built (2026-11-29)
+
+How the music in the Godot frontend works. Sketches and the first listening
+clips came before it; this is the first version in the game.
+
+- **Two halves.** `CarrierMusic` (main package, in the `CarrierEngine`
+  product) is pure and integer-only, like the rules: it composes a
+  `MusicScore` from a seed and reads a `MusicMood` (stress 0 to 100, depth
+  0 to 3, a blow coming, the scene) and `MusicCue`s from each mode's state
+  and events. The synth is in `godot/extension/.../Audio/`: Swift voices
+  (PolyBLEP saws and squares, a state-variable filter, envelopes) fill two
+  `AudioStreamGenerator`s from `_process`, and Godot's own delay, reverb
+  and hard limiter on the `Music` and `MusicSpace` buses do the rest.
+  `scripts/check-core-purity.sh` covers `CarrierMusic`.
+- **The seed is the rig.** `MusicSeed.rig` hashes the breach rig's part
+  slots and names (`breach.json`, `rig.parts`); the composer draws from its
+  own `Xoshiro256StarStar` on `Seed.derive(seed, "music")`. Same rig, same
+  track; the game's PRNG is never touched. A snapshot pins the bundled
+  rig's track.
+- **A track is data.** `MusicScore` is `Codable`, and `music.json` has a
+  `tracks` list. When it holds any, the seed picks one of them instead of
+  composing, so a fixed set of authored tracks needs no change to the
+  synth.
+- **`music.json` holds every choice and every curve:** the roots, modes and
+  chord loops a seed can pick, the tempo range and how much stress lifts it
+  (40% at full stress), and where each part comes in. The sound itself
+  (envelopes, levels, filter shapes) is in the synth, as the animation
+  timings are in the animators. `ContentPack.validate()` checks the file.
+- **Ambient first.** Depth 0 is a drone and a pad (a chord every two bars,
+  slow attack). Depth 1 adds an arpeggio in 8ths and soft ticks; depth 2 a
+  bass pulse and sparse hats; depth 3 a heartbeat kick. Stress drives the
+  rest: from 50 a chord every bar, from 55 a bass in 16ths and the
+  arpeggio in 16ths, from 60 a half-time snare, from 70 the tonic and
+  flat-two loop and the alarm's pulse, from 78 four on the floor. Glitches
+  (modem chirps, stutters, crushes) start above 30.
+- **Each mode's mood.** The breach: alarm, access depth, and a sysop move
+  due after this turn that would hurt (it takes access the player holds,
+  patches the server, or pushes the alarm past 70); a corporate sysop
+  acts every turn, so a riser on every move would mean nothing. The crack: alarm, servers cracked plus the first
+  guess, one HOLD from the trace. The contract map: the trace or the alert,
+  the share of the network held. The fight: the trace or lost integrity,
+  layers breached. Rewards and upgrades are calm.
+- **Cues land one a 16th,** in the order of the action's events, so a
+  batch follows the screen as it plays the events out.
+- **Endings.** Root (and a won run or contract): the arrangement clears
+  and a major-seventh chord opens. Traced: the tape stops, line noise, the
+  2100 Hz carrier tone, silence, then the drone returns. Jacked out: a fade
+  and a hang-up click.
+- **Options.** `--no-music` on the Godot command line; M mutes in play. No
+  environment variable.
+- **Cost.** About 3% of one core in an optimized build (95 s of the
+  busiest arrangement render in 3 s). Play and record from
+  `godot/scripts/build.sh release`.
