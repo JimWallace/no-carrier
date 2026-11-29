@@ -34,10 +34,14 @@ public struct BreachCard: Codable, Sendable, Equatable {
     public var social: Bool?
     /// It keeps running in RAM after it is played.
     public var daemon: BreachDaemonSpec?
+    /// What it does to the regions' locks in the region breach (addendum
+    /// 05). The chain ignores it.
+    public var hits: [BreachHit]?
     /// How it looks on the wire in a frontend. No rule reads it.
     public var net: BreachNetPattern?
 
     public var needed: [String] { needs ?? [] }
+    public var regionHits: [BreachHit] { hits ?? [] }
     public var neededTags: [String] { needsTags ?? [] }
     public var oneOfTags: [String] { anyTags ?? [] }
     public var neededOwned: Int { needsOwned ?? 0 }

@@ -44,7 +44,9 @@ extension NoCarrierGame {
         }
         let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
         let generator = BreachRigGenerator(content: pack)
-        let play = BreachPlay(content: content, seed: seed, roleID: role, deck: run.deck, owned: breachOwned) {
+        let play = BreachPlay(
+            content: content, seed: seed, roleID: role, deck: run.deck, owned: breachOwned, regions: breachRegions
+        ) {
             generator.generate(seed: seed, server: $0)
         }
         consoleBooted = false

@@ -36,6 +36,9 @@ enum BreachView {
         var password = ProgressBar()
         var passwordLabel = Label()
         var running = Control()
+        /// The region breach's panels and lock bars, in screen order.
+        var regions: [(name: String, panel: Control, bar: ProgressBar)] = []
+        var window = Control()
         /// The rig panels' lines, for the console to type out.
         var rigRows: [BreachRigPanels.Row] = []
         var serverRows: [BreachRigPanels.Row] = []
@@ -114,6 +117,7 @@ enum BreachView {
     /// The access held as chips, the depths as stages with their prizes,
     /// and JACK OUT with what it would keep.
     private static func chain(_ play: BreachPlay, refs: Refs, input: @escaping (Input) -> Void) -> Control {
+        if play.engine.isRegionBreach(play.state) { return regions(play, refs: refs, input: input) }
         let state = play.state
         let content = play.content
         let depth = play.engine.depth(state)
@@ -175,7 +179,15 @@ enum BreachView {
         column.addChild(node: stages)
         column.addChild(node: passwordMeter(play, refs: refs))
 
-        let prize = play.engine.prize(of: state)
+        column.addChild(node: jackOut(play, refs: refs, input: input))
+        column.addChild(node: Phosphor.spacer())
+        column.addChild(node: AmbientView.wire(&refs.wireLines))
+        return column
+    }
+
+    /// JACK OUT, with what it would keep.
+    static func jackOut(_ play: BreachPlay, refs: Refs, input: @escaping (Input) -> Void) -> Control {
+        let prize = play.engine.prize(of: play.state)
         let jack = Phosphor.button(prize.map { "JACK OUT WITH \($0.name)" } ?? "JACK OUT EMPTY-HANDED") {
             input(.jackOut)
         }
@@ -187,10 +199,7 @@ enum BreachView {
         jack.tooltipText = "LEAVE NOW AND KEEP THIS. A TRACE KEEPS ONLY WHAT IS BANKED."
         jack.sizeFlagsHorizontal = .shrinkCenter
         refs.jackOut = jack
-        column.addChild(node: jack)
-        column.addChild(node: Phosphor.spacer())
-        column.addChild(node: AmbientView.wire(&refs.wireLines))
-        return column
+        return jack
     }
 
     /// The server's side: its rig, the sysop's next move, and its log.
@@ -227,7 +236,8 @@ enum BreachView {
     static func model(_ play: BreachPlay, card: BreachCard) -> BreachCardView.Model {
         let state = play.state
         return BreachCardView.Model(
-            card: card, rules: play.engine.rules(card),
+            card: card,
+            rules: play.engine.isRegionBreach(state) ? play.engine.regionRules(card) : play.engine.rules(card),
             refusal: state.isOver ? nil : play.engine.refusal(card, in: state)?.label,
             gamble: play.engine.gamble(card, in: state))
     }

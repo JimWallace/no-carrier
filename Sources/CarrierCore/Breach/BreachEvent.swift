@@ -32,6 +32,14 @@ public enum BreachEvent: Codable, Sendable, Equatable {
     /// A daemon finished: it gave `gained`, or, empty, its access was gone.
     case daemonFired(card: String, gained: [String])
     case pivoted
+    /// A program took this much off a region's lock (region breach).
+    case regionHit(region: String, by: String, amount: Int, left: Int)
+    /// A region's lock broke: the player holds it.
+    case regionTaken(region: String)
+    /// The sysop took a region back; its lock is whole again.
+    case regionLost(region: String)
+    /// The connection window closed with these regions held.
+    case windowClosed(held: [String], needed: Int)
     /// What how you got in left behind.
     case aftermath([String])
     case ended(BreachOutcome, prize: String?)
@@ -66,6 +74,12 @@ public enum BreachEvent: Codable, Sendable, Equatable {
             "\(card): " + (gained.isEmpty ? "ACCESS GONE, UNLOADED" : gained.joined(separator: ", "))
         case .specsLearned(let lines): "LEARNED: " + lines.joined(separator: ", ")
         case .pivoted: "PIVOT: HALF NOISE THIS TURN"
+        case .regionHit(let region, let by, let amount, let left): "\(by): \(region) -\(amount), \(left) LEFT"
+        case .regionTaken(let region): "\(region) IS YOURS"
+        case .regionLost(let region): "\(region) LOST. LOCK RESET"
+        case .windowClosed(let held, let needed):
+            "WINDOW CLOSED. HELD \(held.count), NEEDED \(needed): "
+                + (held.isEmpty ? "NONE" : held.joined(separator: ", "))
         case .aftermath(let lines): lines.joined(separator: ". ")
         case .ended(.rooted, let prize): "ROOT ACCESS. " + (prize ?? "")
         case .ended(.jackedOut, let prize): "JACKED OUT WITH " + (prize ?? "NOTHING")

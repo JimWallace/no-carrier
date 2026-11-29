@@ -12,10 +12,11 @@ struct BreachPlay {
 
     init(
         content: BreachContent, seed: UInt64, roleID: String, deck: [String]? = nil, owned: Int? = nil,
-        rig: (BreachServer) -> BreachServerRig? = { _ in nil }
+        regions: Bool = false, rig: (BreachServer) -> BreachServerRig? = { _ in nil }
     ) {
         engine = BreachEngine(content: content)
-        let (state, events) = engine.start(seed: seed, roleID: roleID, deck: deck, owned: owned, rig: rig)
+        let (state, events) = engine.start(
+            seed: seed, roleID: roleID, deck: deck, owned: owned, regions: regions, rig: rig)
         self.state = state
         log = events.map(\.line)
     }

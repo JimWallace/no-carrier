@@ -122,6 +122,24 @@ final class BreachTimeline {
             for line in lines {
                 banner(line, line.hasPrefix("LOUD") ? Phosphor.red : Phosphor.amber, size: 40, hold: 0.6)
             }
+        case .regionHit(let region, _, let amount, let left): regionHit(region, amount: amount, left: left)
+        case .regionTaken(let region):
+            if let panel = refs.regions.first(where: { $0.name == region })?.panel {
+                CrackAnimator.fadeIn(panel, at: time, scale: 1.25)
+                CrackAnimator.flashTile(panel, color: Phosphor.bright, at: time + 0.05)
+            }
+            CrackAnimator.shake(stage, amplitude: 6, at: time, duration: 0.2)
+            banner("\(region) IS YOURS", Phosphor.bright, size: 56, hold: 0.4)
+        case .regionLost(let region):
+            if let panel = refs.regions.first(where: { $0.name == region })?.panel {
+                CrackAnimator.flashTile(panel, color: Phosphor.red, at: time)
+            }
+            banner("\(region) LOST", Phosphor.red, size: 52, hold: 0.4)
+        case .windowClosed(let held, let needed):
+            CrackAnimator.blink(refs.window, at: time, times: 3)
+            banner(
+                "WINDOW CLOSED\nHELD \(held.count) OF \(needed)", held.count >= needed ? Phosphor.bright : Phosphor.red,
+                size: 60, hold: 0.8)
         case .drew:
             // The cards fly in from the draw pile; the next beat starts as
             // the last one leaves it.
@@ -164,6 +182,19 @@ final class BreachTimeline {
         } else {
             banner("\(by): PASSWORD -\(amount)", Phosphor.amber, size: 40, hold: 0.25)
         }
+    }
+
+    /// A region's lock drops to what is left, with the hit popping out of
+    /// it.
+    private func regionHit(_ region: String, amount: Int, left: Int) {
+        guard let bar = refs.regions.first(where: { $0.name == region })?.bar else { return }
+        let tween = bar.createTween()
+        _ = tween.tweenInterval(time: time)
+        _ = tween.tweenProperty(object: bar, property: "value", finalVal: Double(left).toVariant(), duration: 0.3)
+            .setTrans(.cubic).setEase(.out)
+        CrackAnimator.flashTile(bar, color: Phosphor.amber, at: time)
+        pop("-\(amount)", on: bar, Phosphor.amber, size: 40)
+        time += struck ? 0.15 : 0.35
     }
 
     func finish(_ done: @escaping () -> Void) {

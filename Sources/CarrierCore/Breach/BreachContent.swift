@@ -30,6 +30,9 @@ public struct BreachContent: Codable, Sendable, Equatable {
     public var rig: BreachRig
     /// How a server's hardware is drawn and revealed.
     public var serverRig: BreachServerRigTables
+    /// The region breach's regions and window (addendum 05). Nil: the
+    /// chain only.
+    public var regions: BreachRegions?
 
     public func card(_ id: String) -> BreachCard? { cards.first { $0.id == id } }
     public func tag(_ id: String) -> BreachTag? { tags.first { $0.id == id } }

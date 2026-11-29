@@ -77,7 +77,7 @@ run repeatable:
 
 | Option | Does |
 |---|---|
-| `--mode breach\|crack\|contract` | The breach (the default), the crack run, or a contract. |
+| `--mode breach\|regions\|crack\|contract` | The breach (the default), the region breach (addendum 05), the crack run, or a contract. `--role`, `--owned` and `--live` work for `regions` as for `breach`. |
 | `--role kiosk\|corporate\|root` | The breach's server. |
 | `--owned N` | The breach's owned neighbours (0 to 2), instead of the role's roll. |
 | `--server ID` | One crack against that server (`kiosk`, `corporate`, `root`) instead of the run. |

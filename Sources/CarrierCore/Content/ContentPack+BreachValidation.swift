@@ -63,6 +63,7 @@ extension ContentPack {
             errors.append(.unknownCard(id: id, referencedBy: "breach.starterDeck"))
         }
         errors += validateBreachRun(breach)
+        errors += validateBreachRegions(breach)
         if breach.prizes.isEmpty { errors.append(.emptyList(field: "breach.prizes")) }
         if breach.starterDeck.isEmpty { errors.append(.emptyList(field: "breach.starterDeck")) }
         if breach.energy < 1 || breach.handSize < 1 || breach.ram < 1 || breach.loudAlarm < 0
@@ -144,6 +145,29 @@ extension ContentPack {
         }
         for reveal in breach.serverRig.reveal where !(0...breach.maxDepth).contains(reveal.depth) {
             errors.append(.invalidValue(field: "breach.serverRig.reveal", reason: "a depth of the chain"))
+        }
+        return errors
+    }
+
+    /// The region breach (addendum 05): each region's access exists, every
+    /// card's hits name a region, and the window can be won.
+    func validateBreachRegions(_ breach: BreachContent) -> [ContentError] {
+        guard let regions = breach.regions else { return [] }
+        var errors: [ContentError] = []
+        let ids = regions.list.map(\.id)
+        errors += duplicates(ids, kind: "breach region")
+        for region in regions.list where breach.accessDefinition(region.access) == nil {
+            errors.append(
+                .invalidValue(field: "breach.regions.\(region.id)", reason: "\"\(region.access)\" does not exist"))
+        }
+        for card in breach.cards {
+            for hit in card.regionHits where !ids.contains(hit.region) || hit.amount < 1 {
+                errors.append(
+                    .invalidValue(field: "breach.cards.\(card.id)", reason: "a hit on \"\(hit.region)\" is not valid"))
+            }
+        }
+        if regions.window < 1 || regions.hold < 1 || regions.hold > regions.list.count {
+            errors.append(.invalidValue(field: "breach.regions", reason: "window and hold must be winnable"))
         }
         return errors
     }

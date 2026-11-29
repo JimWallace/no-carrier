@@ -38,6 +38,8 @@ final class NoCarrierGame: Control {
     var breachRun: BreachRun?
     var breachRole: String?
     var breachOwned: Int?
+    /// `--mode regions`: the region breach (addendum 05) instead of the chain.
+    var breachRegions = false
     /// The breach screen's parts, for the card a click launches.
     private var breachRefs: BreachView.Refs?
     /// The ambient activity round the breach; it outlives each redraw.
@@ -109,7 +111,8 @@ final class NoCarrierGame: Control {
         if !options.noCRT && options.gallery == nil {
             crt = CRTOverlay.attach(to: self)
         }
-        if options.mode == "breach" {
+        if options.mode == "breach" || options.mode == "regions" {
+            breachRegions = options.mode == "regions"
             breachRole = options.role
             breachOwned = options.owned
             newBreach(seed: options.seed)
@@ -393,7 +396,8 @@ final class NoCarrierGame: Control {
         redrawBreach(
             after, events: events,
             before: BreachAnimator.Before(
-                alarm: before.state.alarm, password: before.state.password, launch: launch, endedTurn: endedTurn),
+                alarm: before.state.alarm, password: before.state.password, launch: launch, endedTurn: endedTurn,
+                regionLeft: before.state.regionLeft),
             learned: learned)
     }
 
@@ -606,7 +610,8 @@ struct LaunchOptions {
     var hover: (x: Float, y: Float)?
     var quit = false
     var gallery: String?
-    /// `breach` (the default), `crack` or `contract`.
+    /// `breach` (the default), `regions` (the region breach), `crack` or
+    /// `contract`.
     var mode = "breach"
     var crackActions: [CrackRunAction] = []
     /// `--live`, read by the mode's own parser.
@@ -637,7 +642,7 @@ struct LaunchOptions {
             case "--actions": actions = rest.popFirst().map(Self.parse) ?? []
             case "--mode":
                 let value = rest.popFirst() ?? mode
-                if ["breach", "crack", "contract"].contains(value) {
+                if ["breach", "regions", "crack", "contract"].contains(value) {
                     mode = value
                 } else {
                     GD.printErr("NO CARRIER: --mode \(value) is not breach, crack or contract; playing breach")

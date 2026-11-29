@@ -1394,3 +1394,26 @@ telephone switchboard), the maintainer chose the desk.
   look, the player's own pencil route, and the contract as mission risk:
   each contract shaping how the subnet is best approached.
 
+## The region breach, a spike (2026-11-29, the maintainer's direction)
+
+The maintainer likes the breach's visuals and the idea of hacking the
+server, not how the cards play, and asked for three regions with a win in
+two of them, small hands of impactful cards, emergent complexity and
+several play styles ([addendum 05](addendum-05-region-breach.md)).
+
+- **Beside the chain, not instead of it.** `--mode regions` in Godot
+  starts the same breach screen and run with `regions: true`
+  (`BreachEngine.start`); the chain breach is unchanged, and no existing
+  test or transcript moved. The region rules are in
+  `BreachEngine+Regions.swift`; the numbers are `regions` and each card's
+  `hits` in `breach.json`.
+- **No mechanic flag.** The breach has no `RuleSet` (addendum 04, §13); the
+  mode is a start parameter, as `owned` is.
+- **The choices, from the kickoff talk:** the sysop is telegraphed, not
+  hidden; regions are the server's attack surfaces (NETWORK, ACCOUNTS,
+  SYSTEM), with the server's properties as each region's rule; no stakes
+  button; the alarm stays the budget and the window is the clock.
+- **First tuning:** PORT KNOCK hits NETWORK 4 and PAYLOAD SYSTEM 6, so one
+  good card or combo breaks a weak lock. With 3 and 5, a careful bot rooted
+  1 kiosk in 24 breaches.
+
