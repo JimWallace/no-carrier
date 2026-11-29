@@ -334,6 +334,388 @@
         }
       },
       "tracks": []
+    },
+    {
+      "id": "foundry",
+      "modes": [
+        {
+          "name": "phrygian",
+          "steps": [0, 1, 3, 5, 7, 8, 10]
+        },
+        {
+          "name": "locrian",
+          "steps": [0, 1, 3, 5, 6, 8, 10]
+        },
+        {
+          "name": "harmonic minor",
+          "steps": [0, 2, 3, 5, 7, 8, 11]
+        }
+      ],
+      "progressions": [
+        [0, 1, 0, 6],
+        [0, 4, 0, 1],
+        [0, 5, 1, 0],
+        [0, 0, 1, 6]
+      ],
+      "tempo": {
+        "minBpm": 96,
+        "maxBpm": 104,
+        "stressBoostPercent": 10
+      },
+      "arpCycles": [3, 5, 6],
+      "bassStyles": ["gallop", "rolling"],
+      "arrangement": {
+        "arpDepth": 2,
+        "bassDepth": 1,
+        "beatDepth": 1,
+        "chordEveryBarFrom": 60,
+        "drivingFrom": 30,
+        "backbeatFrom": 0,
+        "floorFrom": 60,
+        "tenseFrom": 70,
+        "pulseFrom": 78,
+        "glitchFrom": 10,
+        "glitchPercentAtMax": 30,
+        "hatDensity": {
+          "low": 30,
+          "high": 80
+        },
+        "cutoffHz": {
+          "low": 700,
+          "high": 3800
+        }
+      },
+      "phrasing": {
+        "bars": 16,
+        "breakdownBars": 4,
+        "buildBars": 1,
+        "breakdownsBelow": 75
+      },
+      "composer": {
+        "arpRestPercent": 20,
+        "arpRatchetPercent": 20,
+        "bassAccentPercent": 50,
+        "metalPercent": 35,
+        "tenseChords": [
+          [0, 7, 12, 19],
+          [1, 8, 13, 20],
+          [0, 6, 12, 18],
+          [1, 8, 13, 20]
+        ]
+      },
+      "patch": {
+        "pad": {
+          "wave": "saw",
+          "level": 70,
+          "attack": 60,
+          "decay": 100,
+          "bright": 60,
+          "drive": 100,
+          "space": 90,
+          "octave": 0
+        },
+        "arp": {
+          "wave": "square",
+          "level": 60,
+          "attack": 100,
+          "decay": 70,
+          "bright": 70,
+          "drive": 100,
+          "space": 100,
+          "octave": -1
+        },
+        "bass": {
+          "wave": "saw",
+          "level": 110,
+          "attack": 100,
+          "decay": 100,
+          "bright": 90,
+          "drive": 180,
+          "space": 100,
+          "octave": 0
+        },
+        "kit": {
+          "drone": 110,
+          "kick": 130,
+          "snare": 140,
+          "hats": 80,
+          "metal": 180,
+          "swell": 150,
+          "pump": 60
+        }
+      },
+      "voicing": "power",
+      "beat": "halftime",
+      "riff": {
+        "depth": 1,
+        "from": 0,
+        "percent": 45,
+        "openPercent": 15,
+        "voice": {
+          "wave": "saw",
+          "level": 100,
+          "attack": 100,
+          "decay": 100,
+          "bright": 80,
+          "drive": 140,
+          "space": 100,
+          "octave": 0
+        }
+      },
+      "tracks": []
+    },
+    {
+      "id": "anthem",
+      "modes": [
+        {
+          "name": "harmonic minor",
+          "steps": [0, 2, 3, 5, 7, 8, 11]
+        },
+        {
+          "name": "aeolian",
+          "steps": [0, 2, 3, 5, 7, 8, 10]
+        },
+        {
+          "name": "phrygian dominant",
+          "steps": [0, 1, 4, 5, 7, 8, 10]
+        }
+      ],
+      "progressions": [
+        [0, 5, 3, 4],
+        [0, 6, 5, 4],
+        [0, 3, 4, 4],
+        [0, 5, 6, 4]
+      ],
+      "tempo": {
+        "minBpm": 140,
+        "maxBpm": 148,
+        "stressBoostPercent": 8
+      },
+      "arpCycles": [4, 6, 8],
+      "bassStyles": ["rolling"],
+      "arrangement": {
+        "arpDepth": 0,
+        "bassDepth": 0,
+        "beatDepth": 1,
+        "chordEveryBarFrom": 0,
+        "drivingFrom": 0,
+        "backbeatFrom": 0,
+        "floorFrom": 55,
+        "tenseFrom": 75,
+        "pulseFrom": 70,
+        "glitchFrom": 40,
+        "glitchPercentAtMax": 12,
+        "hatDensity": {
+          "low": 50,
+          "high": 95
+        },
+        "cutoffHz": {
+          "low": 1000,
+          "high": 5600
+        }
+      },
+      "phrasing": {
+        "bars": 16,
+        "breakdownBars": 2,
+        "buildBars": 1,
+        "breakdownsBelow": 70
+      },
+      "composer": {
+        "arpRestPercent": 4,
+        "arpRatchetPercent": 35,
+        "bassAccentPercent": 40,
+        "metalPercent": 20,
+        "tenseChords": [
+          [0, 7, 12, 19],
+          [1, 8, 13, 20]
+        ]
+      },
+      "patch": {
+        "pad": {
+          "wave": "saw",
+          "level": 90,
+          "attack": 40,
+          "decay": 100,
+          "bright": 110,
+          "drive": 100,
+          "space": 100,
+          "octave": 0
+        },
+        "arp": {
+          "wave": "square",
+          "level": 100,
+          "attack": 100,
+          "decay": 90,
+          "bright": 130,
+          "drive": 100,
+          "space": 100,
+          "octave": 0
+        },
+        "bass": {
+          "wave": "saw",
+          "level": 105,
+          "attack": 100,
+          "decay": 100,
+          "bright": 110,
+          "drive": 150,
+          "space": 100,
+          "octave": 0
+        },
+        "kit": {
+          "drone": 80,
+          "kick": 115,
+          "snare": 130,
+          "hats": 100,
+          "metal": 120,
+          "swell": 160,
+          "pump": 70
+        }
+      },
+      "voicing": "power",
+      "beat": "double",
+      "riff": {
+        "depth": 0,
+        "from": 0,
+        "percent": 60,
+        "openPercent": 20,
+        "voice": {
+          "wave": "saw",
+          "level": 100,
+          "attack": 100,
+          "decay": 100,
+          "bright": 110,
+          "drive": 120,
+          "space": 100,
+          "octave": 0
+        }
+      },
+      "tracks": []
+    },
+    {
+      "id": "score",
+      "modes": [
+        {
+          "name": "aeolian",
+          "steps": [0, 2, 3, 5, 7, 8, 10]
+        },
+        {
+          "name": "phrygian",
+          "steps": [0, 1, 3, 5, 7, 8, 10]
+        },
+        {
+          "name": "dorian",
+          "steps": [0, 2, 3, 5, 7, 9, 10]
+        }
+      ],
+      "progressions": [
+        [0, 0, 5, 5],
+        [0, 5, 3, 3],
+        [0, 3, 0, 6]
+      ],
+      "tempo": {
+        "minBpm": 88,
+        "maxBpm": 96,
+        "stressBoostPercent": 25
+      },
+      "arpCycles": [1, 2],
+      "bassStyles": ["offbeat"],
+      "arrangement": {
+        "arpDepth": 0,
+        "bassDepth": 2,
+        "beatDepth": 2,
+        "chordEveryBarFrom": 80,
+        "drivingFrom": 55,
+        "backbeatFrom": 40,
+        "floorFrom": 75,
+        "tenseFrom": 80,
+        "pulseFrom": 85,
+        "glitchFrom": 25,
+        "glitchPercentAtMax": 20,
+        "hatDensity": {
+          "low": 10,
+          "high": 70
+        },
+        "cutoffHz": {
+          "low": 400,
+          "high": 3000
+        }
+      },
+      "phrasing": {
+        "bars": 8,
+        "breakdownBars": 2,
+        "buildBars": 1,
+        "breakdownsBelow": 80
+      },
+      "composer": {
+        "arpRestPercent": 0,
+        "arpRatchetPercent": 15,
+        "bassAccentPercent": 25,
+        "metalPercent": 30,
+        "tenseChords": [
+          [0, 3, 7, 10],
+          [1, 5, 8, 12]
+        ]
+      },
+      "patch": {
+        "pad": {
+          "wave": "saw",
+          "level": 110,
+          "attack": 250,
+          "decay": 100,
+          "bright": 45,
+          "drive": 100,
+          "space": 130,
+          "octave": 0
+        },
+        "arp": {
+          "wave": "triangle",
+          "level": 130,
+          "attack": 100,
+          "decay": 50,
+          "bright": 90,
+          "drive": 100,
+          "space": 100,
+          "octave": -1
+        },
+        "bass": {
+          "wave": "triangle",
+          "level": 110,
+          "attack": 100,
+          "decay": 100,
+          "bright": 100,
+          "drive": 100,
+          "space": 100,
+          "octave": 0
+        },
+        "kit": {
+          "drone": 150,
+          "kick": 90,
+          "snare": 70,
+          "hats": 50,
+          "metal": 150,
+          "swell": 120,
+          "pump": 40
+        }
+      },
+      "voicing": "seventh",
+      "beat": "halftime",
+      "riff": {
+        "depth": 2,
+        "from": 45,
+        "percent": 25,
+        "openPercent": 30,
+        "voice": {
+          "wave": "saw",
+          "level": 100,
+          "attack": 100,
+          "decay": 100,
+          "bright": 60,
+          "drive": 200,
+          "space": 100,
+          "octave": -1
+        }
+      },
+      "tracks": []
     }
   ],
   "contexts": [

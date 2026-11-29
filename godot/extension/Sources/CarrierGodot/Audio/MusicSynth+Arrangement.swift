@@ -38,6 +38,9 @@ extension MusicSynth {
             case .build: build(step: step, gain: beat)
             }
         }
+        if let shape = riffShape, stressPercent >= shape.from, layer(shape.depth) > 0.01 {
+            riff(step: step, gain: layer(shape.depth), shape: shape, resting: resting)
+        }
         if stressPercent >= arrangement.pulseFrom && (step == 0 || step == 8) { pulse() }
         glitches(step: step)
     }
@@ -234,21 +237,21 @@ extension MusicSynth {
         add(hat)
     }
 
-    /// The beat: a soft heartbeat while calm, a half-time snare from the
-    /// backbeat stress, four on the floor and metal only near the top.
+    /// The beat: the style's pattern for the kick and the snare, and metal
+    /// only near the top.
     private func drums(step: Int, gain: Float) {
         let stressPercent = Int(stress)
         let floor = stressPercent >= arrangement.floorFrom
-        let kicks: [Int] =
-            floor
-            ? (stressPercent >= 90 ? [0, 4, 8, 12, 14] : [0, 4, 8, 12])
-            : (stressPercent >= 40 ? [0, 3, 8, 11] : [0, 3])
-        if kicks.contains(step) {
-            let soft = !floor && step % 8 == 3
-            let level: Float = floor ? 0.4 : (soft ? 0.14 : 0.24)
+        if let level = kickLevel(step: step, stress: stressPercent, floor: floor) {
             kick(amplitude: level * gain * Self.share(patch.kit.kick))
         }
-        if stressPercent >= arrangement.backbeatFrom && (floor ? step % 8 == 4 : step == 8) {
+        let backbeat: Bool =
+            switch beat {
+            case .standard: floor ? step % 8 == 4 : step == 8
+            case .halftime: step == 8
+            case .double: step % 8 == 4
+            }
+        if stressPercent >= arrangement.backbeatFrom && backbeat {
             snare(gain: gain * Self.share(patch.kit.snare))
         }
         if stressPercent >= 50 && patch.kit.metal > 0 && score.metal.contains(step) {
@@ -261,6 +264,61 @@ extension MusicSynth {
             metal.pan = noise.next() * 0.7
             metal.space = 0.4
             add(metal)
+        }
+    }
+
+    /// The kick's level on `step`, or nil for none. Standard: a soft
+    /// heartbeat while calm, four on the floor from the floor stress.
+    /// Half-time: a heavy kick around the snare on beat 3. Double: four on
+    /// the floor while calm, every 16th from the floor stress, the beats
+    /// accented.
+    private func kickLevel(step: Int, stress: Int, floor: Bool) -> Float? {
+        switch beat {
+        case .standard:
+            let kicks: [Int] =
+                floor
+                ? (stress >= 90 ? [0, 4, 8, 12, 14] : [0, 4, 8, 12])
+                : (stress >= 40 ? [0, 3, 8, 11] : [0, 3])
+            guard kicks.contains(step) else { return nil }
+            return floor ? 0.4 : (step % 8 == 3 ? 0.14 : 0.24)
+        case .halftime:
+            let kicks: [Int] = floor ? [0, 3, 6, 10, 11, 14] : (stress >= 40 ? [0, 6, 10] : [0, 10])
+            guard kicks.contains(step) else { return nil }
+            return step == 0 || step == 10 ? 0.44 : 0.3
+        case .double:
+            guard floor || step.isMultiple(of: 4) else { return nil }
+            return step.isMultiple(of: 4) ? 0.4 : 0.22
+        }
+    }
+
+    /// The riff: power chords on saws driven hard, two takes panned apart.
+    /// A muted chug is short and dark; an open hit rings and opens up. In a
+    /// breakdown only the downbeat plays, left to ring through the bar.
+    private func riff(step: Int, gain: Float, shape: MusicRiff, resting: Bool) {
+        guard let chugs = score.riff, chugs.contains(step), !resting || step == 0 else { return }
+        let sound = shape.voice
+        let open = resting || (score.riffOpen ?? []).contains(step)
+        let root = score.root + 12 + 12 * sound.octave + (chord.first ?? 0)
+        let length = open ? stepSeconds * (resting ? 14 : 3) : stepSeconds * 0.55
+        for (index, interval) in (open ? [0, 7, 12] : [0, 7]).enumerated() {
+            for side: Float in [-1, 1] {
+                var take = voice(
+                    Self.wave(sound.wave), SynthDSP.frequency(root + interval),
+                    amplitude: (open ? 0.05 : 0.065) * gain * Self.share(sound.level),
+                    attack: 0.002 * Self.share(sound.attack),
+                    decay: (open ? 0.9 : 0.09) * Self.share(sound.decay), sustain: open ? 0.55 : 0.1,
+                    release: open ? 0.25 : 0.03, gate: length)
+                take.second = 1 + 0.006 * side + 0.002 * Float(index)
+                take.pan = 0.6 * side
+                take.space = min(1, 0.22 * Self.share(sound.space))
+                take.cutoff = (open ? 2600 : 1100) * Self.share(sound.bright) * (0.8 + 0.4 * tension)
+                take.cutoffTarget = take.cutoff
+                take.sweep = open ? 0 : 0.8
+                take.sweepDecay = SynthDSP.decay(0.03, rate: rate)
+                take.resonance = 1.1
+                take.drive = 5 * Self.share(sound.drive)
+                add(take)
+            }
         }
     }
 

@@ -20,6 +20,12 @@ public struct MusicStyle: Codable, Sendable, Equatable {
     public var composer: MusicComposerTables
     /// How the voices sound, against the synth's own defaults.
     public var patch: MusicPatch
+    /// How composed chords are voiced; nil is sevenths.
+    public var voicing: MusicVoicing?
+    /// The drum pattern; nil is the standard beat.
+    public var beat: MusicBeat?
+    /// A distorted riff on power chords; nil for none.
+    public var riff: MusicRiff?
     /// Authored tracks. When there are any, the seed picks one of them
     /// instead of composing a track.
     public var tracks: [MusicScore]

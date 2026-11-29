@@ -1,0 +1,7 @@
+### Added
+
+- **Heavier boss styles to choose from.** A riff voice (distorted power
+  chords, palm-muted and doubled), power-chord voicing, and half-time and
+  double-kick beats, with three trial styles built on them: `foundry`
+  (industrial), `anthem` (techno-metal) and `score` (film score). They are
+  not in a fight yet; `--music-audition foundry:60:2` plays one.

@@ -64,6 +64,18 @@ extension ContentPack {
         }
         errors += validateArrangement(style.arrangement, field: "\(field).arrangement")
         errors += validatePatch(style.patch, field: "\(field).patch")
+        if let riff = style.riff {
+            let ranged =
+                (0...3).contains(riff.depth) && (0...101).contains(riff.from)
+                && (0...100).contains(riff.percent) && (0...100).contains(riff.openPercent)
+                && riff.voice.percents.allSatisfy { (0...400).contains($0) } && (-2...2).contains(riff.voice.octave)
+            if !ranged {
+                errors.append(
+                    .invalidValue(
+                        field: "\(field).riff",
+                        reason: "depth 0 to 3, stress 0 to 101, percents 0 to 100, voice percents 0 to 400"))
+            }
+        }
         let phrasing = style.phrasing
         if phrasing.bars < 2 || phrasing.breakdownBars < 0 || phrasing.breakdownBars >= phrasing.bars
             || phrasing.buildBars < 0 || phrasing.buildBars > phrasing.breakdownBars
@@ -128,7 +140,9 @@ extension ContentPack {
         if track.arp.isEmpty || track.arp.contains(where: { !(0...11).contains($0) }) {
             errors.append(.invalidValue(field: field, reason: "arp tones are 0 to 11"))
         }
-        let steps = track.arpRests + track.arpRatchets + track.bassAccents + track.metal
+        let steps =
+            track.arpRests + track.arpRatchets + track.bassAccents + track.metal + (track.riff ?? [])
+            + (track.riffOpen ?? [])
         if steps.contains(where: { !(0..<MusicScore.steps).contains($0) }) {
             errors.append(.invalidValue(field: field, reason: "steps are 0 to \(MusicScore.steps - 1)"))
         }

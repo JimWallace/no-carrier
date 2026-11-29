@@ -16,6 +16,10 @@ final class MusicSynth {
     private(set) var tempo: MusicTempo
     /// How the style's voices sound, in percent of the defaults here.
     private(set) var patch: MusicPatch
+    /// The style's drum pattern.
+    private(set) var beat: MusicBeat
+    /// The style's riff, if it has one.
+    private(set) var riffShape: MusicRiff?
     /// The style to switch to on the next downbeat.
     private var pending: (score: MusicScore, style: MusicStyle)?
     /// The tempo of the bar being played.
@@ -67,6 +71,8 @@ final class MusicSynth {
         phrasing = style.phrasing
         tempo = style.tempo
         patch = style.patch
+        beat = style.beat ?? .standard
+        riffShape = style.riff
         bpm = Double(score.bpm)
         chord = score.chords.first ?? [0, 3, 7, 10]
         noise = SynthNoise(seed: UInt32(truncatingIfNeeded: score.root &* 2_654_435_761 &+ score.bpm))
@@ -247,6 +253,8 @@ final class MusicSynth {
             phrasing = next.style.phrasing
             tempo = next.style.tempo
             patch = next.style.patch
+            beat = next.style.beat ?? .standard
+            riffShape = next.style.riff
             bar = 0
         }
         let stressPercent = Int(stress)

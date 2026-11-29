@@ -1446,3 +1446,37 @@ feel before the next layer (hand-written themes inside a style).
 - **Not yet:** themes (a hand-written hook and bass figure per style that
   the composer varies), a style for the shop and the BBS (M8), and early
   versus late fights (runs, M8).
+
+## Heavier boss variations (2026-11-29, the maintainer's direction)
+
+"A bit more of a metal-inspired theme" for the boss, after a game's
+final-boss anthem and the later instrumental work of an industrial
+artist: "a couple variations that are electronic techno but also metal
+inspired". As with the Tron direction, the style is the reference and not
+the material: no melody, riff or chord loop from either.
+
+- **Three new style options, each optional so the existing styles are
+  unchanged** (`MusicStyle`): `voicing` (`seventh`, the default, or
+  `power`: root, perfect fifth, octave and fifth above, whatever the
+  mode), `beat` (`standard`, the default; `halftime`: the snare on 3 and
+  heavy kicks around it; `double`: four on the floor, then the kick on every
+  16th from the floor stress, the snare on 2 and 4), and `riff`.
+- **The riff** (`MusicRiff`) is the metal guitar: power chords on two
+  saws driven hard, doubled and panned apart. A seed composes its chug
+  steps (the downbeat always) and the hits left to ring open
+  (`MusicScore.riff`, `riffOpen`, drawn last and only in a riff style, so
+  older styles compose exactly what they did). It has a depth and a stress
+  from which it plays and a voice patch. In a breakdown only the downbeat
+  plays, ringing through the bar.
+- **Three variations, not yet given to a place:** `foundry` (industrial:
+  96 to 104 BPM, phrygian, locrian or harmonic minor, half time, a muted
+  riff from the first bar, flat-two and tritone root moves, loud metal and
+  glitch), `anthem` (techno-metal: 140 to 148 BPM, harmonic minor, aeolian
+  or phrygian dominant, a galloping riff under a bright lead arpeggio,
+  double kick from stress 55), and `score` (film score: 88 to 96 BPM rising
+  25%, a low repeated-note pulse, slow dark pads and a loud drone, no drums
+  until depth 2, distorted low swells from stress 45). The `sysop` place
+  still plays `sysop` until the maintainer picks.
+- **Auditioning a style by name.** A `--music-audition` step whose place
+  is not a `MusicContext` names a style, so a style can be heard before any
+  place lists it.

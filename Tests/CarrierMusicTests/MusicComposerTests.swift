@@ -1,8 +1,9 @@
 import CarrierCore
-import CarrierMusic
 import Foundation
 import TestSupport
 import Testing
+
+@testable import CarrierMusic
 
 @Suite struct MusicComposerTests {
     @Test func bundledMusicLoadsAndValidates() throws {
@@ -156,5 +157,50 @@ import Testing
         #expect(range.at(percent: 0) == 600)
         #expect(range.at(percent: 50) == 2100)
         #expect(range.at(percent: 150) == 3600)
+    }
+
+    /// A power chord is the root, a perfect fifth, the octave and the
+    /// fifth above, whatever the mode: on locrian's flat-five degree too.
+    @Test func aPowerChordAlwaysHasAPerfectFifth() {
+        let locrian = [0, 1, 3, 5, 6, 8, 10]
+        #expect(MusicComposer.powerChord(degree: 0, steps: locrian) == [0, 7, 12, 19])
+        #expect(MusicComposer.powerChord(degree: 4, steps: locrian) == [6, 13, 18, 25])
+    }
+
+    /// A style with a riff chugs on the downbeat and rings open only on its
+    /// chugs; a style without one composes no riff.
+    @Test func onlyARiffStyleComposesARiff() throws {
+        let music = try #require(try BundledContent.load().music)
+        for style in music.styles {
+            for seed: UInt64 in 0..<20 {
+                let score = try #require(MusicComposer.score(seed: seed, style: style, roots: music.roots))
+                guard style.riff != nil else {
+                    #expect(score.riff == nil && score.riffOpen == nil, "\(style.id)")
+                    continue
+                }
+                let riff = try #require(score.riff)
+                #expect(riff.first == 0, "\(style.id)")
+                #expect((score.riffOpen ?? []).allSatisfy(riff.contains), "\(style.id)")
+            }
+        }
+    }
+
+    /// A power-chord style composes power chords.
+    @Test func aPowerStyleVoicesPowerChords() throws {
+        let music = try #require(try BundledContent.load().music)
+        let style = try #require(music.styles.first { $0.voicing == .power })
+        let score = try #require(MusicComposer.score(seed: 3, style: style, roots: music.roots))
+        #expect(score.chords.allSatisfy { $0[1] - $0[0] == 7 && $0[2] - $0[0] == 12 })
+    }
+
+    @Test func aBadRiffIsRefused() throws {
+        let content = try BundledContent.load()
+        var music = try #require(content.music)
+        let index = try #require(music.styles.firstIndex { $0.riff != nil })
+        music.styles[index].riff?.depth = 4
+        var track = try #require(MusicComposer.score(seed: 1, style: music.styles[index], roots: music.roots))
+        track.riffOpen = [16]
+        music.styles[index].tracks = [track]
+        #expect(content.validateMusic(music).count == 2)
     }
 }
