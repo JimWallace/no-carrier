@@ -29,6 +29,14 @@ extension ContentPack {
         if tempo.minBpm < 40 || tempo.maxBpm < tempo.minBpm || tempo.maxBpm > 200 {
             errors.append(.invalidValue(field: "music.tempo", reason: "40 to 200 BPM, the lower end first"))
         }
+        let composer = music.composer
+        let odds = [
+            composer.arpRestPercent, composer.arpRatchetPercent, composer.bassAccentPercent, composer.metalPercent,
+            music.moods.blowFromPercent, music.moods.imminentFrom,
+        ]
+        if odds.contains(where: { !(0...100).contains($0) }) || composer.tenseChords.isEmpty {
+            errors.append(.invalidValue(field: "music.composer", reason: "percents 0 to 100 and a tense loop"))
+        }
         if !(0...100).contains(tempo.stressBoostPercent) {
             errors.append(.invalidValue(field: "music.tempo.stressBoostPercent", reason: "0 to 100"))
         }

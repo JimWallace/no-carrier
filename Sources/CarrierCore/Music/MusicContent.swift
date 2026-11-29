@@ -14,6 +14,10 @@ public struct MusicContent: Codable, Sendable, Equatable {
     public var bassStyles: [MusicBassStyle]
     /// Where each part of the arrangement comes in.
     public var arrangement: MusicArrangement
+    /// The odds and chords a composed track draws its patterns with.
+    public var composer: MusicComposerTables
+    /// When the game's state reads as a blow to come.
+    public var moods: MusicMoodThresholds
     /// Authored tracks. When there are any, the seed picks one of them
     /// instead of composing a track.
     public var tracks: [MusicScore]
@@ -89,4 +93,23 @@ public struct MusicRange: Codable, Sendable, Equatable {
     public func at(percent: Int) -> Int {
         low + (high - low) * min(max(percent, 0), 100) / 100
     }
+}
+
+/// How often a composed track's patterns rest, ratchet, accent or ring, in
+/// percent of the bar's steps, and the tense chord loop (semitones above
+/// the root).
+public struct MusicComposerTables: Codable, Sendable, Equatable {
+    public var arpRestPercent: Int
+    public var arpRatchetPercent: Int
+    public var bassAccentPercent: Int
+    public var metalPercent: Int
+    public var tenseChords: [[Int]]
+}
+
+/// Where a mode's state turns into a blow to come.
+public struct MusicMoodThresholds: Codable, Sendable, Equatable {
+    /// A sysop move that would push the breach's alarm to this percent.
+    public var blowFromPercent: Int
+    /// The contract's stress at which a blow is near.
+    public var imminentFrom: Int
 }

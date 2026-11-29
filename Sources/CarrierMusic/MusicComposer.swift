@@ -17,16 +17,16 @@ public enum MusicComposer {
         else { return nil }
         let bpm = rng.nextInt(in: content.tempo.minBpm...max(content.tempo.minBpm, content.tempo.maxBpm))
         let arp = arpeggio(cycle: cycle, shape: rng.nextInt(below: 4))
-        let arpRests = steps(percent: 12, &rng)
-        let arpRatchets = steps(percent: 18, &rng)
+        let arpRests = steps(percent: content.composer.arpRestPercent, &rng)
+        let arpRatchets = steps(percent: content.composer.arpRatchetPercent, &rng)
         let bass = pick(content.bassStyles, &rng) ?? .rolling
-        let bassAccents = steps(percent: 35, &rng)
+        let bassAccents = steps(percent: content.composer.bassAccentPercent, &rng)
         let hats = (0..<MusicScore.steps).map { _ in rng.nextInt(below: 100) }
-        let metal = steps(percent: 14, &rng)
+        let metal = steps(percent: content.composer.metalPercent, &rng)
         return MusicScore(
             name: Seed.display(seed), root: root, mode: mode.name,
             chords: progression.map { chord(degree: $0, steps: mode.steps) },
-            tenseChords: [[0, 3, 7, 12], [1, 5, 8, 13]], bpm: bpm, arp: arp, arpRests: arpRests,
+            tenseChords: content.composer.tenseChords, bpm: bpm, arp: arp, arpRests: arpRests,
             arpRatchets: arpRatchets, bass: bass, bassAccents: bassAccents, hats: hats, metal: metal)
     }
 
@@ -50,7 +50,7 @@ public enum MusicComposer {
                 let position = step <= turn ? step : 2 * turn - step
                 return max(0, position) % 8
             case 2: return (step * 2) % 8
-            default: return step.isMultiple(of: 2) ? 0 : 4 + 1 + (step / 2) % 3
+            default: return step.isMultiple(of: 2) ? 0 : 5 + (step / 2) % 3
             }
         }
     }

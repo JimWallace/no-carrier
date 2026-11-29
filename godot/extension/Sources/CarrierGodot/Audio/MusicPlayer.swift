@@ -18,12 +18,14 @@ final class MusicPlayer {
     private let buses: MusicBuses
     private var muteHeld = false
     private var lastBar = -1
+    private let moods: MusicMoodThresholds
 
     /// Nil when the content has no music, or composes no track.
     init?(parent: Node, content: ContentPack) {
         guard let music = content.music else { return nil }
         let seed = MusicSeed.rig(content.breach?.rig.parts ?? [])
         guard let score = MusicComposer.score(seed: seed, content: music) else { return nil }
+        moods = music.moods
         let rate = Float(AudioServer.getMixRate())
         synth = MusicSynth(score: score, arrangement: music.arrangement, tempo: music.tempo, rate: rate)
         buses = MusicBuses()
@@ -71,7 +73,7 @@ final class MusicPlayer {
     }
 
     func follow(breach play: BreachPlay, events: [BreachEvent]) {
-        synth.follow(MusicMood.breach(play.state, engine: play.engine))
+        synth.follow(MusicMood.breach(play.state, engine: play.engine, moods: moods))
         MusicCue.breach(events, content: play.content).forEach(synth.cue)
     }
 
@@ -81,7 +83,7 @@ final class MusicPlayer {
     }
 
     func follow(contract session: ContractSession) {
-        synth.follow(MusicMood.contract(session.state))
+        synth.follow(MusicMood.contract(session.state, moods: moods))
         MusicCue.contract(session.lastEvents).forEach(synth.cue)
     }
 }

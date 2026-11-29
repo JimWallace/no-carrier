@@ -5,11 +5,15 @@ import TestSupport
 import Testing
 
 @Suite struct MusicMoodTests {
+    static func moods() throws -> MusicMoodThresholds {
+        try #require(try BundledContent.load().music).moods
+    }
+
     @Test func aFreshBreachIsCalm() throws {
         let content = try #require(try BundledContent.load().breach)
         let engine = BreachEngine(content: content)
         let (state, _) = engine.start(seed: 1993, roleID: "corporate", owned: 1)
-        let mood = MusicMood.breach(state, engine: engine)
+        let mood = MusicMood.breach(state, engine: engine, moods: try Self.moods())
         #expect(mood == MusicMood(stress: 0, depth: 0, imminent: false, scene: .playing))
     }
 
@@ -29,7 +33,7 @@ import Testing
             state = next
             cues += MusicCue.breach(events, content: content)
         }
-        let mood = MusicMood.breach(state, engine: engine)
+        let mood = MusicMood.breach(state, engine: engine, moods: try Self.moods())
         #expect(mood.stress == min(100, state.alarm * 100 / content.alarm.max))
         #expect(mood.scene != .playing)
         #expect(cues.contains(.blip))
@@ -44,11 +48,11 @@ import Testing
         let (state, _) = engine.start(seed: 1993, roleID: "corporate", owned: 1)
         let max = content.alarm.max
         let closes = try #require(content.sysop.intents.first { !($0.removes ?? []).isEmpty })
-        #expect(!MusicMood.threatens(closes, state, max: max))
+        #expect(!MusicMood.threatens(closes, state, max: max, blowFrom: try Self.moods().blowFromPercent))
         var loud = closes
         loud.removes = nil
         loud.alarm = max
-        #expect(MusicMood.threatens(loud, state, max: max))
+        #expect(MusicMood.threatens(loud, state, max: max, blowFrom: try Self.moods().blowFromPercent))
     }
 
     @Test func breachCuesFollowTheEvents() throws {
@@ -88,13 +92,13 @@ import Testing
         let engine = ContractEngine(content: content)
         let network = try NetworkGenerator(content: content).generate(seed: 1994)
         var (state, _) = engine.start(seed: 1994, network: network, objective: objective)
-        let mapMood = MusicMood.contract(state)
+        let mapMood = MusicMood.contract(state, moods: try Self.moods())
         #expect(mapMood.scene == .playing)
         #expect(mapMood.depth <= 1)
         let target = try #require(state.network.attackable.first)
         let (next, events) = engine.apply(.attack(node: target), to: state)
         state = next
-        let fightMood = MusicMood.contract(state)
+        let fightMood = MusicMood.contract(state, moods: try Self.moods())
         #expect(fightMood.depth == 1)
         #expect(fightMood.scene == .playing)
         _ = MusicCue.contract(events)

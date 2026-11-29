@@ -35,5 +35,16 @@
     "hatDensity": { "low": 15, "high": 90 },
     "cutoffHz": { "low": 650, "high": 3600 }
   },
+  "composer": {
+    "arpRestPercent": 12,
+    "arpRatchetPercent": 18,
+    "bassAccentPercent": 35,
+    "metalPercent": 14,
+    "tenseChords": [[0, 3, 7, 12], [1, 5, 8, 13]]
+  },
+  "moods": {
+    "blowFromPercent": 70,
+    "imminentFrom": 85
+  },
   "tracks": []
 }

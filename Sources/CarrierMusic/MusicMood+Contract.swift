@@ -5,7 +5,7 @@ extension MusicMood {
     /// whichever is nearer its limit, and the depth the share of the network
     /// that is the player's. In a fight the stress is the trace, raised as
     /// the integrity falls, and the depth the layers breached.
-    public static func contract(_ state: ContractState) -> MusicMood {
+    public static func contract(_ state: ContractState, moods: MusicMoodThresholds) -> MusicMood {
         let tuning = state.rules.tuning
         let trace = percent(state.trace, of: tuning.trace.max)
         let alert = percent(state.alert, of: tuning.network.alert.max)
@@ -15,12 +15,12 @@ extension MusicMood {
             let owned = nodes.count(where: \.isFoothold)
             let depth = percent(owned, of: max(1, nodes.count)) * 4 / 100
             let stress = max(trace, alert)
-            return MusicMood(stress: stress, depth: depth, imminent: stress >= 85)
+            return MusicMood(stress: stress, depth: depth, imminent: stress >= moods.imminentFrom)
         case .fight(_, let fight, _), .accessChoice(_, let fight, _):
             let breached = fight.machine.layers.count(where: \.isBreached)
             let hurt = 100 - percent(fight.integrity, of: max(1, fight.rig.maxIntegrity))
             let stress = max(percent(fight.trace, of: tuning.trace.max), hurt)
-            return MusicMood(stress: stress, depth: 1 + breached, imminent: stress >= 85)
+            return MusicMood(stress: stress, depth: 1 + breached, imminent: stress >= moods.imminentFrom)
         case .upgrade, .reward: return MusicMood(stress: max(trace, alert) / 2, depth: 1, scene: .between)
         case .over(let outcome):
             let scene: MusicScene =
