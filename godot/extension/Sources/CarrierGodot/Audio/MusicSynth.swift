@@ -44,11 +44,25 @@ final class MusicSynth {
     var bedsSilentUntil = 0
     private var bedLevel: Float = 1
     private var scene: MusicScene = .playing
+    let phrasing: MusicPhrasing
+    /// Where this bar falls in its phrase, for the beat.
+    private(set) var section: MusicSection = .groove
+    /// The sidechain pump: how far the ducking voices are pulled down now
+    /// (0 to 1), and where that is heading. A kick sets the target and it
+    /// recovers over about a beat.
+    private var pump: Float = 0
+    private var pumpTarget: Float = 0
+    /// How far the drone steps back while the drums play (0 to 1): the bass
+    /// carries the low end then, and the drone swells back in a breakdown.
+    private var droneBack: Float = 0
 
-    init(score: MusicScore, arrangement: MusicArrangement, tempo: MusicTempo, rate: Float) {
+    init(
+        score: MusicScore, arrangement: MusicArrangement, phrasing: MusicPhrasing, tempo: MusicTempo, rate: Float
+    ) {
         self.rate = rate
         self.score = score
         self.arrangement = arrangement
+        self.phrasing = phrasing
         self.tempo = tempo
         bpm = Double(score.bpm)
         chord = score.chords.first ?? [0, 3, 7, 10]
@@ -118,9 +132,13 @@ final class MusicSynth {
             }
         }
         let bedTarget: Float = clock < bedsSilentUntil ? 0 : 1
+        // The voices that duck under the kick render apart, then pump.
+        var ducked = SynthMix(count: count)
+        let drums = section == .groove || section == .drop ? layer(arrangement.beatDepth) : 0
+        droneBack += (drums * 0.55 - droneBack) * min(1, Float(count) / rate / 1.5)
         drone.render(
-            into: &mix, range: start..<(start + count),
-            level: bedLevel * bedLevel, stress: stress / 100, rub: imminent, pitch: pitch)
+            into: &ducked, range: 0..<count,
+            level: bedLevel * bedLevel * (1 - droneBack), stress: stress / 100, rub: imminent, pitch: pitch)
         riser.render(into: &mix, from: start, count: count, level: imminent * bedLevel, rate: rate)
         // The beds drop at once and come back slowly, over four seconds.
         let seconds = Float(count) / rate
@@ -128,7 +146,11 @@ final class MusicSynth {
             bedTarget < bedLevel ? max(bedTarget, bedLevel - seconds * 20) : min(bedTarget, bedLevel + seconds / 4)
         var index = 0
         while index < voices.count {
-            voices[index].render(into: &mix, from: start, count: count, pitch: pitch, rate: rate)
+            if voices[index].ducks {
+                voices[index].render(into: &ducked, from: 0, count: count, pitch: pitch, rate: rate)
+            } else {
+                voices[index].render(into: &mix, from: start, count: count, pitch: pitch, rate: rate)
+            }
             if voices[index].finished {
                 voices.swapAt(index, voices.count - 1)
                 voices.removeLast()
@@ -136,8 +158,30 @@ final class MusicSynth {
                 index += 1
             }
         }
+        applyPump(ducked, into: &mix, from: start)
         glitch.apply(to: &mix, from: start, count: count)
         clock += count
+    }
+
+    /// Adds the ducking voices into `mix`, pulled down by the pump: down in
+    /// a few milliseconds on the kick, back up over most of a beat.
+    private func applyPump(_ ducked: SynthMix, into mix: inout SynthMix, from start: Int) {
+        let attack = 1 - SynthDSP.decay(0.004, rate: rate)
+        let recover = SynthDSP.decay(stepSeconds * 1.1, rate: rate)
+        for index in 0..<ducked.count {
+            pump += (pumpTarget - pump) * attack
+            pumpTarget *= recover
+            let gain = 1 - pump
+            mix.dryLeft[start + index] += ducked.dryLeft[index] * gain
+            mix.dryRight[start + index] += ducked.dryRight[index] * gain
+            mix.spaceLeft[start + index] += ducked.spaceLeft[index] * gain
+            mix.spaceRight[start + index] += ducked.spaceRight[index] * gain
+        }
+    }
+
+    /// Ducks the pumping voices by `depth` (0 to 1): the kick's sidechain.
+    func duck(_ depth: Float) {
+        pumpTarget = max(pumpTarget, min(depth, 0.95))
     }
 
     /// The mood the music plays drifts toward the target: the stress over
@@ -173,6 +217,7 @@ final class MusicSynth {
     private func startBar() {
         let stressPercent = Int(stress)
         bpm = Double(score.bpm) * Double(100 + stressPercent * tempo.stressBoostPercent / 100) / 100
+        section = phrasing.section(bar: bar, stress: stressPercent)
         let every = stressPercent >= arrangement.chordEveryBarFrom ? 1 : 2
         guard bar.isMultiple(of: every) else { return }
         let loop = stressPercent >= arrangement.tenseFrom ? score.tenseChords : score.chords

@@ -25,6 +25,8 @@ struct SynthVoice {
     var pan: Float = 0
     /// The share sent to the space bus, 0 to 1.
     var space: Float = 0
+    /// Ducks under the kick (the sidechain pump): pads, bass, arpeggio.
+    var ducks = false
     var envelope: SynthEnvelope
     var filter = SynthFilter()
     var cutoff: Float = 18000

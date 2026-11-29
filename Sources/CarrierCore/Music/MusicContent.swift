@@ -14,6 +14,9 @@ public struct MusicContent: Codable, Sendable, Equatable {
     public var bassStyles: [MusicBassStyle]
     /// Where each part of the arrangement comes in.
     public var arrangement: MusicArrangement
+    /// How the beat comes and goes once it plays: grooves, breakdowns,
+    /// builds and drops.
+    public var phrasing: MusicPhrasing
     /// The odds and chords a composed track draws its patterns with.
     public var composer: MusicComposerTables
     /// When the game's state reads as a blow to come.
@@ -76,6 +79,28 @@ public struct MusicArrangement: Codable, Sendable, Equatable {
     public var hatDensity: MusicRange
     /// The filters' cutoff at no stress and at full stress, in Hz.
     public var cutoffHz: MusicRange
+}
+
+/// The shape of a phrase once the beat plays: it grooves, then the last
+/// `breakdownBars` drop the drums (the last `buildBars` of them build back
+/// up), and the next phrase opens on a drop. Above `breakdownsBelow` the
+/// line is too hot for a rest, and the groove never stops.
+public struct MusicPhrasing: Codable, Sendable, Equatable {
+    /// The bars in one phrase.
+    public var bars: Int
+    /// The bars at the end of a phrase with no drums.
+    public var breakdownBars: Int
+    /// The last bars of the breakdown, which build to the drop.
+    public var buildBars: Int
+    /// The stress from which a phrase never breaks down.
+    public var breakdownsBelow: Int
+
+    public init(bars: Int, breakdownBars: Int, buildBars: Int, breakdownsBelow: Int) {
+        self.bars = bars
+        self.breakdownBars = breakdownBars
+        self.buildBars = buildBars
+        self.breakdownsBelow = breakdownsBelow
+    }
 }
 
 /// Two ends of a range, both included.
