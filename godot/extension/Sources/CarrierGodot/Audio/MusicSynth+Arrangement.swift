@@ -38,6 +38,11 @@ extension MusicSynth {
             case .build: build(step: step, gain: beat)
             }
         }
+        if let shape = leadShape, let bars = score.leadNotes, !bars.isEmpty, stressPercent >= shape.from,
+            layer(shape.depth) > 0.01, bar % 4 < 2
+        {
+            lead(step: step, gain: layer(shape.depth), shape: shape, bar: bars[(bar % 4) % bars.count])
+        }
         if let shape = riffShape, stressPercent >= shape.from, layer(shape.depth) > 0.01 {
             if let bars = score.riffNotes, !bars.isEmpty {
                 writtenRiff(step: step, gain: layer(shape.depth), shape: shape, resting: resting, bars: bars)

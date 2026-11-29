@@ -30,6 +30,8 @@ public struct MusicStyle: Codable, Sendable, Equatable {
     /// bass plays them, distorted, instead of its style's pulse. Nil for
     /// the pulse.
     public var bassCells: [[Int?]]?
+    /// A written lead theme, the style's hook; nil for none.
+    public var lead: MusicLead?
     /// Authored tracks. When there are any, the seed picks one of them
     /// instead of composing a track.
     public var tracks: [MusicScore]

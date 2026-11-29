@@ -20,6 +20,8 @@ final class MusicSynth {
     private(set) var beat: MusicBeat
     /// The style's riff, if it has one.
     private(set) var riffShape: MusicRiff?
+    /// The style's lead theme, if it has one.
+    private(set) var leadShape: MusicLead?
     /// The style to switch to on the next downbeat.
     private var pending: (score: MusicScore, style: MusicStyle)?
     /// The tempo of the bar being played.
@@ -73,6 +75,7 @@ final class MusicSynth {
         patch = style.patch
         beat = style.beat ?? .standard
         riffShape = style.riff
+        leadShape = style.lead
         bpm = Double(score.bpm)
         chord = score.chords.first ?? [0, 3, 7, 10]
         noise = SynthNoise(seed: UInt32(truncatingIfNeeded: score.root &* 2_654_435_761 &+ score.bpm))
@@ -255,6 +258,7 @@ final class MusicSynth {
             patch = next.style.patch
             beat = next.style.beat ?? .standard
             riffShape = next.style.riff
+            leadShape = next.style.lead
             bar = 0
         }
         let stressPercent = Int(stress)

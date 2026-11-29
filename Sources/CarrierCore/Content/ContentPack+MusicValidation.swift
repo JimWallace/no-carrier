@@ -64,6 +64,26 @@ extension ContentPack {
         }
         errors += validateArrangement(style.arrangement, field: "\(field).arrangement")
         errors += validatePatch(style.patch, field: "\(field).patch")
+        errors += validateWritten(style, field: field)
+        let phrasing = style.phrasing
+        if phrasing.bars < 2 || phrasing.breakdownBars < 0 || phrasing.breakdownBars >= phrasing.bars
+            || phrasing.buildBars < 0 || phrasing.buildBars > phrasing.breakdownBars
+            || !(0...101).contains(phrasing.breakdownsBelow)
+        {
+            errors.append(
+                .invalidValue(
+                    field: "\(field).phrasing",
+                    reason: "2 or more bars, a shorter breakdown, a build within it, stress 0 to 101"))
+        }
+        for track in style.tracks {
+            errors += validateTrack(track, field: "\(field).tracks.\(track.name)")
+        }
+        return errors
+    }
+
+    /// The riff, the lead and the written bass bars of `style`.
+    private func validateWritten(_ style: MusicStyle, field: String) -> [ContentError] {
+        var errors: [ContentError] = []
         if let riff = style.riff {
             let ranged =
                 (0...3).contains(riff.depth) && (0...101).contains(riff.from)
@@ -86,33 +106,32 @@ extension ContentPack {
                         reason: "bars of 16 steps, a note on the first, notes 0 to 24 above the chord"))
             }
         }
+        if let lead = style.lead {
+            let ranged =
+                (0...3).contains(lead.depth) && (0...101).contains(lead.from)
+                && lead.voice.percents.allSatisfy { (0...400).contains($0) } && (-2...2).contains(lead.voice.octave)
+            if !ranged || !Self.cellsAreBars(lead.cells, startOnDownbeat: false, highest: 11) {
+                errors.append(
+                    .invalidValue(
+                        field: "\(field).lead",
+                        reason: "depth 0 to 3, stress 0 to 101, bars of 16 steps of chord tones 0 to 11"))
+            }
+        }
         if let cells = style.bassCells, !Self.cellsAreBars(cells, startOnDownbeat: false) {
             errors.append(
                 .invalidValue(field: "\(field).bassCells", reason: "bars of 16 steps, notes 0 to 24 above the chord"))
         }
-        let phrasing = style.phrasing
-        if phrasing.bars < 2 || phrasing.breakdownBars < 0 || phrasing.breakdownBars >= phrasing.bars
-            || phrasing.buildBars < 0 || phrasing.buildBars > phrasing.breakdownBars
-            || !(0...101).contains(phrasing.breakdownsBelow)
-        {
-            errors.append(
-                .invalidValue(
-                    field: "\(field).phrasing",
-                    reason: "2 or more bars, a shorter breakdown, a build within it, stress 0 to 101"))
-        }
-        for track in style.tracks {
-            errors += validateTrack(track, field: "\(field).tracks.\(track.name)")
-        }
         return errors
     }
 
-    /// Written bars: at least one, each 16 steps of rests or notes 0 to 24
-    /// with at least one note, and a note on the downbeat when asked.
-    static func cellsAreBars(_ cells: [[Int?]], startOnDownbeat: Bool) -> Bool {
+    /// Written bars: at least one, each 16 steps of rests or notes from 0 to
+    /// `highest` with at least one note, and a note on the downbeat when
+    /// asked.
+    static func cellsAreBars(_ cells: [[Int?]], startOnDownbeat: Bool, highest: Int = 24) -> Bool {
         !cells.isEmpty
             && cells.allSatisfy { bar in
                 bar.count == MusicScore.steps && bar.contains { $0 != nil }
-                    && bar.allSatisfy { note in note.map { (0...24).contains($0) } ?? true }
+                    && bar.allSatisfy { note in note.map { (0...highest).contains($0) } ?? true }
                     && (!startOnDownbeat || bar.first.flatMap(\.self) != nil)
             }
     }
@@ -172,8 +191,11 @@ extension ContentPack {
             errors.append(.invalidValue(field: field, reason: "steps are 0 to \(MusicScore.steps - 1)"))
         }
         let written = [track.riffNotes, track.bassNotes].compactMap(\.self)
-        if written.contains(where: { !Self.cellsAreBars($0, startOnDownbeat: false) }) {
-            errors.append(.invalidValue(field: field, reason: "written bars are 16 steps, notes 0 to 24"))
+        let leadOK = track.leadNotes.map { Self.cellsAreBars($0, startOnDownbeat: false, highest: 11) } ?? true
+        if !leadOK || written.contains(where: { !Self.cellsAreBars($0, startOnDownbeat: false) }) {
+            errors.append(
+                .invalidValue(
+                    field: field, reason: "written bars are 16 steps, notes 0 to 24, lead chord tones 0 to 11"))
         }
         if track.hats.count != MusicScore.steps || track.hats.contains(where: { !(0...99).contains($0) }) {
             errors.append(.invalidValue(field: field, reason: "one hat weight per step, 0 to 99"))

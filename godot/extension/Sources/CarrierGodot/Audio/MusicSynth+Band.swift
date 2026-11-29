@@ -49,6 +49,28 @@ extension MusicSynth {
         }
     }
 
+    /// The lead theme: the hook, an octave over the bass, each note held
+    /// to the next with a touch of detune, and sent to the delay so it
+    /// echoes in the tempo.
+    func lead(step: Int, gain: Float, shape: MusicLead, bar: [Int?]) {
+        guard step < bar.count, let tone = bar[step], !chord.isEmpty else { return }
+        let sound = shape.voice
+        let note = score.root + 24 + 12 * sound.octave + chord[tone % 4] + 12 * (tone / 4)
+        let length = stepSeconds * Float(Self.gap(bar, after: step)) * 0.92
+        var lead = voice(
+            Self.wave(sound.wave), SynthDSP.frequency(note), amplitude: 0.07 * gain * Self.share(sound.level),
+            attack: 0.01 * Self.share(sound.attack), decay: 0.4 * Self.share(sound.decay), sustain: 0.6,
+            release: 0.15, gate: length)
+        lead.second = 1.003
+        lead.width = 0.35
+        lead.cutoff = 2400 * Self.share(sound.bright)
+        lead.cutoffTarget = lead.cutoff
+        lead.resonance = 1.1
+        lead.space = min(1, 0.5 * Self.share(sound.space))
+        lead.ducks = true
+        add(lead)
+    }
+
     /// The written bass: a gritty, driven saw and a clean sine an octave
     /// under it, each note held to the next.
     func writtenBass(step: Int, gain: Float, bars: [[Int?]]) {

@@ -65,6 +65,10 @@ public enum MusicComposer {
         if let cells = style.bassCells, !cells.isEmpty {
             bassNotes = [cells[rng.nextInt(below: cells.count)], cells[rng.nextInt(below: cells.count)]]
         }
+        var leadNotes: [[Int?]]?
+        if let cells = style.lead?.cells, !cells.isEmpty {
+            leadNotes = [cells[rng.nextInt(below: cells.count)], cells[rng.nextInt(below: cells.count)]]
+        }
         let voiced: (Int) -> [Int] =
             switch style.voicing ?? .seventh {
             case .seventh: { chord(degree: $0, steps: mode.steps) }
@@ -74,7 +78,8 @@ public enum MusicComposer {
             name: Seed.display(seed), root: root, mode: mode.name, chords: progression.map(voiced),
             tenseChords: style.composer.tenseChords, bpm: bpm, arp: arp, arpRests: arpRests,
             arpRatchets: arpRatchets, bass: bass, bassAccents: bassAccents, hats: hats, metal: metal, riff: riff,
-            riffOpen: riffOpen, riffNotes: riffNotes, bassNotes: bassNotes)
+            riffOpen: riffOpen, riffNotes: riffNotes, bassNotes: bassNotes,
+            leadNotes: leadNotes)
     }
 
     /// A seventh chord on `degree` of the scale, in semitones above the root.

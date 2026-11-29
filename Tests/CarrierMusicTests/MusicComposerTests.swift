@@ -261,4 +261,28 @@ import Testing
         music.styles[0].tracks = [track]
         #expect(content.validateMusic(music).count == 1)
     }
+
+    /// The map and the fight have written themes: each run plays two of
+    /// their style's bars.
+    @Test func theMapAndTheFightHaveThemes() throws {
+        let music = try #require(try BundledContent.load().music)
+        for context in [MusicContext.map, .fight] {
+            for seed: UInt64 in 0..<10 {
+                let style = try #require(MusicComposer.style(seed: seed, context: context, content: music))
+                let cells = try #require(style.lead?.cells, "\(context)")
+                let score = try #require(MusicComposer.score(seed: seed, style: style, roots: music.roots))
+                let lead = try #require(score.leadNotes)
+                #expect(lead.count == 2 && lead.allSatisfy(cells.contains), "\(context)")
+            }
+        }
+    }
+
+    @Test func aBadLeadIsRefused() throws {
+        let content = try BundledContent.load()
+        var music = try #require(content.music)
+        let index = try #require(music.styles.firstIndex { $0.lead != nil })
+        // A chord tone above 11 is out of the lead's range.
+        music.styles[index].lead?.cells = [[12] + Array(repeating: nil, count: 15)]
+        #expect(content.validateMusic(music).count == 1)
+    }
 }

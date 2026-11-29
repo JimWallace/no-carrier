@@ -1524,3 +1524,26 @@ place (a fight against a sysop's machine or the root) lists `grinder` and
 `wall`, and the music seed picks one per rig, so a run keeps one boss
 sound. The `sysop` style, `foundry`, `anthem` and `score` stay in
 `music.json` for auditioning and later use; no place plays them.
+
+## Themes for the map and the fights (2026-11-29, the maintainer's direction)
+
+"Now let's add themes for the map and fights too", after the band's
+written riffs. A style can carry a **lead theme** (`MusicLead`): written
+melody bars, the style's hook.
+
+- **Chord tones, not semitones.** A lead step is a rest or a chord tone, as
+  the arpeggio counts them (0 to 3 are the root, third, fifth and seventh;
+  each 4 more is an octave up, to 11), so a hook is in tune over every
+  chord of every mode a seed can pick. A note lasts until the next.
+- **Two on, two off.** A seed picks two bars (`MusicScore.leadNotes`, drawn
+  after everything else, so the rest of a track is unchanged; the pinned
+  bundled-rig track gained only its `leadNotes`). The lead plays them over
+  two bars, then leaves two bars of space, so the hook comes and goes
+  against the arpeggio.
+- **The voice** sits an octave over the bass, held to the next note with a
+  touch of detune, and sends half to the delay, so it echoes in the tempo.
+  It has a depth and a stress from which it plays, and a voice patch.
+- **`grid`** (the fights, the breach, the crack): four bars of a square-wave
+  hook, from depth 2 and stress 20. **`desk`** (the map): three bars of a
+  slow, sparse triangle melody, from depth 1. The band keeps its riffs and
+  has no lead.
