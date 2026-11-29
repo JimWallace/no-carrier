@@ -160,10 +160,10 @@ final class NoCarrierGame: Control {
         _ = tween.tweenProperty(object: holder, property: "modulate:a", finalVal: Variant(0.0), duration: 0.45)
         _ = tween.tweenCallback(
             Callable { [weak self, weak holder] in
-                guard let self, let holder, self.banner === holder else { return }
-                self.removeChild(node: holder)
+                guard let self, let holder, banner === holder else { return }
+                removeChild(node: holder)
                 holder.queueFree()
-                self.banner = nil
+                banner = nil
             })
     }
 
