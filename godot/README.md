@@ -58,7 +58,7 @@ run repeatable:
 | `--click X,Y` | Clicks at that point in the window, through Godot's input. Repeatable. |
 | `--screenshot out.png` | Saves the window after the clicks, then quits. |
 | `--quit` | Quits after the first frame. |
-| `--gallery NAME` | Shows one component sheet instead of the game: `cards`, `card-states`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. |
+| `--gallery NAME` | Shows one component sheet instead of the game: `cards`, `card-states`, `card-art`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. |
 
 For example, a screenshot of the fight on node 1 at seed 1994:
 

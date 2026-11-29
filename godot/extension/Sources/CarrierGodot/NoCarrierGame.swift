@@ -24,6 +24,9 @@ final class NoCarrierGame: Control {
     private var framesUntilShot = 0
     private var clicks: [Vector2] = []
     private var quitWhenDrawn = false
+    /// The uids of the cards in hand at the last redraw, so that a redraw
+    /// knows which cards just arrived. Cleared between fights.
+    private var cardsInHand: Set<Int> = []
 
     override func _ready() {
         theme = Phosphor.theme()
@@ -108,13 +111,14 @@ final class NoCarrierGame: Control {
 
     private func redraw() {
         guard let session else { return }
+        if case .map = session.state.phase { cardsInHand = [] }
         let send: (ContractAction) -> Void = { [weak self] action in self?.send(action) }
         let page: Control
         switch session.state.phase {
         case .map:
             page = MapView.make(session, send: send)
         case .fight(let node, let fight, _):
-            page = BattleView.make(session, node: node, fight: fight, send: send)
+            page = BattleView.make(session, node: node, fight: fight, arrived: arrivals(fight), send: send)
         case .accessChoice(let node, let fight, _):
             page = Overlay.over(
                 BattleView.make(session, node: node, fight: fight, send: send),
@@ -133,6 +137,15 @@ final class NoCarrierGame: Control {
                 })
         }
         replace(with: page)
+    }
+
+    /// The cards in `fight`'s hand that were not there at the last redraw.
+    /// Outside a fight the hand is forgotten, so the next fight's first hand
+    /// arrives fresh.
+    private func arrivals(_ fight: FightState) -> Set<Int> {
+        let hand = Set(fight.hand.map(\.uid))
+        defer { cardsInHand = hand }
+        return hand.subtracting(cardsInHand)
     }
 
     static func phaseName(_ phase: ContractPhase) -> String {

@@ -5,7 +5,7 @@ import SwiftGodot
 /// designing the components one at a time from screenshots. Start Godot
 /// with `-- --gallery NAME`; `godot/scripts/gallery.sh` saves them all.
 enum Gallery {
-    static let sheets = ["cards", "card-states", "nodes", "ice", "fight-panels", "bars", "dialogs"]
+    static let sheets = ["cards", "card-states", "card-art", "nodes", "ice", "fight-panels", "bars", "dialogs"]
 
     static func make(_ name: String, session: ContractSession) -> Control {
         let content = session.content
@@ -16,6 +16,8 @@ enum Gallery {
                 content.cards.map { ($0.id, CardView.make($0, refusal: nil) {}) })
         case "card-states":
             return sheet("CARD: PLAYABLE, AND EACH REFUSAL", cardStates(content))
+        case "card-art":
+            return sheet("CARD ART: A CARD ARRIVING, FRAME BY FRAME", cardArt())
         case "nodes":
             return sheet("NODE: EVERY STATE ON THE MAP", nodes())
         case "ice":
@@ -68,6 +70,17 @@ enum Gallery {
             guard let card = content.card(id) else { continue }
             items.append((caption, CardView.make(card, refusal: refusal) {}))
         }
+        return items
+    }
+
+    /// The glyph rain decrypting a picture, held at moments in its first
+    /// three seconds, then a card with no picture.
+    private static func cardArt() -> [(String, Control)] {
+        var items: [(String, Control)] = ([0.2, 0.6, 1.0, 1.6, 2.2, 2.5] as [Double]).map { seconds in
+            ("brute at \(seconds)s", CardArtView.make(cardID: "brute", arriving: true, dimmed: false, seed: 7, frozenAt: seconds))
+        }
+        items.append(("brute at rest", CardArtView.make(cardID: "brute", arriving: false, dimmed: false, seed: 7)))
+        items.append(("no picture", CardArtView.make(cardID: "missing", arriving: false, dimmed: false, seed: 7)))
         return items
     }
 

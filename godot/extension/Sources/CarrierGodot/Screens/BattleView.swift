@@ -5,10 +5,13 @@ import SwiftGodot
 /// your hand along the bottom. Click a card to run it; END TURN lets the
 /// ICE act.
 enum BattleView {
-    static var cardSize: Vector2 { Vector2(x: 176, y: 230) }
+    static var cardSize: Vector2 { Vector2(x: 200, y: 330) }
 
+    /// `arrived` holds the uids of the cards that came into the hand since
+    /// the last redraw; their pictures play the glyph rain.
     static func make(
-        _ session: ContractSession, node: Int, fight: FightState, send: @escaping (ContractAction) -> Void
+        _ session: ContractSession, node: Int, fight: FightState, arrived: Set<Int> = [],
+        send: @escaping (ContractAction) -> Void
     ) -> Control {
         let root = Phosphor.vbox(separation: 10)
         root.addChild(node: header(session, node: node, fight: fight))
@@ -21,7 +24,7 @@ enum BattleView {
         root.addChild(node: arena)
 
         root.addChild(node: LogPanel.make(session.log, lines: 4))
-        root.addChild(node: hand(session, fight: fight, send: send))
+        root.addChild(node: hand(session, fight: fight, arrived: arrived, send: send))
         return root
     }
 
@@ -76,7 +79,7 @@ enum BattleView {
     /// The draw pile, the hand as cards, the discard pile and the turn
     /// buttons.
     private static func hand(
-        _ session: ContractSession, fight: FightState, send: @escaping (ContractAction) -> Void
+        _ session: ContractSession, fight: FightState, arrived: Set<Int>, send: @escaping (ContractAction) -> Void
     ) -> Control {
         let row = Phosphor.hbox(separation: 10)
         row.addChild(node: PileView.make("DRAW", count: fight.drawPile.count))
@@ -86,7 +89,10 @@ enum BattleView {
         for (index, instance) in fight.hand.enumerated() {
             guard let card = session.content.card(instance.cardID) else { continue }
             let refusal = session.refusal(forPlaying: index)
-            cards.addChild(node: CardView.make(card, refusal: refusal) { send(.fight(.play(handIndex: index))) })
+            let view = CardView.make(
+                card, refusal: refusal, arriving: arrived.contains(instance.uid), seed: instance.uid
+            ) { send(.fight(.play(handIndex: index))) }
+            cards.addChild(node: view)
         }
         if fight.hand.isEmpty { cards.addChild(node: Phosphor.label("NO CARDS IN HAND")) }
         row.addChild(node: cards)

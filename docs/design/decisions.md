@@ -635,3 +635,37 @@ modes, a map and a battle.
   shutdown). The import itself completes, and every later run is clean. The
   Mac download ships an imported project so a playtester does not hit it.
 
+
+## Card art (2026-11-29, the maintainer's decision)
+
+The maintainer compared three directions for card art on a prototype page
+(glyph rain, a greyscale picture on a green monitor, vector wireframes) and
+chose the first two together as beta art.
+
+- **At rest, a picture on a monitor.** Each card has a greyscale picture,
+  shown green with scanlines, glow on the highlights, grain and a slow
+  refresh bar. It is the most legible of the three at hand size.
+- **On arrival, glyph rain.** When a card comes into the hand, streams of
+  a 5x7 pixel font fall through the art window and leave the picture
+  behind them in glyph brightness; after about two seconds it settles into
+  the monitor. A card arrives when its uid was not in the hand at the last
+  redraw; the hand is forgotten between fights. This is presentation only:
+  the frontend keeps the set of uids, not the engine.
+- **One shader, one picture per card.** `godot/project/shaders/card_art.gdshader`
+  does both looks. The pictures are `godot/project/art/cards/<id>.png`;
+  any greyscale image can replace one. A card without a picture shows rain
+  that never settles.
+- **The beta pictures are small 3D scenes**, one per card, written as
+  signed-distance functions and baked to PNGs by `Tools/card-art/bake.cjs`
+  (`Tools/card-art/README.md`). The game never renders them live.
+- **Cards grew** from 176 by 230 to 200 by 330 to fit a 184 by 110 art
+  window.
+- **One shared material.** Every card uses `res://shaders/card_art.tres`
+  and passes its own settings (time since arriving, dimmed, a rain seed)
+  in `self_modulate`. A material per card leaked: SwiftGodot keeps a
+  reference to each resource Swift creates, and every redraw builds new
+  cards. The shared resources (the material, the glyph atlas, each picture
+  once) still show as leaked when Godot quits, because those references
+  are never given back; the count does not grow while playing.
+- **Not yet:** an animation when a card is played, art on the loot dialog
+  (it lists cards as buttons), art for ICE.

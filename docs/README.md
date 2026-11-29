@@ -19,3 +19,6 @@ The Godot frontend is described in [godot/README.md](../godot/README.md): how to
 
 Maintenance procedures for the nightly steward are in
 [Tools/maintenance/](../Tools/maintenance/README.md).
+
+The beta card art, and how to bake or replace a picture, is in
+[Tools/card-art/](../Tools/card-art/README.md).
