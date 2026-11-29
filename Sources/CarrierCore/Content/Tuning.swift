@@ -113,7 +113,7 @@ public struct CPUTierTuning: Codable, Sendable, Equatable {
     public var attackBonus: Int
 }
 
-/// The `carrier fight` sandbox. A contract gets PAYLOAD from VIRUS nodes;
+/// The sandbox fight (a fight with no contract around it). A contract gets PAYLOAD from VIRUS nodes;
 /// the sandbox has no network, so it hands some out.
 public struct SandboxTuning: Codable, Sendable, Equatable {
     /// The card the sandbox hands out for the KERNEL.

@@ -1,7 +1,6 @@
 import ArgumentParser
 import CarrierCore
 import CarrierSim
-import CarrierTerminal
 
 /// `carrier sim`: many headless contracts with one bot, to sanity-check
 /// tuning between human playtests (M4).
@@ -40,7 +39,6 @@ struct SimCommand: ParsableCommand {
         let content = try contentOptions.load()
         let seed = try seedOption.resolve()
         let objective = try objectiveOption.resolve(content)
-        let style = Phosphor.forStandardOutput()
         if let compare {
             guard let flag = MechanicFlag.named(compare) else {
                 let known = MechanicFlag.allCases.map(\.rawValue).joined(separator: ", ")
@@ -53,7 +51,7 @@ struct SimCommand: ParsableCommand {
             }
             let comparison = try FlagComparison.run(
                 flag, on: try simulation(true), off: try simulation(false), runs: runs, seed: seed, makeBot: makeBot)
-            Output.write(style.screen(ComparisonReadout.lines(comparison)) + "\n")
+            Output.lines(ComparisonReadout.lines(comparison))
             return
         }
         let rules = try ruleOptions.compose(content: content, objective: objective)
@@ -62,8 +60,8 @@ struct SimCommand: ParsableCommand {
         var lines = SimReadout.lines(report, content: content)
         let changed = RulesReadout.changedFlags(rules, from: RuleSet.defaults(content: content, objective: objective))
         if !changed.isEmpty {
-            lines.insert(contentsOf: Columns.wrap("RULES: " + changed), at: 3)
+            lines.insert(contentsOf: Text.wrap("RULES: " + changed), at: 3)
         }
-        Output.write(style.screen(lines) + "\n")
+        Output.lines(lines)
     }
 }

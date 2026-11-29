@@ -48,6 +48,10 @@ final class NoCarrierGame: Control {
     private var screenPage: Control?
     private var screen: Control?
     private var screenshotPath: String?
+    /// The CRT overlay, hidden on the planning desk.
+    private var crt: CanvasLayer?
+    /// `--objective`: the contract every new game starts.
+    private var objectiveID = "takeover"
     private var framesUntilShot = 0
     private var clicks: [Vector2] = []
     private var hover: Vector2?
@@ -92,7 +96,7 @@ final class NoCarrierGame: Control {
         if options.music, let content { music = MusicPlayer(parent: self, content: content) }
         liveGap = options.liveGap ?? liveGap
         if !options.noCRT && options.gallery == nil {
-            CRTOverlay.attach(to: self)
+            crt = CRTOverlay.attach(to: self)
         }
         if options.mode == "breach" {
             breachRole = options.role ?? breachRole
@@ -127,13 +131,16 @@ final class NoCarrierGame: Control {
                 // One line for the CI smoke test, as for a contract below.
                 let server = crack.crack?.server.name ?? "-"
                 GD.print(
-                    "NO CARRIER: CRACK \(server) TURN \(crack.crack?.turn ?? 0) PHASE \(Self.phaseName(crack.state.phase))"
+                    "NO CARRIER: CRACK \(server) TURN \(crack.crack?.turn ?? 0) PHASE \(crack.state.phase.screenName)"
                 )
             }
             return
         }
+        objectiveID = options.objective
         newContract(seed: options.seed)
         for action in options.actions { session?.send(action) }
+        liveInputs = LaunchOptions.parse(options.live ?? "").map { .contract($0) }
+        liveMode = !liveInputs.isEmpty
         if let gallery = options.gallery, let session {
             replace(with: Gallery.make(gallery, session: session))
             return
@@ -142,7 +149,7 @@ final class NoCarrierGame: Control {
         if let session {
             // One line for the CI smoke test: the extension loaded, the
             // content validated and the actions reached the engine.
-            GD.print("NO CARRIER: \(session.state.network.orgName) PHASE \(Self.phaseName(session.state.phase))")
+            GD.print("NO CARRIER: \(session.state.network.orgName) PHASE \(session.state.phase.screenName)")
         }
     }
 
@@ -205,7 +212,7 @@ final class NoCarrierGame: Control {
         guard let content else { return }
         let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
         do throws(SessionError) {
-            session = try ContractSession(content: content, seed: seed, objectiveID: "takeover")
+            session = try ContractSession(content: content, seed: seed, objectiveID: objectiveID)
         } catch {
             show(message: error.description)
         }
@@ -214,7 +221,19 @@ final class NoCarrierGame: Control {
     private func send(_ action: ContractAction) {
         let logCount = session?.log.count ?? 0
         let fight = session?.state.fight
+        let wasFighting = session.map(\.state.phase.showsBattle) ?? false
         session?.send(action)
+        if let session, let screen {
+            let fighting = session.state.phase.showsBattle
+            if !wasFighting, fighting, case .fight(let node, _, _) = session.state.phase {
+                dialIn(node: node, session: session, screen: screen)
+                return
+            }
+            if wasFighting, !fighting {
+                hangUp(screen: screen)
+                return
+            }
+        }
         redraw()
         // When the turn ends the fight, the overlay for the new phase says
         // what happened, so the banner shows only while the fight goes on.
@@ -333,6 +352,7 @@ final class NoCarrierGame: Control {
         switch liveInputs.removeFirst() {
         case .crack(let input): handle(input)
         case .breach(let input): handle(input)
+        case .contract(let action): send(action)
         }
         liveWait = liveInputs.isEmpty ? 3.0 : liveGap
     }
@@ -471,49 +491,63 @@ final class NoCarrierGame: Control {
         music?.follow(contract: session)
         let send: (ContractAction) -> Void = { [weak self] action in self?.send(action) }
         let page: Control
+        // The desk is not a monitor: no CRT over it, and it runs to the edges.
+        var onDesk = true
         switch session.state.phase {
         case .map:
-            page = MapView.make(session, send: send)
+            page = DeskMapView.make(session, send: send)
         case .fight(let node, let fight, _):
+            onDesk = false
             page = BattleView.make(session, node: node, fight: fight, send: send)
         case .accessChoice(let node, let fight, _):
+            onDesk = false
             page = Overlay.over(
                 BattleView.make(session, node: node, fight: fight, send: send),
                 Overlay.accessChoice(node: node, send: send))
         case .reward(_, let choices):
             page = Overlay.over(
-                MapView.make(session, send: send), Overlay.reward(session, choices: choices, send: send))
+                DeskMapView.make(session, send: send), Overlay.reward(session, choices: choices, send: send))
         case .upgrade(_, let choices, _):
-            page = Overlay.over(MapView.make(session, send: send), Overlay.upgrade(choices, send: send))
+            page = Overlay.over(DeskMapView.make(session, send: send), Overlay.upgrade(choices, send: send))
         case .over(let outcome):
             page = Overlay.over(
-                MapView.make(session, send: send),
+                DeskMapView.make(session, send: send),
                 Overlay.ended(session, outcome: outcome) { [weak self] in
                     self?.newContract(seed: nil)
                     self?.redraw()
                 })
         }
-        replace(with: page)
+        crt?.visible = !onDesk
+        replace(with: page, margin: onDesk ? 0 : 16)
     }
 
-    static func phaseName(_ phase: CrackRunPhase) -> String {
-        switch phase {
-        case .cracking: "CRACKING"
-        case .reward: "REWARD"
-        case .won: "WON"
-        case .lost: "LOST"
-        }
+    /// Desk to battle: the zoom, the modem, the CRT warming up.
+    private func dialIn(node: Int, session: ContractSession, screen: Control) {
+        animating = true
+        let machine = session.state.network.nodes[node].machine
+        let lines = [
+            "ATDT 555-0\(100 + node)", "CARRIER \(machine.modem.name)", "CONNECT \(machine.hostname)",
+        ]
+        DialTransition.dialIn(
+            on: self, screen: screen, toward: DeskMapView.screenPoint(of: node, in: session.state.network),
+            lines: lines,
+            swap: { [weak self] in
+                self?.redraw()
+                return self?.screen
+            },
+            done: { [weak self] in self?.animating = false })
     }
 
-    static func phaseName(_ phase: ContractPhase) -> String {
-        switch phase {
-        case .map: "MAP"
-        case .fight: "FIGHT"
-        case .accessChoice: "ACCESS CHOICE"
-        case .reward: "REWARD"
-        case .upgrade: "UPGRADE"
-        case .over(let outcome): "OVER \(outcome.rawValue.uppercased())"
-        }
+    /// Battle to desk: NO CARRIER, the monitor switching off, the desk.
+    private func hangUp(screen: Control) {
+        animating = true
+        DialTransition.hangUp(
+            on: self, screen: screen,
+            swap: { [weak self] in
+                self?.redraw()
+                return self?.screen
+            },
+            done: { [weak self] in self?.animating = false })
     }
 
     private func show(message: String) {
@@ -522,7 +556,7 @@ final class NoCarrierGame: Control {
         replace(with: label)
     }
 
-    private func replace(with page: Control) {
+    private func replace(with page: Control, margin inset: Int32 = 16) {
         if let screen {
             removeChild(node: screen)
             screen.queueFree()
@@ -530,7 +564,7 @@ final class NoCarrierGame: Control {
         let margin = MarginContainer()
         margin.setAnchorsAndOffsetsPreset(.fullRect)
         for side in ["left", "right", "top", "bottom"] {
-            margin.addThemeConstantOverride(name: StringName("margin_\(side)"), constant: 16)
+            margin.addThemeConstantOverride(name: StringName("margin_\(side)"), constant: inset)
         }
         let background = ColorRect()
         background.color = Phosphor.background
@@ -570,6 +604,8 @@ struct LaunchOptions {
     var server: String?
     /// `--no-crt`: no scan lines or glow over the screen.
     var noCRT = false
+    /// `--objective` for a contract, by id from objectives.json.
+    var objective = "takeover"
     /// `--no-music` turns the soundtrack off.
     var music = true
 
@@ -591,6 +627,7 @@ struct LaunchOptions {
                 } else {
                     GD.printErr("NO CARRIER: --mode \(value) is not breach, crack or contract; playing breach")
                 }
+            case "--objective": objective = rest.popFirst() ?? objective
             case "--role": role = rest.popFirst()
             case "--owned": owned = rest.popFirst().flatMap { Int($0) }
             case "--server": server = rest.popFirst()
@@ -689,4 +726,5 @@ struct LaunchOptions {
 enum LiveInput {
     case crack(CrackView.Input)
     case breach(BreachView.Input)
+    case contract(ContractAction)
 }

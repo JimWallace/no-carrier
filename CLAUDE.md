@@ -2,8 +2,8 @@
 
 ## What This Is
 
-A hacking deckbuilder set in an alt-1990s, played through a green-phosphor
-terminal. Each contract is a small network that the player takes over node by
+A hacking deckbuilder set in an alt-1990s, with a green-phosphor look,
+played in the Godot frontend. Each contract is a small network that the player takes over node by
 node (Descent 3 Entropy mode), and each node is a card fight (Slay the Spire)
 against the machine's security layers and its ICE. NO CARRIER is a working
 title.
@@ -43,10 +43,8 @@ commands meant to be pasted into a terminal — in chat or in `docs/` runbooks:
 | `CarrierContent` | Reads the content JSON in `Sources/CarrierContent/Content/` into a `ContentPack` | `CarrierCore`, Foundation |
 | `CarrierSim` | The bots and the headless simulation behind `carrier sim` | `CarrierCore`, `CarrierGen` |
 | `CarrierMusic` | The soundtrack's pure half: a track composed from a seed, and the mood and cues each mode's state and events ask for. Integers only; no rule reads it | `CarrierCore` |
-| `CarrierTerminal` | The terminal frontend's pure parts: the 40-column screens (`MapScreen`, `FightScreen`), the play and fight sessions, the command parsers, `Columns`, `Phosphor` | `CarrierCore`, Foundation, the C library (`isatty`) |
-| `CarrierMCP` | The MCP server behind `carrier mcp`: JSON-RPC over stdio, the game tools, the fogged player view. It drives the sessions and holds no rule | `CarrierCore`, `CarrierGen`, `CarrierTerminal`, Foundation |
-| `CarrierGodot` (in `godot/extension`, its own package) | The Godot frontend: a SwiftGodot GDExtension with the breach screen (the default), the crack screens, the map and battle screens, and the soundtrack's synth (`Audio/`). It drives `BreachEngine`, `CrackRunEngine` and `ContractEngine` and holds no rule | `CarrierCore`, `CarrierGen`, `CarrierContent`, `CarrierMusic` (the `CarrierEngine` product), SwiftGodot, Foundation |
-| `carrier-cli` | The raw terminal, the input loops and the subcommands (`play`, `fight`, `crack`, `breach`, `gen`, `sim`, `rules`, `replay`, `mcp`) | everything, ArgumentParser |
+| `CarrierGodot` (in `godot/extension`, its own package) | The game, and the only frontend: a SwiftGodot GDExtension with the breach screen (the default), the crack screens, the map and battle screens, and the soundtrack's synth (`Audio/`). It drives `BreachEngine`, `CrackRunEngine` and `ContractEngine` and holds no rule | `CarrierCore`, `CarrierGen`, `CarrierContent`, `CarrierMusic` (the `CarrierEngine` product), SwiftGodot, Foundation |
+| `carrier-cli` | The dev tools, not the game: `gen`, `sim`, `rules`, `replay`, and the bot simulations `crack --sim` and `breach --sim` | `CarrierCore`, `CarrierGen`, `CarrierSim`, `CarrierContent`, Foundation, ArgumentParser |
 
 - **Pure reducers.** `Engine(content:).apply(action, to: state)` runs a
   fight and `ContractEngine(content:).apply(action, to: state)` runs a
@@ -54,12 +52,12 @@ commands meant to be pasted into a terminal — in chat or in `docs/` runbooks:
   renders `Event`s, and never changes rule state itself. The Godot
   frontend reads the same state and events, so every outcome that a player
   could see is an event.
-- **Godot is a second frontend, in its own package** (the maintainer's
-  decision, 2026-11-28). `godot/extension` depends on SwiftGodot and on this
+- **Godot is the only frontend, in its own package** (the maintainer's
+  decisions, 2026-11-28 and 2026-11-29: the terminal frontend and the MCP
+  server were removed). `godot/extension` depends on SwiftGodot and on this
   package's `CarrierEngine` product, so `swift build` and `swift test` here
-  never build SwiftGodot. Shared words for the player (card abilities, the
-  refusal labels) live in `CarrierCore`, not in `CarrierTerminal`, so both
-  frontends say the same thing. Run `godot/scripts/build.sh`; see
+  never build SwiftGodot. Words for the player (card abilities, the
+  refusal labels, the layer readouts) live in `CarrierCore`. Run `godot/scripts/build.sh`; see
   [godot/README.md](godot/README.md).
 
 ---
@@ -111,8 +109,10 @@ Swift.
   off, and say in `decisions.md` where it lives. Its default must leave the
   golden transcripts unchanged. Rules read tuning from `state.rules.tuning`,
   not `content.tuning`.
-- `carrier fight --content <dir>` loads content from a directory instead of
-  the bundle, so a playtester can tune without a rebuild.
+- `--content <dir>` on the `carrier` dev tools loads content from a
+  directory instead of the bundle, to tune without a rebuild. Godot reads
+  its own copy in `godot/project/content/`, which `godot/scripts/build.sh`
+  refreshes.
 
 ---
 
@@ -120,8 +120,7 @@ Swift.
 
 Everything the player reads is a 1994 terminal: upper case for commands,
 cards and system messages, short lines, no emoji, no exclamation marks except
-in an alert. The default layout is **40 columns** (an 80-column mode is a
-later unlock). Allusive names only: an OS, a CPU or a company in the content
+in an alert. Allusive names only: an OS, a CPU or a company in the content
 must never be a real product or trademark.
 
 ---
@@ -137,8 +136,7 @@ must never be a real product or trademark.
 - No `@unchecked Sendable`, in `Sources/` or `Tests/`.
   `scripts/check-unchecked-sendable.sh` fails `format-lint` on any site.
 - Strict memory safety (SE-0458) is on for every target, tests included. Mark
-  `unsafe` only where no safe API exists (the termios calls in the terminal
-  layer), with a comment that says why.
+  `unsafe` only where no safe API exists, with a comment that says why.
 - All `CarrierCore` and `CarrierGen` types are `Sendable` value types;
   persisted ones (state, actions, content, replays) are `Codable` and
   `Equatable`.
@@ -234,7 +232,7 @@ deny list blocks them). Add **one fragment** under `changelog.d/` instead
 
 Work milestone by milestone (`docs/design/kickoff.md` §9), in small commits.
 **Do not build ahead into the backlog.** Each milestone ends with something
-playable or inspectable, a playtest note in `docs/playtest/`, and a summary
+playable in Godot or inspectable, a playtest note in `docs/playtest/`, and a summary
 for the maintainer: what is playable, how to run it, and the playtest
 questions.
 
@@ -242,8 +240,8 @@ questions.
 |---|---|
 | M0 Bootstrap | done |
 | M1 Core types + `carrier gen` | done |
-| M2 One fight, `carrier fight` | done; waiting for a playtest |
-| M3 One contract, `carrier play` (the MVP) | done; waiting for a playtest |
+| M2 One fight (the battle, now played in Godot) | done; waiting for a playtest |
+| M3 One contract, `--mode contract` in Godot (the MVP) | done; waiting for a playtest |
 | M4 Bots and `carrier sim` | done |
 | M5 Foundations: Noise/Alert, access, fog, SCAN, JACK OUT ([addendum 01](docs/design/addendum-01-contracts.md)) | done; waiting for a playtest |
 | M6 Exfiltration | done; waiting for a playtest |

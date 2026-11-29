@@ -1,3 +1,7 @@
+> **Historical.** This session played through `carrier mcp`, which was removed
+> on 2026-11-29 with the terminal frontend (`docs/design/decisions.md`, "One
+> frontend: Godot"). The runbook and `.mcp.json` it links are gone.
+
 # Playtest: Claude through MCP (2026-11-28)
 
 Claude played seven contracts through `carrier mcp`, as a careful player and

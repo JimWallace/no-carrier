@@ -17,7 +17,6 @@
 | [playtest/2026-11-28-crack.md](playtest/2026-11-28-crack.md) | Claude plays the `carrier crack` prototype once: the deduction is fun, but too easy, and the deck does not matter yet. |
 | [playtest/2026-11-28-crack-tuning.md](playtest/2026-11-28-crack-tuning.md) | Crack difficulty by simulation: the guess limit, probes, dials, code length and symbol count. |
 | [playtest/2026-11-29-card-impact.md](playtest/2026-11-29-card-impact.md) | Making card impact visible: the layer readouts, flavor, previews and files, and the three experiment flags. |
-| [playtest/mcp-playtesting.md](playtest/mcp-playtesting.md) | Runbook: build `carrier mcp` and start a Claude Code playtest session through MCP. |
 | [playtest/2026-11-28-claude-mcp.md](playtest/2026-11-28-claude-mcp.md) | Claude's playtest through MCP: seven contracts, the bot findings checked, replays. |
 
 The Godot frontend is described in [godot/README.md](../godot/README.md): how to build it, how to play it on a Mac, and its test options.

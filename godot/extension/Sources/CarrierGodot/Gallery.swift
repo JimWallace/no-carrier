@@ -126,14 +126,11 @@ enum Gallery {
     }
 
     private static func bars(_ session: ContractSession) -> [(String, Control)] {
-        let wide = StatusBar.make(session.state)
-        wide.customMinimumSize = Vector2(x: 1360, y: 0)
         let log = LogPanel.make(session.log + ["AUTH -6", "ACCESS GRANTED"], lines: 4)
         log.customMinimumSize = Vector2(x: 700, y: 0)
         let disabled = Phosphor.button("END TURN") {}
         disabled.disabled = true
         return [
-            ("status bar (map)", wide),
             ("log", log),
             ("button", Phosphor.button("WAIT") {}),
             ("button, disabled", disabled),
