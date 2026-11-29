@@ -925,3 +925,35 @@ The Godot crack now animates each action's events (`CrackAnimator`).
   a soundtrack would follow: a tick per slot, the pause, the verdict, the
   alarm's pulse.
 
+## Addendum 04 — The breach (2026-11-28, the maintainer's direction)
+
+After the code puzzle, the maintainer asked for cards that are programs
+rather than values, a server whose defences come from what it is, a
+password won rather than guessed, and a choice of when to stop
+(`docs/design/addendum-04-breach.md`).
+
+- **A new prototype, `carrier breach`, beside `carrier crack`.** Its own
+  engine (`BreachEngine`), content (`breach.json`, read into
+  `ContentPack.breach`), bot (`BreachBot`) and sim.
+- **The Godot frontend opens on the breach;** `--mode crack` and
+  `--mode contract` show the others. The smoke test checks all three.
+- **The haul is lost on a trace; RECON banks on reaching a foothold.** The
+  maintainer had not answered either question; these were the defaults
+  proposed, and each is one line of `breach.json` (`banked`).
+- **A hidden property is a gamble, not a refusal:** a program that depends
+  on one can run; if the property is against it, it fails, costs its
+  energy and noise, and the property becomes known.
+- **Wrong system is refused before missing access,** because it says the
+  program can never work here.
+- **Reaching a new depth escalates the sysop's plan** to a move that depth
+  woke, but its clock keeps running: going deeper never dodges a move that
+  is due. Its plan is always shown, with when it comes.
+- **A patch reveals nothing:** the player learns the kernel was patched only
+  if they already knew it was old.
+- **Tuned by sim** (addendum 04, §8): loud 7 alarm a point, TRACES +15,
+  the sysop acting every turn on corporate and root and every 2 on a kiosk.
+- **The crack's animation pieces are shared:** the breach uses the same
+  stage, banners, alarm climb, trace and pressure (`CrackAnimator`).
+- **Not yet:** a run of breaches with rewards, keyword tooltips on breach
+  cards, the MCP tools.
+

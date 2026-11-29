@@ -1,0 +1,18 @@
+/// One generated server: what it is, and what is true of it. The player
+/// knows `known`; the rest of `tags` is hidden until revealed.
+public struct BreachServer: Codable, Sendable, Equatable {
+    public let roleID: String
+    public let name: String
+    public let osID: String
+    /// Every property that is true of it, in a fixed order.
+    public internal(set) var tags: [String]
+
+    public init(roleID: String, name: String, osID: String, tags: [String]) {
+        self.roleID = roleID
+        self.name = name
+        self.osID = osID
+        self.tags = tags
+    }
+
+    public func has(_ tag: String) -> Bool { tags.contains(tag) }
+}

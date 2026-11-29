@@ -16,6 +16,8 @@ public struct ContentPack: Sendable, Equatable {
     /// The code-cracking prototype (`crack.json`, addendum 03). Nil in a
     /// pack built in code that does not need it.
     public let crack: CrackContent?
+    /// The breach prototype (`breach.json`, addendum 04).
+    public let breach: BreachContent?
 
     // Lookup tables. Only ever read by key, never iterated, so their
     // per-process order cannot reach a rule.
@@ -33,7 +35,8 @@ public struct ContentPack: Sendable, Equatable {
         maps: [MapTemplate] = [],
         objectives: [ObjectiveDefinition] = [],
         flags: [FlagDefinition] = [],
-        crack: CrackContent? = nil
+        crack: CrackContent? = nil,
+        breach: BreachContent? = nil
     ) {
         self.cards = cards
         self.ice = ice
@@ -45,6 +48,7 @@ public struct ContentPack: Sendable, Equatable {
         self.objectives = objectives
         self.flags = flags
         self.crack = crack
+        self.breach = breach
         cardIndex = Self.index(cards.map(\.id))
         iceIndex = Self.index(ice.map(\.id))
         osIndex = Self.index(osFamilies.map(\.id))
@@ -91,6 +95,6 @@ public struct ContentPack: Sendable, Equatable {
         lhs.cards == rhs.cards && lhs.ice == rhs.ice && lhs.osFamilies == rhs.osFamilies
             && lhs.hardware == rhs.hardware && lhs.orgs == rhs.orgs && lhs.tuning == rhs.tuning
             && lhs.maps == rhs.maps && lhs.objectives == rhs.objectives && lhs.flags == rhs.flags
-            && lhs.crack == rhs.crack
+            && lhs.crack == rhs.crack && lhs.breach == rhs.breach
     }
 }

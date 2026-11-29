@@ -1,0 +1,471 @@
+{
+  "handSize": 5,
+  "energy": 3,
+  "dropCost": 1,
+  "alarm": {
+    "max": 100
+  },
+  "tags": [
+    {
+      "id": "os:panes",
+      "label": "PANES"
+    },
+    {
+      "id": "os:linnet",
+      "label": "LINNET"
+    },
+    {
+      "id": "os:lunaris",
+      "label": "LUNARIS"
+    },
+    {
+      "id": "os:cortland",
+      "label": "CORTLAND"
+    },
+    {
+      "id": "svc:ftp",
+      "label": "FTP"
+    },
+    {
+      "id": "svc:smb",
+      "label": "SMB"
+    },
+    {
+      "id": "svc:telnet",
+      "label": "TELNET"
+    },
+    {
+      "id": "svc:http",
+      "label": "HTTP"
+    },
+    {
+      "id": "hash:lm",
+      "label": "LM HASH"
+    },
+    {
+      "id": "hash:salted",
+      "label": "SALTED HASH"
+    },
+    {
+      "id": "policy:weak",
+      "label": "WEAK POLICY",
+      "hidden": true
+    },
+    {
+      "id": "policy:strong",
+      "label": "STRONG POLICY",
+      "hidden": true
+    },
+    {
+      "id": "kernel:old",
+      "label": "OLD KERNEL",
+      "hidden": true
+    },
+    {
+      "id": "kernel:patched",
+      "label": "PATCHED KERNEL",
+      "hidden": true
+    }
+  ],
+  "osFamilies": [
+    {
+      "id": "panes",
+      "name": "PANES 95",
+      "tags": [
+        "os:panes",
+        "hash:lm"
+      ],
+      "services": [
+        "svc:ftp",
+        "svc:smb",
+        "svc:http"
+      ]
+    },
+    {
+      "id": "linnet",
+      "name": "LINNET 2.0",
+      "tags": [
+        "os:linnet",
+        "hash:salted"
+      ],
+      "services": [
+        "svc:ftp",
+        "svc:telnet",
+        "svc:http"
+      ]
+    },
+    {
+      "id": "lunaris",
+      "name": "LUNARIS 7",
+      "tags": [
+        "os:lunaris",
+        "hash:salted"
+      ],
+      "services": [
+        "svc:telnet",
+        "svc:ftp",
+        "svc:http"
+      ]
+    },
+    {
+      "id": "cortland",
+      "name": "CORTLAND 7.5",
+      "tags": [
+        "os:cortland",
+        "hash:salted"
+      ],
+      "services": [
+        "svc:telnet",
+        "svc:smb"
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "id": "kiosk",
+      "name": "KIOSK",
+      "osFamilies": [
+        "panes",
+        "linnet"
+      ],
+      "services": {
+        "min": 2,
+        "max": 3
+      },
+      "weakPolicyPercent": 80,
+      "oldKernelPercent": 80,
+      "sysopEvery": 2
+    },
+    {
+      "id": "corporate",
+      "name": "CORPORATE HOST",
+      "osFamilies": [
+        "panes",
+        "linnet",
+        "lunaris",
+        "cortland"
+      ],
+      "services": {
+        "min": 1,
+        "max": 2
+      },
+      "weakPolicyPercent": 50,
+      "oldKernelPercent": 50,
+      "sysopEvery": 1
+    },
+    {
+      "id": "root",
+      "name": "SYSOP ROOT",
+      "osFamilies": [
+        "lunaris",
+        "cortland"
+      ],
+      "services": {
+        "min": 1,
+        "max": 1
+      },
+      "weakPolicyPercent": 25,
+      "oldKernelPercent": 25,
+      "sysopEvery": 1
+    }
+  ],
+  "access": [
+    {
+      "id": "foothold",
+      "label": "FOOTHOLD",
+      "depth": 1
+    },
+    {
+      "id": "files",
+      "label": "FILES",
+      "depth": 1
+    },
+    {
+      "id": "hashes",
+      "label": "HASHES",
+      "depth": 1
+    },
+    {
+      "id": "login",
+      "label": "LOGIN",
+      "depth": 2
+    },
+    {
+      "id": "shell",
+      "label": "SHELL",
+      "depth": 3
+    },
+    {
+      "id": "root",
+      "label": "ROOT",
+      "depth": 4
+    }
+  ],
+  "prizes": [
+    {
+      "depth": 1,
+      "name": "RECON",
+      "text": "THIS SERVER AND ITS NEIGHBOURS, SCANNED.",
+      "banked": true
+    },
+    {
+      "depth": 2,
+      "name": "CREDENTIALS",
+      "text": "A PASSWORD THAT WORKS ACROSS THE ORG.",
+      "banked": false
+    },
+    {
+      "depth": 3,
+      "name": "DATA",
+      "text": "FILES TO SELL, OR A CARD.",
+      "banked": false
+    },
+    {
+      "depth": 4,
+      "name": "ROOT",
+      "text": "THE MACHINE IS YOURS.",
+      "banked": false
+    }
+  ],
+  "sysop": {
+    "intents": [
+      {
+        "id": "watch",
+        "label": "WATCHES",
+        "minDepth": 0,
+        "alarm": 2
+      },
+      {
+        "id": "trace",
+        "label": "TRACES THE LINE",
+        "minDepth": 1,
+        "alarm": 15
+      },
+      {
+        "id": "close",
+        "label": "CLOSES A PORT",
+        "minDepth": 1,
+        "removes": [
+          "foothold"
+        ]
+      },
+      {
+        "id": "rotate",
+        "label": "ROTATES PASSWORDS",
+        "minDepth": 2,
+        "removes": [
+          "login"
+        ]
+      },
+      {
+        "id": "kick",
+        "label": "KILLS YOUR SESSION",
+        "minDepth": 3,
+        "removes": [
+          "shell"
+        ]
+      },
+      {
+        "id": "patch",
+        "label": "PATCHES THE KERNEL",
+        "minDepth": 3,
+        "patches": "kernel:old",
+        "to": "kernel:patched"
+      }
+    ]
+  },
+  "cards": [
+    {
+      "id": "nmap",
+      "name": "NMAP",
+      "cost": 1,
+      "loud": 1,
+      "reveals": true
+    },
+    {
+      "id": "ftp-anon",
+      "name": "FTP ANON",
+      "cost": 1,
+      "loud": 1,
+      "needsTags": [
+        "svc:ftp"
+      ],
+      "gives": [
+        "foothold",
+        "files"
+      ]
+    },
+    {
+      "id": "smb-null",
+      "name": "SMB NULL",
+      "cost": 1,
+      "loud": 2,
+      "needsTags": [
+        "svc:smb"
+      ],
+      "gives": [
+        "foothold",
+        "hashes"
+      ]
+    },
+    {
+      "id": "telnet",
+      "name": "TELNET",
+      "cost": 1,
+      "loud": 0,
+      "needsTags": [
+        "svc:telnet"
+      ],
+      "gives": [
+        "foothold"
+      ]
+    },
+    {
+      "id": "web-shell",
+      "name": "WEB SHELL",
+      "cost": 2,
+      "loud": 5,
+      "needsTags": [
+        "svc:http"
+      ],
+      "gives": [
+        "foothold",
+        "shell"
+      ]
+    },
+    {
+      "id": "shadow-dump",
+      "name": "SHADOW DUMP",
+      "cost": 1,
+      "loud": 1,
+      "needs": [
+        "files"
+      ],
+      "anyTags": [
+        "os:linnet",
+        "os:lunaris"
+      ],
+      "gives": [
+        "hashes"
+      ]
+    },
+    {
+      "id": "dictionary",
+      "name": "DICTIONARY",
+      "cost": 1,
+      "loud": 2,
+      "needs": [
+        "hashes"
+      ],
+      "needsTags": [
+        "policy:weak"
+      ],
+      "gives": [
+        "login"
+      ]
+    },
+    {
+      "id": "pass-the-hash",
+      "name": "PASS THE HASH",
+      "cost": 1,
+      "loud": 1,
+      "needs": [
+        "hashes"
+      ],
+      "needsTags": [
+        "hash:lm"
+      ],
+      "gives": [
+        "login"
+      ]
+    },
+    {
+      "id": "phish",
+      "name": "PHISH",
+      "cost": 3,
+      "loud": 0,
+      "needs": [
+        "foothold"
+      ],
+      "gives": [
+        "login"
+      ]
+    },
+    {
+      "id": "remote-login",
+      "name": "REMOTE LOGIN",
+      "cost": 1,
+      "loud": 1,
+      "needs": [
+        "login"
+      ],
+      "gives": [
+        "shell"
+      ]
+    },
+    {
+      "id": "sudo-misuse",
+      "name": "SUDO MISUSE",
+      "cost": 1,
+      "loud": 1,
+      "needs": [
+        "shell"
+      ],
+      "anyTags": [
+        "os:linnet",
+        "os:lunaris"
+      ],
+      "gives": [
+        "root"
+      ]
+    },
+    {
+      "id": "kernel-exploit",
+      "name": "KERNEL EXPLOIT",
+      "cost": 2,
+      "loud": 6,
+      "needs": [
+        "shell"
+      ],
+      "needsTags": [
+        "kernel:old"
+      ],
+      "gives": [
+        "root"
+      ]
+    },
+    {
+      "id": "token-forge",
+      "name": "TOKEN FORGE",
+      "cost": 2,
+      "loud": 3,
+      "needs": [
+        "shell"
+      ],
+      "anyTags": [
+        "os:cortland",
+        "os:panes"
+      ],
+      "gives": [
+        "root"
+      ]
+    }
+  ],
+  "starterDeck": [
+    "nmap",
+    "ftp-anon",
+    "smb-null",
+    "telnet",
+    "web-shell",
+    "shadow-dump",
+    "dictionary",
+    "pass-the-hash",
+    "phish",
+    "remote-login",
+    "remote-login",
+    "sudo-misuse",
+    "kernel-exploit",
+    "token-forge"
+  ],
+  "loudAlarm": 7
+}

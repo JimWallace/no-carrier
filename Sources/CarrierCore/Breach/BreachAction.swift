@@ -1,0 +1,42 @@
+/// What the player can do in a breach. Hand indices count from 0.
+public enum BreachAction: Codable, Sendable, Equatable {
+    /// Runs a program from the hand.
+    case play(handIndex: Int)
+    /// Drops a card from the hand to the discard pile.
+    case drop(handIndex: Int)
+    /// Ends the turn: the sysop's clock moves, the hand is drawn back up.
+    case endTurn
+    /// Leaves now with the prize for the depth held.
+    case jackOut
+}
+
+/// How a breach ended.
+public enum BreachOutcome: Codable, Sendable, Equatable {
+    /// Left with the prize for this depth.
+    case jackedOut(depth: Int)
+    /// Reached the bottom of the chain.
+    case rooted
+    /// The alarm filled. Only a banked prize is kept.
+    case traced
+}
+
+/// Why the engine refused an action. The action changes nothing.
+public enum BreachRejectReason: String, Codable, Sendable, Equatable {
+    case over
+    case noSuchCard
+    case noEnergy
+    case missingAccess
+    case wrongSystem
+    case nothingToGain
+
+    public var label: String {
+        switch self {
+        case .over: "SESSION OVER"
+        case .noSuchCard: "NO SUCH CARD"
+        case .noEnergy: "NOT ENOUGH ENERGY"
+        case .missingAccess: "MISSING ACCESS"
+        case .wrongSystem: "WRONG SYSTEM"
+        case .nothingToGain: "NOTHING TO GAIN"
+        }
+    }
+}

@@ -15,6 +15,7 @@ extension ContentPack {
         errors += validateNetwork()
         errors += maps.flatMap(validateMap)
         if let crack { errors += validateCrack(crack) }
+        if let breach { errors += validateBreach(breach) }
         for role in NodeRole.allCases {
             errors += validateRole(role)
         }

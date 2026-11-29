@@ -180,14 +180,20 @@ enum CrackAnimator {
     /// pulses from 60%, faster from 80%, where the screen's edges breathe
     /// red and TRACE IMMINENT blinks.
     static func urgency(alarm: Int, max: Int, refs: CrackView.Refs, stage: Stage) {
+        pressure(alarm: alarm, max: max, bar: refs.alarmBar, labels: [refs.alarmTitle, refs.alarmValue], stage: stage)
+    }
+
+    /// The pressure that stays on screen while the alarm is high: the bar
+    /// pulses from 60%, faster from 80%, where the screen's edges breathe
+    /// red and TRACE IMMINENT blinks.
+    static func pressure(alarm: Int, max: Int, bar: ProgressBar, labels: [Label], stage: Stage) {
         guard max > 0 else { return }
         let percent = alarm * 100 / max
         guard percent >= 60 else { return }
         let fast = percent >= 80
         let beat = fast ? 0.32 : 0.7
-        refs.alarmTitle.addThemeColorOverride(name: "font_color", color: Phosphor.red)
-        refs.alarmValue.addThemeColorOverride(name: "font_color", color: Phosphor.red)
-        loop(refs.alarmBar, bright: Color(r: 1.9, g: 1.3, b: 1.3, a: 1), beat: beat)
+        for label in labels { label.addThemeColorOverride(name: "font_color", color: Phosphor.red) }
+        loop(bar, bright: Color(r: 1.9, g: 1.3, b: 1.3, a: 1), beat: beat)
         guard fast else { return }
         stage.warning.visible = true
         loop(stage.warning, bright: Color(r: 1, g: 1, b: 1, a: 1), dim: Color(r: 1, g: 1, b: 1, a: 0.15), beat: 0.4)
@@ -233,26 +239,35 @@ enum CrackAnimator {
     private static func raise(
         from: Int, to: Int, max: Int, refs: CrackView.Refs, stage: Stage, at time: Double, quiet: Bool = false
     ) -> Double {
+        raiseAlarm(
+            bar: refs.alarmBar, value: refs.alarmValue, rise: (from, to, max), stage: stage, at: time, quiet: quiet)
+    }
+
+    /// The alarm bar climbs, the screen flashes red and shakes: more, the
+    /// fuller the alarm. Quiet: the bar only.
+    /// `rise`: the alarm before, after, and its maximum.
+    static func raiseAlarm(
+        bar: ProgressBar, value: Label, rise: (from: Int, to: Int, max: Int), stage: Stage, at time: Double,
+        quiet: Bool = false
+    ) -> Double {
+        let (from, to, max) = rise
         guard to > from, max > 0 else { return time }
-        let bar = refs.alarmBar.createTween()
-        _ = bar.tweenInterval(time: time)
-        _ = bar.tweenProperty(
-            object: refs.alarmBar, property: "value", finalVal: Double(Swift.min(to, max)).toVariant(), duration: 0.45
+        let tween = bar.createTween()
+        _ = tween.tweenInterval(time: time)
+        _ = tween.tweenProperty(
+            object: bar, property: "value", finalVal: Double(Swift.min(to, max)).toVariant(), duration: 0.45
         )
         .setTrans(.cubic).setEase(.out)
-        let value = refs.alarmValue
         let text = "\(Swift.min(to, max))/\(max)"
-        _ = bar.tweenCallback(Callable({ () in value.text = text }))
+        _ = tween.tweenCallback(Callable({ () in value.text = text }))
         if quiet { return time + 0.2 }
         let level = Double(to) / Double(max)
         let flash = stage.flash.createTween()
         _ = flash.tweenInterval(time: time)
         _ = flash.tweenProperty(
             object: stage.flash, property: "modulate",
-            finalVal: Color(r: 1, g: 1, b: 1, a: Float(0.12 + 0.3 * level)).toVariant(),
-            duration: 0.05)
-        _ = flash.tweenProperty(
-            object: stage.flash, property: "modulate", finalVal: clear.toVariant(), duration: 0.5)
+            finalVal: Color(r: 1, g: 1, b: 1, a: Float(0.12 + 0.3 * level)).toVariant(), duration: 0.05)
+        _ = flash.tweenProperty(object: stage.flash, property: "modulate", finalVal: clear.toVariant(), duration: 0.5)
         shake(stage, amplitude: 3 + 14 * level, at: time, duration: 0.35)
         return time + 0.6
     }
@@ -268,7 +283,7 @@ enum CrackAnimator {
         return time + 1.6
     }
 
-    private static func traced(stage: Stage, at time: Double) -> Double {
+    static func traced(stage: Stage, at time: Double) -> Double {
         let flash = stage.flash.createTween()
         _ = flash.tweenInterval(time: time)
         _ = flash.tweenProperty(
@@ -284,8 +299,8 @@ enum CrackAnimator {
 
     // MARK: - Small moves
 
-    private static var clear: Color { Color(r: 1, g: 1, b: 1, a: 0) }
-    private static var normal: Color { Color(r: 1, g: 1, b: 1, a: 1) }
+    static var clear: Color { Color(r: 1, g: 1, b: 1, a: 0) }
+    static var normal: Color { Color(r: 1, g: 1, b: 1, a: 1) }
 
     /// A tile slams down: big and bright, then settles.
     private static func pop(slot: Int, refs: CrackView.Refs, at time: Double) {
@@ -313,7 +328,7 @@ enum CrackAnimator {
         .from(value: Vector2(x: 0.1, y: 1).toVariant()).setTrans(.quad).setEase(.out)
     }
 
-    private static func flashTile(_ tile: Control?, color: Color, at time: Double) {
+    static func flashTile(_ tile: Control?, color: Color, at time: Double) {
         guard let tile else { return }
         let bright = Color(r: color.red * 2.2, g: color.green * 2.2, b: color.blue * 2.2, a: 1)
         let tween = tile.createTween()
@@ -322,20 +337,21 @@ enum CrackAnimator {
         _ = tween.tweenProperty(object: tile, property: "modulate", finalVal: normal.toVariant(), duration: 0.28)
     }
 
-    private static func fadeIn(_ node: Control?, at time: Double, scale: Float) {
+    static func fadeIn(_ node: Control?, at time: Double, scale: Float) {
         guard let node else { return }
-        node.modulate = clear
+        // Invisible from when it starts, not from now: a node that should
+        // be hidden until then is hidden by `prepare`.
         node.pivotOffsetRatio = Vector2(x: 0.5, y: 0.5)
         let tween = node.createTween().setParallel(true)
         _ = tween.tweenProperty(object: node, property: "modulate", finalVal: normal.toVariant(), duration: 0.08)
-            .setDelay(time)
+            .from(value: clear.toVariant()).setDelay(time)
         _ = tween.tweenProperty(
             object: node, property: "scale", finalVal: Vector2(x: 1, y: 1).toVariant(), duration: 0.22
         )
         .from(value: Vector2(x: scale, y: scale).toVariant()).setTrans(.back).setEase(.out).setDelay(time)
     }
 
-    private static func blink(_ node: Control?, at time: Double, times: Int) {
+    static func blink(_ node: Control?, at time: Double, times: Int) {
         guard let node else { return }
         let tween = node.createTween()
         _ = tween.tweenInterval(time: time)
@@ -345,7 +361,7 @@ enum CrackAnimator {
         }
     }
 
-    private static func wiggle(_ node: Control?, at time: Double) {
+    static func wiggle(_ node: Control?, at time: Double) {
         guard let node else { return }
         node.pivotOffsetRatio = Vector2(x: 0.5, y: 0.5)
         let tween = node.createTween()
@@ -356,7 +372,7 @@ enum CrackAnimator {
     }
 
     /// Jolts the whole screen, `amplitude` pixels, settling over `duration`.
-    private static func shake(_ stage: Stage, amplitude: Double, at time: Double, duration: Double) {
+    static func shake(_ stage: Stage, amplitude: Double, at time: Double, duration: Double) {
         let steps = 7
         let tween = stage.shaker.createTween()
         _ = tween.tweenInterval(time: time)
@@ -374,11 +390,11 @@ enum CrackAnimator {
 
     /// How long a banner takes, in, held and out, so the next one starts
     /// after it.
-    private static func bannerTime(hold: Double) -> Double {
+    static func bannerTime(hold: Double) -> Double {
         0.25 + hold + 0.25
     }
 
-    private static func show(
+    static func show(
         banner text: String, color: Color, size: Int32, stage: Stage, at time: Double, hold: Double
     ) {
         let banner = stage.banner
@@ -401,7 +417,7 @@ enum CrackAnimator {
             .setDelay(time + 0.25 + hold)
     }
 
-    private static func loop(
+    static func loop(
         _ node: CanvasItem, bright: Color, dim: Color = Color(r: 1, g: 1, b: 1, a: 1), beat: Double
     ) {
         let tween = node.createTween()

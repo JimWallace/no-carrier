@@ -1,0 +1,66 @@
+import ArgumentParser
+import CarrierCore
+import CarrierSim
+import CarrierTerminal
+
+/// `carrier breach`: the attack-chain prototype (addendum 04). One server,
+/// built from its OS and role; go as deep as you dare, then jack out.
+struct BreachCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "breach",
+        abstract: "Break into one server, link by link (prototype).",
+        discussion: "N runs hand card N; D N drops it; E ends the turn; J jacks out with the prize shown; HELP."
+    )
+
+    @OptionGroup var seedOption: SeedOption
+    @OptionGroup var contentOptions: ContentOptions
+
+    @Option(name: .long, help: "The server: kiosk, corporate or root.")
+    var role = "corporate"
+
+    @Option(name: .long, help: "Play this many breaches with a bot per stopping rule, and report.")
+    var sim: Int?
+
+    func run() throws {
+        guard let breach = try contentOptions.load().breach else {
+            throw ValidationError("content: breach.json is missing")
+        }
+        guard breach.role(role.lowercased()) != nil else {
+            throw ValidationError("--role: \"\(role)\" is not one of " + breach.roles.map(\.id).joined(separator: ", "))
+        }
+        let seed = try seedOption.resolve()
+        let style = Phosphor.forStandardOutput()
+        if let sim {
+            Output.write(style.screen(Self.report(breach, role: role.lowercased(), runs: sim, seed: seed)) + "\n")
+            return
+        }
+        var session = BreachSession(engine: BreachEngine(content: breach), seed: seed, roleID: role.lowercased())
+        Output.write(style.screen(BreachScreen(session: session, style: style).lines(prompt: nil)) + "\n")
+        while !session.state.isOver, let line = readLine() {
+            if !session.submit(line) { break }
+            Output.write(style.screen(BreachScreen(session: session, style: style).lines(prompt: nil)) + "\n")
+        }
+        let prize = session.engine.prize(of: session.state)?.name ?? "NOTHING"
+        Output.write(
+            style.screen(["", "KEPT: \(prize)", "AGAIN: carrier breach --role \(role) --seed \(Seed.display(seed))"])
+                + "\n")
+    }
+
+    /// Each stopping rule against the same seeds: what it kept, how often
+    /// it was traced.
+    static func report(_ breach: BreachContent, role: String, runs: Int, seed: UInt64) -> [String] {
+        let policies: [BreachBot.Policy] = [.stopAt(1), .stopAt(2), .stopAt(3), .nerve(percent: 70), .reckless]
+        var lines = [
+            "BREACH SIM: \(role.uppercased()), \(runs) RUNS",
+            "KEPT: " + breach.prizes.map(\.name).joined(separator: "/"),
+        ]
+        for policy in policies {
+            let report = BreachSimulation(content: breach, roleID: role, policy: policy).run(runs: runs, seed: seed)
+            let kept = report.kept.dropFirst().map { "\(report.percent($0))" }.joined(separator: "/")
+            lines.append("\(policy)")
+            lines.append(
+                "  KEPT% \(kept) NONE \(report.percent(report.kept[0]))  TRACED \(report.percent(report.traced))")
+        }
+        return lines
+    }
+}

@@ -40,3 +40,15 @@ if ! printf '%s\n' "$output" | grep -q "^NO CARRIER: CRACK .* TURN 2 PHASE CRACK
     exit 1
 fi
 echo "smoke: the crack run started and held a turn"
+
+output="$("$godot" --headless --path "$project" -- --mode breach --role corporate --seed 1994 --quit 2>&1)" || {
+    echo "smoke: Godot exited with status $? in breach mode" >&2
+    printf '%s\n' "$output" | tail -20 >&2
+    exit 1
+}
+if ! printf '%s\n' "$output" | grep -q "^NO CARRIER: BREACH .* TURN 1 DEPTH 0$"; then
+    echo "smoke: the breach did not start. Godot said:" >&2
+    printf '%s\n' "$output" | tail -20 >&2
+    exit 1
+fi
+echo "smoke: the breach started"

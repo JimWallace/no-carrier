@@ -28,6 +28,8 @@ final class NoCarrierGame: Control {
     private var content: ContentPack?
     private var session: ContractSession?
     private var crack: CrackPlay?
+    private var breach: BreachPlay?
+    private var breachRole = "corporate"
     private var crackServer: String?
     /// The page inside the screen, which a shake moves; the background
     /// behind it stays, so the window's edge never shows.
@@ -45,7 +47,7 @@ final class NoCarrierGame: Control {
     private var pendingAnimation: (() -> Void)?
     /// `--live`: inputs played one at a time, as a player would, with the
     /// animations; then the game quits. For recordings.
-    private var liveInputs: [CrackView.Input] = []
+    private var liveInputs: [LiveInput] = []
     private var liveMode = false
     private var liveWait = 1.0
     private var liveGap = 0.6
@@ -71,13 +73,26 @@ final class NoCarrierGame: Control {
             show(message: "CONTENT ERROR\n\(error.description.uppercased())")
             return
         }
+        liveGap = options.liveGap ?? liveGap
+        if options.mode == "breach" {
+            breachRole = options.role ?? breachRole
+            newBreach(seed: options.seed)
+            liveInputs = LaunchOptions.parseBreachLive(options.live ?? "").map { .breach($0) }
+            liveMode = !liveInputs.isEmpty
+            redraw()
+            if let breach {
+                GD.print(
+                    "NO CARRIER: BREACH \(breach.state.server.name) TURN \(breach.state.turn) DEPTH \(breach.engine.depth(breach.state))"
+                )
+            }
+            return
+        }
         if options.mode == "crack" {
             crackServer = options.server
             newCrack(seed: options.seed)
             for action in options.crackActions { crack?.send(action) }
-            liveInputs = options.live
+            liveInputs = LaunchOptions.parseLive(options.live ?? "").map { .crack($0) }
             liveMode = !liveInputs.isEmpty
-            liveGap = options.liveGap ?? liveGap
             if let gallery = options.gallery, let crack {
                 replace(with: Gallery.makeCrack(gallery, play: crack))
                 return
@@ -260,11 +275,82 @@ final class NoCarrierGame: Control {
             getTree()?.quit()
             return
         }
-        handle(liveInputs.removeFirst())
-        liveWait = liveInputs.isEmpty ? 2.5 : liveGap
+        switch liveInputs.removeFirst() {
+        case .crack(let input): handle(input)
+        case .breach(let input): handle(input)
+        }
+        liveWait = liveInputs.isEmpty ? 3.0 : liveGap
+    }
+
+    private func newBreach(seed: UInt64?) {
+        guard let content = content?.breach, content.role(breachRole) != nil else {
+            show(message: "CONTENT ERROR\nBREACH.JSON IS MISSING OR HAS NO ROLE \(breachRole.uppercased())")
+            return
+        }
+        let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
+        breach = BreachPlay(content: content, seed: seed, roleID: breachRole)
+    }
+
+    private func handle(_ input: BreachView.Input) {
+        guard !animating, let before = breach else { return }
+        switch input {
+        case .card(let index): breach?.clickCard(index)
+        case .drop: breach?.dropping.toggle()
+        case .end: breach?.send(.endTurn)
+        case .jackOut: breach?.send(.jackOut)
+        }
+        guard let after = breach else { return }
+        let acted = after.log.count != before.log.count
+        redrawBreach(after, events: acted ? after.lastEvents : [], previousAlarm: before.state.alarm)
+    }
+
+    /// Draws the breach; with `events`, plays them out first, and the end
+    /// dialog comes after.
+    private func redrawBreach(_ play: BreachPlay, events: [BreachEvent] = [], previousAlarm: Int = 0) {
+        let input: (BreachView.Input) -> Void = { [weak self] input in self?.handle(input) }
+        let (board, refs) = BreachView.make(play, input: input)
+        if play.state.isOver && events.isEmpty {
+            replace(
+                with: Overlay.over(
+                    board,
+                    BreachOverlay.ended(play) { [weak self] in
+                        self?.newBreach(seed: nil)
+                        self?.redraw()
+                    }))
+            return
+        }
+        replace(with: board)
+        guard let holder = screen, let page = screenPage else { return }
+        let stage = CrackAnimator.Stage.attach(to: holder, shaker: page)
+        let max = play.content.alarm.max
+        let pressure = {
+            if !play.state.isOver {
+                CrackAnimator.pressure(
+                    alarm: play.state.alarm, max: max, bar: refs.alarmBar, labels: [refs.alarmTitle, refs.alarmValue],
+                    stage: stage)
+            }
+        }
+        guard !events.isEmpty else {
+            pressure()
+            return
+        }
+        animating = true
+        BreachAnimator.prepare(events, refs: refs, play: play, previousAlarm: previousAlarm)
+        pendingAnimation = { [weak self] in
+            BreachAnimator.run(events, refs: refs, play: play, stage: stage, previousAlarm: previousAlarm) {
+                guard let self else { return }
+                self.animating = false
+                pressure()
+                if let play = self.breach, play.state.isOver { self.redrawBreach(play) }
+            }
+        }
     }
 
     private func redraw() {
+        if let breach {
+            redrawBreach(breach)
+            return
+        }
         if let crack {
             redrawCrack(crack)
             return
@@ -358,10 +444,13 @@ struct LaunchOptions {
     var hover: (x: Float, y: Float)?
     var quit = false
     var gallery: String?
-    /// `crack` (the default) or `contract`.
-    var mode = "crack"
+    /// `breach` (the default), `crack` or `contract`.
+    var mode = "breach"
     var crackActions: [CrackRunAction] = []
-    var live: [CrackView.Input] = []
+    /// `--live`, read by the mode's own parser.
+    var live: String?
+    /// `--role` for a breach: kiosk, corporate or root.
+    var role: String?
     var liveGap: Double?
     var server: String?
 
@@ -376,14 +465,15 @@ struct LaunchOptions {
             case "--actions": actions = rest.popFirst().map(Self.parse) ?? []
             case "--mode":
                 let value = rest.popFirst() ?? mode
-                if value == "crack" || value == "contract" {
+                if ["breach", "crack", "contract"].contains(value) {
                     mode = value
                 } else {
-                    GD.printErr("NO CARRIER: --mode \(value) is not crack or contract; playing crack")
+                    GD.printErr("NO CARRIER: --mode \(value) is not breach, crack or contract; playing breach")
                 }
+            case "--role": role = rest.popFirst()
             case "--server": server = rest.popFirst()
             case "--crack-actions": crackActions = rest.popFirst().map(Self.parseCrack) ?? []
-            case "--live": live = rest.popFirst().map(Self.parseLive) ?? []
+            case "--live": live = rest.popFirst()
             case "--live-gap": liveGap = rest.popFirst().flatMap { Double($0) }
             case "--hover":
                 let parts = (rest.popFirst() ?? "").split(separator: ",").compactMap { Float($0) }
@@ -457,4 +547,24 @@ struct LaunchOptions {
             }
         }
     }
+
+    /// `--live` for a breach: `card:N` (from 0), `drop`, `end`, `jack`.
+    static func parseBreachLive(_ text: String) -> [BreachView.Input] {
+        text.split(separator: ",").compactMap { word in
+            let parts = word.split(separator: ":").map(String.init)
+            switch (parts.first, parts.count) {
+            case ("card", 2): return Int(parts[1]).map { .card($0) }
+            case ("drop", 1): return .drop
+            case ("end", 1): return .end
+            case ("jack", 1): return .jackOut
+            default: return nil
+            }
+        }
+    }
+}
+
+/// One `--live` input, for the mode being played.
+enum LiveInput {
+    case crack(CrackView.Input)
+    case breach(BreachView.Input)
 }

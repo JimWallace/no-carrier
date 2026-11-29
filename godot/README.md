@@ -63,7 +63,8 @@ run repeatable:
 
 | Option | Does |
 |---|---|
-| `--mode crack\|contract` | The crack run (the default) or a contract. |
+| `--mode breach\|crack\|contract` | The breach (the default), the crack run, or a contract. |
+| `--role kiosk\|corporate\|root` | The breach's server. |
 | `--server ID` | One crack against that server (`kiosk`, `corporate`, `root`) instead of the run. |
 | `--crack-actions play:0:1,guess` | Sends these crack actions first (numbers from 0). Also `use:N`, `swap:A:B`, `turn:SLOT:SYMBOL`, `drop:N`, `hold`, `take:N`, `remove:N`, `skip`, `logout`. |
 | `--hover X,Y` | Moves the mouse there after the clicks, so a screenshot shows the tooltip. |
