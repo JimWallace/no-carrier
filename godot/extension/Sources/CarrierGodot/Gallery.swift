@@ -121,8 +121,18 @@ enum Gallery {
             ),
             ("cycles: 2 of 3", CyclePips.make(left: 2, total: 3)),
             ("cycles: 5 of 3 (bonus)", CyclePips.make(left: 5, total: 3)),
-            ("pile", PileView.make("DRAW", count: 12)),
+            ("pile", pile()),
         ]
+    }
+
+    /// A draw pile of 12, as the hand layer draws it beside the hand.
+    private static func pile() -> Control {
+        let pile = PileCounter("DRAW")
+        pile.actual = 12
+        let size = Vector2(x: 70, y: BattleView.cardSize.y + 10)
+        pile.place(in: Rect2(position: .zero, size: size), delta: 0)
+        pile.node.customMinimumSize = size
+        return pile.node
     }
 
     private static func bars(_ session: ContractSession) -> [(String, Control)] {

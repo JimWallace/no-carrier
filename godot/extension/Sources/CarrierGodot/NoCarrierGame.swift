@@ -9,12 +9,15 @@ import SwiftGodot
 /// screen from the state; the screens hold no state of their own.
 ///
 /// Command-line options after `--` (for testing and screenshots):
-/// `--seed N`, `--actions attack:1,play:0,end`, `--click X,Y` (repeatable;
-/// a mouse click through Godot's input, to test the wiring) and
-/// `--screenshot out.png` (saves the window after the clicks, then quits)
-/// `--quit` (quits after the first frame, for a headless check) and
-/// `--gallery NAME` (shows one component sheet instead of the game; see
-/// `Gallery`).
+/// `--seed N`; `--actions attack:1,play:0,end`; `--click X,Y`, `--move X,Y`,
+/// `--press X,Y` and `--release X,Y` (repeatable, in order: the mouse
+/// through Godot's input, to test the wiring, hovering and dragging);
+/// `--screenshot out.png` (saves the window after the mouse steps, then
+/// quits); `--record DIR` (saves every frame into `DIR` until the mouse
+/// steps are done and the cards have landed, then quits: run Godot with
+/// `--fixed-fps 30` for even steps); `--quit` (quits after the first frame,
+/// for a headless check); and `--gallery NAME` (shows one component sheet
+/// instead of the game; see `Gallery`).
 @Godot
 final class NoCarrierGame: Control {
     private var content: ContentPack?
@@ -22,8 +25,13 @@ final class NoCarrierGame: Control {
     private var screen: Control?
     private var screenshotPath: String?
     private var framesUntilShot = 0
-    private var clicks: [Vector2] = []
+    private var pointer: [PointerStep] = []
     private var quitWhenDrawn = false
+    private var recordFolder: String?
+    private var recorded = 0
+    /// The hand and its piles while a fight is on screen. It outlives each
+    /// redraw, so that the cards can move.
+    private var hand: HandLayer?
 
     override func _ready() {
         theme = Phosphor.theme()
@@ -31,7 +39,8 @@ final class NoCarrierGame: Control {
         let options = LaunchOptions(arguments: OS.getCmdlineUserArgs().map { String($0) })
         screenshotPath = options.screenshot
         quitWhenDrawn = options.quit
-        clicks = options.clicks.map { Vector2(x: $0.x, y: $0.y) }
+        recordFolder = options.record
+        pointer = options.pointer
         framesUntilShot = 5
         do throws(ContentLoadError) {
             content = try ContentLoader.load(source: "res://content") { name throws(ContentLoadError) in
@@ -59,8 +68,13 @@ final class NoCarrierGame: Control {
     }
 
     override func _process(delta: Double) {
-        if !clicks.isEmpty {
-            click(at: clicks.removeFirst())
+        hand?.update(delta: delta)
+        if let recordFolder { record(into: recordFolder) }
+        // The mouse steps and the screenshot wait for the cards to land,
+        // except while a card is held: a drag moves on every frame.
+        if let hand, !hand.isSettled, !hand.isHolding { return }
+        if !pointer.isEmpty {
+            perform(pointer.removeFirst())
             return
         }
         if quitWhenDrawn {
@@ -78,15 +92,49 @@ final class NoCarrierGame: Control {
         getTree()?.quit()
     }
 
-    /// A left click, pressed and released, as if from the mouse.
-    private func click(at position: Vector2) {
-        for pressed in [true, false] {
-            let event = InputEventMouseButton()
-            event.buttonIndex = .left
-            event.pressed = pressed
+    /// Saves this frame, and quits once the mouse steps are done and the cards
+    /// have landed.
+    private func record(into folder: String) {
+        guard let image = getViewport()?.getTexture()?.getImage() else { return }
+        recorded += 1
+        _ = image.savePng(path: "\(folder)/frame-\(String(format: "%04d", recorded)).png")
+        let settled = hand?.isSettled ?? true
+        if pointer.isEmpty, settled, recorded > 2 {
+            GD.print("RECORDED \(recorded) FRAMES")
+            getTree()?.quit()
+        }
+    }
+
+    override func _input(event: InputEvent?) {
+        guard let event, let hand, hand.handle(event) else { return }
+        getViewport()?.setInputAsHandled()
+    }
+
+    /// One scripted mouse step, as if from the mouse.
+    private func perform(_ step: PointerStep) {
+        let position = Vector2(x: step.x, y: step.y)
+        switch step.kind {
+        case .move:
+            let event = InputEventMouseMotion()
             event.position = position
             event.globalPosition = position
+            if hand?.isHolding == true { event.buttonMask = .left }
             Input.parseInputEvent(event)
+        case .click, .press, .release:
+            let presses: [Bool] =
+                switch step.kind {
+                case .press: [true]
+                case .release: [false]
+                case .click, .move: [true, false]
+                }
+            for pressed in presses {
+                let event = InputEventMouseButton()
+                event.buttonIndex = .left
+                event.pressed = pressed
+                event.position = position
+                event.globalPosition = position
+                Input.parseInputEvent(event)
+            }
         }
         Input.flushBufferedEvents()
     }
@@ -103,10 +151,10 @@ final class NoCarrierGame: Control {
 
     private func send(_ action: ContractAction) {
         session?.send(action)
-        redraw()
+        redraw(after: action)
     }
 
-    private func redraw() {
+    private func redraw(after action: ContractAction? = nil) {
         guard let session else { return }
         let send: (ContractAction) -> Void = { [weak self] action in self?.send(action) }
         let page: Control
@@ -114,10 +162,10 @@ final class NoCarrierGame: Control {
         case .map:
             page = MapView.make(session, send: send)
         case .fight(let node, let fight, _):
-            page = BattleView.make(session, node: node, fight: fight, send: send)
+            page = battle(session, node: node, fight: fight, after: action, interactive: true, send: send)
         case .accessChoice(let node, let fight, _):
             page = Overlay.over(
-                BattleView.make(session, node: node, fight: fight, send: send),
+                battle(session, node: node, fight: fight, after: action, interactive: false, send: send),
                 Overlay.accessChoice(node: node, send: send))
         case .reward(_, let choices):
             page = Overlay.over(
@@ -132,7 +180,40 @@ final class NoCarrierGame: Control {
                     self?.redraw()
                 })
         }
+        if !session.state.phase.isFight {
+            hand?.dismantle()
+            hand = nil
+        }
         replace(with: page)
+    }
+
+    /// The battle screen with the hand over it. The hand carries on from
+    /// the last redraw in the same fight, and starts afresh in a new one.
+    private func battle(
+        _ session: ContractSession, node: Int, fight: FightState, after action: ContractAction?,
+        interactive: Bool, send: @escaping (ContractAction) -> Void
+    ) -> Control {
+        let (view, anchors) = BattleView.make(session, node: node, fight: fight, send: send)
+        let layer: HandLayer
+        if let hand, hand.node == node {
+            layer = hand
+            layer.root.getParent()?.removeChild(node: layer.root)
+        } else {
+            hand?.dismantle()
+            layer = HandLayer(node: node, content: session.content)
+            hand = layer
+        }
+        layer.sync(
+            fight: fight, action: action, events: action == nil ? [] : session.lastFightEvents, refusals: fight.hand.indices.map { session.refusal(forPlaying: $0) },
+            anchors: anchors, interactive: interactive, send: send)
+        let holder = Control()
+        holder.sizeFlagsHorizontal = .expandFill
+        holder.sizeFlagsVertical = .expandFill
+        holder.mouseFilter = .ignore
+        view.setAnchorsAndOffsetsPreset(.fullRect)
+        holder.addChild(node: view)
+        holder.addChild(node: layer.root)
+        return holder
     }
 
     static func phaseName(_ phase: ContractPhase) -> String {
@@ -176,14 +257,36 @@ final class NoCarrierGame: Control {
     }
 }
 
+extension ContractPhase {
+    /// Whether a fight is on screen: a fight, or GHOST or CLAIM over it.
+    var isFight: Bool {
+        switch self {
+        case .fight, .accessChoice: true
+        case .map, .reward, .upgrade, .over: false
+        }
+    }
+}
+
+/// A scripted mouse step from the command line.
+struct PointerStep {
+    enum Kind: String {
+        case click, move, press, release
+    }
+
+    let kind: Kind
+    let x: Float
+    let y: Float
+}
+
 /// The options after `--` on the Godot command line.
 struct LaunchOptions {
     var seed: UInt64?
     var actions: [ContractAction] = []
     var screenshot: String?
-    var clicks: [(x: Float, y: Float)] = []
+    var pointer: [PointerStep] = []
     var quit = false
     var gallery: String?
+    var record: String?
 
     init(arguments: [String]) {
         var rest = arguments[...]
@@ -193,10 +296,12 @@ struct LaunchOptions {
             case "--screenshot": screenshot = rest.popFirst()
             case "--quit": quit = true
             case "--gallery": gallery = rest.popFirst()
+            case "--record": record = rest.popFirst()
             case "--actions": actions = rest.popFirst().map(Self.parse) ?? []
-            case "--click":
+            case "--click", "--move", "--press", "--release":
+                let kind = PointerStep.Kind(rawValue: String(flag.dropFirst(2))) ?? .click
                 let parts = (rest.popFirst() ?? "").split(separator: ",").compactMap { Float($0) }
-                if parts.count == 2 { clicks.append((parts[0], parts[1])) }
+                if parts.count == 2 { pointer.append(PointerStep(kind: kind, x: parts[0], y: parts[1])) }
             default: GD.print("NO CARRIER: ignored option \(flag)")
             }
         }

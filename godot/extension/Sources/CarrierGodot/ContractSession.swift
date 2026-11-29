@@ -10,6 +10,8 @@ struct ContractSession {
     private(set) var state: ContractState
     /// Every event line so far, oldest first.
     private(set) var log: [String] = []
+    /// The fight events of the last action, for the hand's animations.
+    private(set) var lastFightEvents: [Event] = []
 
     init(content: ContentPack, seed: UInt64, objectiveID: String) throws(SessionError) {
         guard let objective = content.objective(objectiveID) else { throw .unknownObjective(objectiveID) }
@@ -31,6 +33,7 @@ struct ContractSession {
     mutating func send(_ action: ContractAction) {
         let (next, events) = engine.apply(action, to: state)
         state = next
+        lastFightEvents = events.compactMap { if case .fight(let event) = $0 { event } else { nil } }
         record(events)
     }
 
