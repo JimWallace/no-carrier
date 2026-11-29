@@ -1,29 +1,35 @@
-/// The soundtrack's data (`music.json`): every choice a seed can make when it
-/// composes a track, the authored tracks that would replace composing, and
-/// how the game's stress and depth drive the arrangement. Only the
+/// The soundtrack's data (`music.json`): the roots every style shares, the
+/// styles a track can be composed in, which styles each place in the game
+/// plays, and when a mode's state reads as a blow to come. Only the
 /// frontends read it; no rule does.
 public struct MusicContent: Codable, Sendable, Equatable {
-    /// MIDI notes a track's root can be (the bass register).
+    /// MIDI notes a track's root can be (the bass register). Every style
+    /// shares them, so one run keeps one key from the map to the fight.
     public var roots: [Int]
-    public var modes: [MusicMode]
-    /// Chord loops as scale degrees from 0; each degree is a seventh chord.
-    public var progressions: [[Int]]
-    public var tempo: MusicTempo
-    /// How many steps the arpeggio cycles over, against the 16-step bar.
-    public var arpCycles: [Int]
-    public var bassStyles: [MusicBassStyle]
-    /// Where each part of the arrangement comes in.
-    public var arrangement: MusicArrangement
-    /// How the beat comes and goes once it plays: grooves, breakdowns,
-    /// builds and drops.
-    public var phrasing: MusicPhrasing
-    /// The odds and chords a composed track draws its patterns with.
-    public var composer: MusicComposerTables
+    public var styles: [MusicStyle]
+    /// The styles each place in the game draws from, one entry per place.
+    public var contexts: [MusicContextStyles]
     /// When the game's state reads as a blow to come.
     public var moods: MusicMoodThresholds
-    /// Authored tracks. When there are any, the seed picks one of them
-    /// instead of composing a track.
-    public var tracks: [MusicScore]
+
+    public init(
+        roots: [Int], styles: [MusicStyle], contexts: [MusicContextStyles], moods: MusicMoodThresholds
+    ) {
+        self.roots = roots
+        self.styles = styles
+        self.contexts = contexts
+        self.moods = moods
+    }
+
+    /// The style named `id`.
+    public func style(_ id: String) -> MusicStyle? {
+        styles.first { $0.id == id }
+    }
+
+    /// The ids of the styles `context` draws from; empty when none is listed.
+    public func styleIDs(for context: MusicContext) -> [String] {
+        contexts.first { $0.context == context }?.styles ?? []
+    }
 }
 
 /// A scale: semitones above the root, seven of them, the first 0.

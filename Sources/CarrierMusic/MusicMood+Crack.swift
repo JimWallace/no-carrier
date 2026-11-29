@@ -3,7 +3,7 @@ public import CarrierCore
 extension MusicMood {
     /// The crack: the alarm is the stress; the depth grows with the servers
     /// cracked in the run and the first guess on this one; the blow to come
-    /// is a line one HOLD from dropping.
+    /// is a line one HOLD from dropping. It plays the crack's style.
     public static func crack(_ state: CrackRunState, content: CrackContent) -> MusicMood {
         switch state.phase {
         case .cracking(let crack):
@@ -11,12 +11,12 @@ extension MusicMood {
             let max = content.alarm.max
             return MusicMood(
                 stress: percent(crack.alarm, of: max), depth: depth,
-                imminent: !crack.isOver && crack.alarm + content.alarm.hold >= max)
-        case .reward: return MusicMood(stress: 0, depth: state.round, scene: .between)
-        case .won: return MusicMood(stress: 0, depth: 3, scene: .won)
+                imminent: !crack.isOver && crack.alarm + content.alarm.hold >= max, context: .crack)
+        case .reward: return MusicMood(stress: 0, depth: state.round, scene: .between, context: .crack)
+        case .won: return MusicMood(stress: 0, depth: 3, scene: .won, context: .crack)
         case .lost:
             let loggedOut = state.lastCrack?.outcome == .loggedOut
-            return MusicMood(stress: 0, depth: 0, scene: loggedOut ? .gone : .lost)
+            return MusicMood(stress: 0, depth: 0, scene: loggedOut ? .gone : .lost, context: .crack)
         }
     }
 }

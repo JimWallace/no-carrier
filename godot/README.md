@@ -61,8 +61,10 @@ open the project again and it runs.
 ## The soundtrack
 
 The music is synthesized while you play, in Swift, from a track composed
-from your rig (`music.json`, and `CarrierMusic` in the main package). It
-follows the game: the alarm or the trace lifts the tempo and brightens it,
+from your rig (`music.json`, and `CarrierMusic` in the main package).
+Each place has its own style (the map's `desk`, a fight's `grid`, a
+sysop's or the root's `sysop`), all in one key, and the music changes
+style on the next downbeat. It follows the game: the alarm or the trace lifts the tempo and brightens it,
 going deeper adds layers, a blow due at the end of the turn brings in a
 rising tone, and root, a trace and jacking out each end it their own way.
 Press **M** to mute it, or start with `--no-music`.
@@ -94,6 +96,7 @@ run repeatable:
 | `--no-crt` | Draws the screen without the CRT overlay (scan lines, glow, roll bar). |
 | `--gallery NAME` | Shows one component sheet instead of the game: `cards`, `card-states`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. With `--mode breach`: `net`, a live NET panel for each card pattern. |
 | `--no-music` | Starts without the soundtrack. In play, M mutes and unmutes it. |
+| `--music-audition map:10:1@0,sysop:80:3@30` | Plays these moods instead of following the game: a place (`map`, `fight`, `sysop`, `breach`, `crack`), a stress (0 to 100) and a depth (0 to 3), from that many seconds in. For hearing and recording each style on its own. |
 
 For example, a screenshot of the fight on node 1 at seed 1994:
 

@@ -1,3 +1,5 @@
+public import CarrierCore
+
 /// What the music should feel like now, read from a game state: how hard
 /// the line is pressed, how deep the player is, and whether a blow is
 /// coming at the end of the turn. A frontend's synth follows it; the rules
@@ -10,12 +12,18 @@ public struct MusicMood: Sendable, Equatable {
     /// The sysop (or the line) strikes when this turn ends.
     public var imminent: Bool
     public var scene: MusicScene
+    /// The place in the game, which picks the style.
+    public var context: MusicContext
 
-    public init(stress: Int, depth: Int, imminent: Bool = false, scene: MusicScene = .playing) {
+    public init(
+        stress: Int, depth: Int, imminent: Bool = false, scene: MusicScene = .playing,
+        context: MusicContext = .breach
+    ) {
         self.stress = min(max(stress, 0), 100)
         self.depth = min(max(depth, 0), 3)
         self.imminent = imminent
         self.scene = scene
+        self.context = context
     }
 
     /// `value` as a percent of `max`, rounding down; 0 when `max` is not

@@ -6,6 +6,8 @@ import Foundation
 struct SynthVoice {
     enum Wave {
         case saw, square, sine, noise
+        /// Soft and hollow, with no edge to alias.
+        case triangle
         /// Two squares multiplied: a metallic clang.
         case ring
     }
@@ -135,6 +137,8 @@ struct SynthVoice {
             return (phase < width ? 1 : -1) + SynthDSP.blep(phase, step) - SynthDSP.blep(shifted, step)
         case .sine:
             return sin(2 * Float.pi * phase)
+        case .triangle:
+            return 4 * abs(phase - 0.5) - 1
         case .noise:
             return noise.next()
         }
