@@ -11,9 +11,13 @@ import Foundation
 /// reads the game's state through the mood and never touches the game.
 final class MusicSynth {
     let rate: Float
-    let score: MusicScore
-    let arrangement: MusicArrangement
-    let tempo: MusicTempo
+    private(set) var score: MusicScore
+    private(set) var arrangement: MusicArrangement
+    private(set) var tempo: MusicTempo
+    /// How the style's voices sound, in percent of the defaults here.
+    private(set) var patch: MusicPatch
+    /// The style to switch to on the next downbeat.
+    private var pending: (score: MusicScore, style: MusicStyle)?
     /// The tempo of the bar being played.
     private(set) var bpm: Double
 
@@ -44,7 +48,7 @@ final class MusicSynth {
     var bedsSilentUntil = 0
     private var bedLevel: Float = 1
     private var scene: MusicScene = .playing
-    let phrasing: MusicPhrasing
+    private(set) var phrasing: MusicPhrasing
     /// Where this bar falls in its phrase, for the beat.
     private(set) var section: MusicSection = .groove
     /// The sidechain pump: how far the ducking voices are pulled down now
@@ -56,14 +60,13 @@ final class MusicSynth {
     /// carries the low end then, and the drone swells back in a breakdown.
     private var droneBack: Float = 0
 
-    init(
-        score: MusicScore, arrangement: MusicArrangement, phrasing: MusicPhrasing, tempo: MusicTempo, rate: Float
-    ) {
+    init(score: MusicScore, style: MusicStyle, rate: Float) {
         self.rate = rate
         self.score = score
-        self.arrangement = arrangement
-        self.phrasing = phrasing
-        self.tempo = tempo
+        arrangement = style.arrangement
+        phrasing = style.phrasing
+        tempo = style.tempo
+        patch = style.patch
         bpm = Double(score.bpm)
         chord = score.chords.first ?? [0, 3, 7, 10]
         noise = SynthNoise(seed: UInt32(truncatingIfNeeded: score.root &* 2_654_435_761 &+ score.bpm))
@@ -85,6 +88,12 @@ final class MusicSynth {
         case .between: target = MusicMood(stress: mood.stress / 2, depth: min(mood.depth, 1))
         case .won, .lost, .gone: target = MusicMood(stress: 0, depth: 0)
         }
+    }
+
+    /// Plays `score` in `style` from the next downbeat: the old notes ring
+    /// out under the new style's first chord, and its phrase starts afresh.
+    func switchTo(score: MusicScore, style: MusicStyle) {
+        pending = (score, style)
     }
 
     func cue(_ cue: MusicCue) {
@@ -138,7 +147,8 @@ final class MusicSynth {
         droneBack += (drums * 0.55 - droneBack) * min(1, Float(count) / rate / 1.5)
         drone.render(
             into: &ducked, range: 0..<count,
-            level: bedLevel * bedLevel * (1 - droneBack), stress: stress / 100, rub: imminent, pitch: pitch)
+            level: bedLevel * bedLevel * (1 - droneBack) * Self.share(patch.kit.drone), stress: stress / 100,
+            rub: imminent, pitch: pitch)
         riser.render(into: &mix, from: start, count: count, level: imminent * bedLevel, rate: rate)
         // The beds drop at once and come back slowly, over four seconds.
         let seconds = Float(count) / rate
@@ -179,9 +189,23 @@ final class MusicSynth {
         }
     }
 
-    /// Ducks the pumping voices by `depth` (0 to 1): the kick's sidechain.
+    /// Ducks the pumping voices by `depth` (0 to 1): the kick's sidechain,
+    /// as deep as the patch's pump.
     func duck(_ depth: Float) {
-        pumpTarget = max(pumpTarget, min(depth, 0.95))
+        pumpTarget = max(pumpTarget, min(depth * Self.share(patch.kit.pump), 0.95))
+    }
+
+    /// A patch percent as a factor: 100 is 1.
+    static func share(_ percent: Int) -> Float { Float(percent) / 100 }
+
+    /// The synth's wave for a patch's.
+    static func wave(_ wave: MusicWave) -> SynthVoice.Wave {
+        switch wave {
+        case .saw: .saw
+        case .square: .square
+        case .triangle: .triangle
+        case .sine: .sine
+        }
     }
 
     /// The mood the music plays drifts toward the target: the stress over
@@ -215,6 +239,16 @@ final class MusicSynth {
     /// A new bar: the tempo follows the stress, and the chord moves on
     /// every bar under stress, every two bars when calm.
     private func startBar() {
+        if let next = pending {
+            pending = nil
+            if next.score.root != score.root { drone = DroneBed(root: SynthDSP.frequency(next.score.root), rate: rate) }
+            score = next.score
+            arrangement = next.style.arrangement
+            phrasing = next.style.phrasing
+            tempo = next.style.tempo
+            patch = next.style.patch
+            bar = 0
+        }
         let stressPercent = Int(stress)
         bpm = Double(score.bpm) * Double(100 + stressPercent * tempo.stressBoostPercent / 100) / 100
         section = phrasing.section(bar: bar, stress: stressPercent)

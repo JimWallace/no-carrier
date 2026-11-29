@@ -17,7 +17,7 @@ extension MusicMood {
         let threat = state.sysopPlan.map { threatens($0, state, max: max, blowFrom: moods.blowFromPercent) } ?? false
         return MusicMood(
             stress: percent(state.alarm, of: max), depth: engine.depth(state),
-            imminent: !state.isOver && threat && state.sysopIn == 0, scene: scene)
+            imminent: !state.isOver && threat && state.sysopIn == 0, scene: scene, context: .breach)
     }
 
     /// A move that would hurt now: it takes access the player holds, patches

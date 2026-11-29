@@ -15,13 +15,17 @@ extension MusicMood {
             let owned = nodes.count(where: \.isFoothold)
             let depth = percent(owned, of: max(1, nodes.count)) * 4 / 100
             let stress = max(trace, alert)
-            return MusicMood(stress: stress, depth: depth, imminent: stress >= moods.imminentFrom)
+            return MusicMood(
+                stress: stress, depth: depth, imminent: stress >= moods.imminentFrom, context: .map)
         case .fight(_, let fight, _), .accessChoice(_, let fight, _):
             let breached = fight.machine.layers.count(where: \.isBreached)
             let hurt = 100 - percent(fight.integrity, of: max(1, fight.rig.maxIntegrity))
             let stress = max(percent(fight.trace, of: tuning.trace.max), hurt)
-            return MusicMood(stress: stress, depth: 1 + breached, imminent: stress >= moods.imminentFrom)
-        case .upgrade, .reward: return MusicMood(stress: max(trace, alert) / 2, depth: 1, scene: .between)
+            let context: MusicContext = fight.machine.role == .neutral ? .fight : .sysop
+            return MusicMood(
+                stress: stress, depth: 1 + breached, imminent: stress >= moods.imminentFrom, context: context)
+        case .upgrade, .reward:
+            return MusicMood(stress: max(trace, alert) / 2, depth: 1, scene: .between, context: .map)
         case .over(let outcome):
             let scene: MusicScene =
                 switch outcome {
@@ -29,7 +33,7 @@ extension MusicMood {
                 case .flatlined, .traced, .entryLost: .lost
                 case .jackedOut: .gone
                 }
-            return MusicMood(stress: 0, depth: 0, scene: scene)
+            return MusicMood(stress: 0, depth: 0, scene: scene, context: .map)
         }
     }
 }

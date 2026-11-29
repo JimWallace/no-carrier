@@ -58,4 +58,15 @@ extension NoCarrierGame {
         ambient = AmbientFeed(play: play)
         dropHand()
     }
+
+    /// The server panel's lines whose value the action just showed.
+    static func learned(before: BreachPlay, after: BreachPlay) -> [String] {
+        let old = before.engine.serverPanel(before.state)
+        return after.engine.serverPanel(after.state).compactMap { spec in
+            guard spec.value != nil, old.first(where: { $0.label == spec.label })?.value != spec.value else {
+                return nil
+            }
+            return spec.label
+        }
+    }
 }
