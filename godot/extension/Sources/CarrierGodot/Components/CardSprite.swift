@@ -69,7 +69,6 @@ final class CardSprite {
         let size = node.getSize()
         node.pivotOffsetRatio = Vector2(x: 0.5, y: 0.5)
         node.setPosition(pose.position - size.times(0.5) + Vector2(x: offset, y: 0))
-        node.rotation = Double(pose.rotation)
         node.scale = Vector2(x: pose.scale, y: pose.scale)
         let light = 1 + pose.glow * 0.7
         let red = 1 + flush * 1.2
@@ -80,12 +79,12 @@ final class CardSprite {
     /// Whether `point` (in the layer) is on the card as it is drawn now.
     func contains(_ point: Vector2) -> Bool {
         let size = node.getSize()
-        let local = (point - pose.position).rotated(angle: Double(-pose.rotation)).times(1 / pose.scale)
+        let local = (point - pose.position).times(1 / pose.scale)
         return abs(local.x) <= size.x / 2 && abs(local.y) <= size.y / 2
     }
 
     /// Lets the mouse pass through the card: `HandLayer` reads the mouse
-    /// itself, because a turned card's rectangle is not where it is drawn.
+    /// itself, so that the hovered card wins where cards overlap.
     private static func ignoreMouse(_ control: Control) {
         control.mouseFilter = .ignore
         for child in control.getChildren() {

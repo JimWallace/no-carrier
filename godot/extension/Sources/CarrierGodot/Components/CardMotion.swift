@@ -4,7 +4,6 @@ import SwiftGodot
 /// between. `position` is the card's center.
 struct CardPose {
     var position: Vector2
-    var rotation: Float = 0
     var scale: Float = 1
     var alpha: Float = 1
     /// How much brighter than its colors the card draws, 0 to 1.
@@ -13,7 +12,6 @@ struct CardPose {
     func lerp(to other: Self, _ weight: Float) -> Self {
         Self(
             position: position + (other.position - position).times(weight),
-            rotation: rotation + (other.rotation - rotation) * weight,
             scale: scale + (other.scale - scale) * weight,
             alpha: alpha + (other.alpha - alpha) * weight,
             glow: glow + (other.glow - glow) * weight)
@@ -21,9 +19,8 @@ struct CardPose {
 
     func distance(to other: Self) -> Float {
         let moved = Float((other.position - position).length())
-        let turned: Float = abs(other.rotation - rotation)
         let changed: Float = abs(other.scale - scale) + abs(other.alpha - alpha) + abs(other.glow - glow)
-        return moved + (turned + changed) * 100
+        return moved + changed * 100
     }
 }
 
@@ -40,9 +37,9 @@ enum CardTarget {
     /// The card's place in the hand, which moves while the card flies.
     case slot
     /// A place on the screen, read each frame, with the card's look there.
-    case place(CardPlace, rotation: Float, scale: Float, alpha: Float, glow: Float)
+    case place(CardPlace, scale: Float, alpha: Float, glow: Float)
     /// A point in the layer, with the card's look there.
-    case point(Vector2, rotation: Float, scale: Float, alpha: Float, glow: Float)
+    case point(Vector2, scale: Float, alpha: Float, glow: Float)
     /// Where the card is when the leg sets off, scaled by `factor`, with
     /// this glow: a card that gathers itself, or hangs on its target.
     case grow(Float, glow: Float)

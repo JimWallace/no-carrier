@@ -86,7 +86,10 @@ final class HandLayer {
         static let draw = 0.40
         static let drawStagger = 0.085
         static let toStage = 0.20
-        static let onStage = 0.22
+        static let onStage = 0.45
+        /// How long a played card stays on what it hit before it goes to
+        /// its pile.
+        static let linger = 0.55
         static let toPile = 0.34
         static let discardStagger = 0.05
         static let reshuffle = 0.30
@@ -101,8 +104,6 @@ final class HandLayer {
     private enum Fan {
         static let restScale: Float = 0.9
         static let hoverScale: Float = 1.12
-        static let maxTilt: Float = 0.07
-        static let totalTilt: Float = 0.24
         /// How far up a card must be dragged, above the hand, to run.
         static let playLine: Float = 30
     }
@@ -169,7 +170,7 @@ final class HandLayer {
             if uid == played {
                 sprite.legs = [
                     CardLeg(
-                        target: .place(.stage, rotation: 0, scale: 1.05, alpha: 1, glow: 1),
+                        target: .place(.stage, scale: 1.05, alpha: 1, glow: 1),
                         duration: Timing.toStage, ease: .out),
                     {
                         var leg = destination
@@ -206,8 +207,8 @@ final class HandLayer {
             sprite.arrived = false
             let start: CardTarget =
                 fromPile
-                ? .place(.draw, rotation: 0, scale: pileScale, alpha: 1, glow: 0)
-                : .place(.stage, rotation: 0, scale: 0.6, alpha: 0, glow: 1)
+                ? .place(.draw, scale: pileScale, alpha: 1, glow: 0)
+                : .place(.stage, scale: 0.6, alpha: 0, glow: 1)
             sprite.legs = [
                 CardLeg(target: start, duration: 0, delay: drawStart + Double(drawn) * Timing.drawStagger),
                 CardLeg(
@@ -251,10 +252,10 @@ final class HandLayer {
                 inHand: false)
             back.legs = [
                 CardLeg(
-                    target: .place(.discard, rotation: 0, scale: pileScale, alpha: 1, glow: 0),
+                    target: .place(.discard, scale: pileScale, alpha: 1, glow: 0),
                     duration: 0, delay: start + Double(index) * Timing.reshuffleStagger),
                 CardLeg(
-                    target: .place(.draw, rotation: 0, scale: pileScale, alpha: 1, glow: 0),
+                    target: .place(.draw, scale: pileScale, alpha: 1, glow: 0),
                     duration: Timing.reshuffle, lift: 90, departs: .discard(-weight), arrives: .draw(weight)),
             ]
             back.waitUntil = waits
@@ -283,18 +284,18 @@ final class HandLayer {
         if backAgain || deck.discardPile.contains(uid) {
             discardPile.offset -= 1
             return CardLeg(
-                target: .place(.discard, rotation: 0, scale: pileScale, alpha: 1, glow: 0),
+                target: .place(.discard, scale: pileScale, alpha: 1, glow: 0),
                 duration: Timing.toPile, lift: 70, arrives: .discard(1))
         }
         if deck.drawPile.contains(uid) {
             drawPile.offset -= 1
             return CardLeg(
-                target: .place(.draw, rotation: 0, scale: pileScale, alpha: 1, glow: 0),
+                target: .place(.draw, scale: pileScale, alpha: 1, glow: 0),
                 duration: Timing.toPile, lift: 70, arrives: .draw(1))
         }
         if deck.running.contains(uid) {
             return CardLeg(
-                target: .place(.running, rotation: 0, scale: 0.2, alpha: 0, glow: 1), duration: Timing.toPile,
+                target: .place(.running, scale: 0.2, alpha: 0, glow: 1), duration: Timing.toPile,
                 lift: 40, ease: .in)
         }
         return CardLeg(target: .dissolve, duration: Timing.dissolve, ease: .out)
@@ -338,18 +339,18 @@ extension HandLayer {
         sprite.legFrom = nil
         let local = point - root.getGlobalPosition()
         let destination = sprite.legs.last ?? CardLeg(target: .dissolve, duration: Timing.dissolve)
-        let tilt: Float = local.x < sprite.pose.position.x ? -0.25 : 0.25
         var legs = [
             CardLeg(target: .grow(1.12, glow: 1), duration: windUp, delay: start, ease: .out),
             CardLeg(
-                target: .point(local, rotation: tilt, scale: drop ? pileScale : 0.25, alpha: 1, glow: 1),
+                target: .point(local, scale: drop ? pileScale : 0.4, alpha: 1, glow: 1),
                 duration: flight, ease: .in, arrives: drop ? destination.arrives : nil),
         ]
         if !drop {
+            // White-hot for the hit-stop, then it lingers on its target,
+            // cooling, while the hit plays out; then to its pile.
             legs.append(CardLeg(target: .grow(1, glow: 2), duration: hold))
-            var after = destination
-            after.delay = 0.05
-            legs.append(after)
+            legs.append(CardLeg(target: .grow(1.15, glow: 0.5), duration: Timing.linger, ease: .out))
+            legs.append(destination)
         }
         sprite.legs = legs
         return true
@@ -448,8 +449,6 @@ extension HandLayer {
         let before = sprite.pose.position
         var pose = sprite.pose
         pose.position = before + (mouse - before).times(follow)
-        let lean = max(-0.25, min(0.25, (pose.position.x - before.x) * 0.012))
-        pose.rotation += (lean - pose.rotation) * follow
         pose.scale += (1 - pose.scale) * follow
         let ready = mouse.y < playLine
         pose.glow += ((ready ? 0.6 : 0) - pose.glow) * follow
@@ -506,7 +505,7 @@ extension HandLayer {
         switch target {
         case .slot:
             return slotPose(for: sprite.uid)
-        case .place(let place, let rotation, let scale, let alpha, let glow):
+        case .place(let place, let scale, let alpha, let glow):
             let control: Control? =
                 switch place {
                 case .draw: anchors?.draw
@@ -517,9 +516,9 @@ extension HandLayer {
             let area = rect(of: control)
             var center = area.position + area.size.times(0.5)
             if place == .stage { center.y = min(center.y, handRect.position.y - cardSize.y * 0.75) }
-            return CardPose(position: center, rotation: rotation, scale: scale, alpha: alpha, glow: glow)
-        case .point(let point, let rotation, let scale, let alpha, let glow):
-            return CardPose(position: point, rotation: rotation, scale: scale, alpha: alpha, glow: glow)
+            return CardPose(position: center, scale: scale, alpha: alpha, glow: glow)
+        case .point(let point, let scale, let alpha, let glow):
+            return CardPose(position: point, scale: scale, alpha: alpha, glow: glow)
         case .grow(let factor, let glow):
             var pose = from
             pose.scale *= factor
@@ -535,8 +534,8 @@ extension HandLayer {
         }
     }
 
-    /// The card's place in the fan. The hand arcs and tilts a little; the
-    /// hovered card stands up straight, whole, and its neighbours make room.
+    /// The card's place in the hand: one straight row, every card upright
+    /// and level. The hovered card rises whole and its neighbours make room.
     private func slotPose(for uid: Int?) -> CardPose {
         let placed = hand.filter { uid in sprite(uid)?.isPlaced ?? false }
         let area = handRect
@@ -548,16 +547,15 @@ extension HandLayer {
         let height = cardSize.y * Fan.restScale
         let step = count > 1 ? min(width * 0.94, (area.size.x - width) / Float(count - 1)) : 0
         let offset = Float(index) - Float(count - 1) / 2
-        let tilt = min(Fan.maxTilt, count > 1 ? Fan.totalTilt / Float(count - 1) : 0)
         var position = Vector2(
             x: area.position.x + area.size.x / 2 + offset * step,
-            y: area.position.y + area.size.y - height / 2 + abs(offset) * abs(offset) * 2.5)
-        var pose = CardPose(position: position, rotation: offset * tilt, scale: Fan.restScale)
+            y: area.position.y + area.size.y - height / 2)
+        var pose = CardPose(position: position, scale: Fan.restScale)
         if let hovered, let hoveredIndex = placed.firstIndex(of: hovered) {
             if hovered == uid {
                 let tall = cardSize.y * Fan.hoverScale
                 position.y = area.position.y + area.size.y - tall / 2 - 2
-                pose = CardPose(position: position, rotation: 0, scale: Fan.hoverScale, glow: 0.2)
+                pose = CardPose(position: position, scale: Fan.hoverScale, glow: 0.2)
             } else {
                 let room = max(0, width * (Fan.hoverScale + 1) / 2 + 8 - step)
                 let distance = Float(index - hoveredIndex)
