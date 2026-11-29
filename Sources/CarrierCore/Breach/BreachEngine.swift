@@ -23,12 +23,16 @@ public struct BreachEngine: Sendable {
 
     /// Generates a server of role `roleID` and starts turn 1 with `deck`
     /// (the starter deck when nil). `owned` sets the owned neighbours
-    /// instead of the role's roll.
+    /// instead of the role's roll. `rig` draws the server's hardware
+    /// (`BreachRigGenerator`); it draws from its own seed, so no draw here
+    /// moves.
     public func start(
-        seed: UInt64, roleID: String, deck: [String]? = nil, owned: Int? = nil
+        seed: UInt64, roleID: String, deck: [String]? = nil, owned: Int? = nil,
+        rig: (BreachServer) -> BreachServerRig? = { _ in nil }
     ) -> (BreachState, [BreachEvent]) {
         var rng = Xoshiro256StarStar(seed: Seed.derive(seed, "breach"))
-        let server = generate(roleID: roleID, owned: owned, rng: &rng)
+        var server = generate(roleID: roleID, owned: owned, rng: &rng)
+        server.rig = rig(server)
         let known = server.tags.filter { !(content.tag($0)?.isHidden ?? false) }
         var cards = (deck ?? content.starterDeck).enumerated().map { CardInstance(uid: $0.offset, cardID: $0.element) }
         rng.shuffle(&cards)
@@ -324,6 +328,7 @@ public struct BreachEngine: Sendable {
     private func reached(from before: Int, _ state: inout BreachState, _ events: inout [BreachEvent]) {
         let now = depth(state)
         guard now > before, !state.isOver else { return }
+        learn(upTo: now, &state, &events)
         for prize in content.prizes where prize.depth > before && prize.depth <= now {
             events.append(.reachedDepth(prize.depth, prize: prize.name))
             if prize.banked && !state.banked.contains(prize.depth) {
@@ -338,6 +343,19 @@ public struct BreachEngine: Sendable {
             return
         }
         escalate(above: before, &state, &events)
+    }
+
+    /// Going deeper than ever before shows more of the server's hardware.
+    private func learn(upTo depth: Int, _ state: inout BreachState, _ events: inout [BreachEvent]) {
+        let before = state.deepest
+        guard depth > before else { return }
+        state.deepest = depth
+        let learned = serverSpecs(state).filter { spec in
+            guard let kind = spec.kind else { return false }
+            let shows = content.serverRig.depth(of: kind)
+            return shows > before && shows <= depth && spec.line.value != nil
+        }
+        if !learned.isEmpty { events.append(.specsLearned(learned.map(\.line.text))) }
     }
 
     /// A new depth wakes harsher moves: the sysop switches its plan to one

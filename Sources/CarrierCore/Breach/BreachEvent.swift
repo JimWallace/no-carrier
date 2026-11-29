@@ -10,6 +10,8 @@ public enum BreachEvent: Codable, Sendable, Equatable {
     case fizzled(card: String, because: String, alarm: Int)
     /// Hidden properties found out.
     case revealed([String])
+    /// Specs of the server's hardware the player has just learned.
+    case specsLearned([String])
     case dropped(card: String)
     /// The chain reached a new depth; jacking out now is worth this prize.
     case reachedDepth(Int, prize: String)
@@ -61,6 +63,7 @@ public enum BreachEvent: Codable, Sendable, Equatable {
         case .installed(let card): "\(card) RUNNING"
         case .daemonFired(let card, let gained):
             "\(card): " + (gained.isEmpty ? "ACCESS GONE, UNLOADED" : gained.joined(separator: ", "))
+        case .specsLearned(let lines): "LEARNED: " + lines.joined(separator: ", ")
         case .pivoted: "PIVOT: HALF NOISE THIS TURN"
         case .aftermath(let lines): lines.joined(separator: ". ")
         case .ended(.rooted, let prize): "ROOT ACCESS. " + (prize ?? "")

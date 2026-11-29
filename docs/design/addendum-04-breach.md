@@ -189,7 +189,42 @@ who plans a combo or a daemon should do better, which is the point.
 - **The network.** Owned neighbours as a number stand in for a map;
   whether the map comes back is a later talk.
 
-## 12. Where it lives
+## 12. The two rigs
+
+The maintainer's answers, 2026-11-29. The player's rig is top left, the
+server's top right.
+
+- **The player's rig is the relic bar.** It is one rig, the same for every
+  mode: each part shows the number it stands for (`breach.json`, `rig`),
+  and its expansion slots hold relics. A part changes a number; a relic
+  changes a rule.
+
+  | Slot | Starting part | Shows |
+  |---|---|---|
+  | CPU | M486DX2/66 | energy |
+  | RAM | 8 MB | daemon slots |
+  | CACHE | 64K | hand size |
+  | MODEM | 2400 BAUD | nothing: loudness belongs to programs |
+  | DISK | 40 MB | drop cost |
+  | 2 expansion slots | empty | relics |
+
+- **Loudness is a side effect of programs** (BRUTE FORCE is loud,
+  TELNET is quiet), not of a rig part. How it scales is a tuning question
+  for later.
+- **The server's hardware explains; it changes no rule yet.** Its org,
+  host, CPU, RAM and line are drawn from the shared tables (`orgs.json`,
+  `os_families.json`) and the role's lists (`serverRig`), from their own
+  child seed, so no draw of the breach moves. Each panel line ends with
+  what it does to this breach: `TOKEN FORGE`, `PASSWORD 6 OR 18`,
+  `NO TRUST`.
+- **The server reveals itself as the player goes deeper.** HOST and LINE
+  show from the start (the dial-up), CPU at a foothold, RAM at LOGIN, the
+  org at a shell (`serverRig.reveal`). What was learned stays learned when
+  access is lost. The hidden policy and kernel stay `??` until revealed,
+  as before. In Godot each new line types itself out behind a console
+  cursor.
+
+## 13. Where it lives
 
 Its own engine (`CarrierCore/Breach`), content (`breach.json`), bot and sim
 (`CarrierSim`), terminal command and Godot screens. The fight, the

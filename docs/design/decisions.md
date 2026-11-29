@@ -978,3 +978,23 @@ owned neighbours (addendum 04, §5 and §6).
   the password at once.
 - **Jacking out keeps a banked prize** even after the access is lost.
 
+## The two rigs (2026-11-29, the maintainer's answers)
+
+Addendum 04, §12.
+
+- **One rig, and it is the player's relic bar.** The breach shows it from
+  `breach.json` (`rig`). When the fight and the breach merge, they read the
+  same rig; the fight's `tuning.json` rig waits for that.
+- **A rig part shows a number the rules already use.** The starting rig
+  gives today's numbers, so nothing plays differently.
+- **Loudness stays on programs.** The modem shows no number.
+- **A server's hardware explains and changes no rule yet** (the
+  maintainer: "explain for now"). Making it change a rule would be a
+  flagged mechanic.
+- **The server reveals itself with depth** (`serverRig.reveal`), and stays
+  revealed when access is lost (`BreachState.deepest`). The engine sends
+  `specsLearned` so a frontend can show the new lines.
+- **The server's hardware draws from `Seed.derive(seed, "rig")`,** passed in
+  by the frontend (`BreachRigGenerator` in `CarrierGen`), because
+  `CarrierCore` cannot read the org and OS tables of the contract content.
+

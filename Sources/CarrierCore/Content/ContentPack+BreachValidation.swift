@@ -80,6 +80,54 @@ extension ContentPack {
         if !breach.sysop.intents.contains(where: { $0.minDepth == 0 }) {
             errors.append(.invalidValue(field: "breach.sysop", reason: "needs a move with minDepth 0"))
         }
+        return errors + validateRigs(breach)
+    }
+
+    /// The rig panels: relic slots not negative, every role drawing its
+    /// hardware from orgs, OS families and lines that exist, and every
+    /// reveal at a depth of the chain.
+    private func validateRigs(_ breach: BreachContent) -> [ContentError] {
+        var errors: [ContentError] = []
+        let slots = breach.rig.parts.map(\.slot)
+        if breach.rig.relicSlots < 0 || slots.isEmpty || Set(slots).count != slots.count {
+            errors.append(.invalidValue(field: "breach.rig", reason: "needs parts in distinct slots, relicSlots >= 0"))
+        }
+        for part in breach.rig.parts {
+            if part.slot == "CPU" && !hardware.cpus.contains(where: { $0.name == part.name }) {
+                errors.append(.unknownCPU(name: part.name, referencedBy: "breach.rig"))
+            }
+            if part.slot == "MODEM" && !hardware.modems.contains(where: { $0.name == part.name }) {
+                errors.append(.unknownModem(name: part.name, referencedBy: "breach.rig"))
+            }
+        }
+        let rigRoles = breach.serverRig.roles.map(\.role)
+        if Set(rigRoles).count != rigRoles.count {
+            errors.append(.invalidValue(field: "breach.serverRig", reason: "one entry per role"))
+        }
+        for role in breach.roles {
+            let field = "breach.serverRig.\(role.id)"
+            guard let tables = breach.serverRig.role(role.id) else {
+                errors.append(.invalidValue(field: field, reason: "every role needs its hardware"))
+                continue
+            }
+            if tables.orgs.isEmpty || tables.ramMB.isEmpty || tables.lines.isEmpty
+                || tables.ramMB.contains(where: { $0 < 1 })
+            {
+                errors.append(.invalidValue(field: field, reason: "needs orgs, ramMB above 0 and lines"))
+            }
+            for org in tables.orgs where !orgs.contains(where: { $0.id == org }) {
+                errors.append(.invalidValue(field: field, reason: "no org \"\(org)\" in orgs.json"))
+            }
+            for line in tables.lines where !hardware.modems.contains(where: { $0.name == line }) {
+                errors.append(.unknownModem(name: line, referencedBy: field))
+            }
+            for os in role.osFamilies where !osFamilies.contains(where: { $0.id == os && !$0.cpus.isEmpty }) {
+                errors.append(.unknownOSFamily(id: os, referencedBy: field))
+            }
+        }
+        for reveal in breach.serverRig.reveal where !(0...breach.maxDepth).contains(reveal.depth) {
+            errors.append(.invalidValue(field: "breach.serverRig.reveal", reason: "a depth of the chain"))
+        }
         return errors
     }
 }
