@@ -29,8 +29,13 @@ extension BreachEngine {
                 name: name, ruleID: index < rules.count ? rules[index] : nil, revealed: false, programs: [], ice: [],
                 trapped: false)
         }
+        var pool = sysopRig?.traitPool ?? []
+        rng.shuffle(&pool)
         var state = BreachState(seed: seed, server: server, known: known, drawPile: cards, password: 0, rng: rng)
-        state.board = BreachBoard(regions: regions, sysopDeck: sysopDeck, sysopHand: [], sysopEnergy: 0, sysopNext: [])
+        var board = BreachBoard(regions: regions, sysopDeck: sysopDeck, sysopHand: [], sysopEnergy: 0, sysopNext: [])
+        board.traits = Array(pool.prefix(sysopRig?.traits ?? 0))
+        board.scouted = regions.map { _ in false }
+        state.board = board
         let roleName = content.role(roleID)?.name ?? roleID.uppercased()
         var events: [BreachEvent] = [.started(server: server.name, role: roleName)]
         sysopDraw(sysopRig?.openingHand ?? 0, &state)
@@ -204,6 +209,10 @@ extension BreachEngine {
             .programRun(uid: unit.uid, card: card.name, region: name, power: unitPower(unit, in: region, state: state)))
         let times = rule?.op == .double ? 2 : 1
         for _ in 0..<times { onPlay(card, region: region, &state, &events) }
+        if card.loud > 0, let ids = activeTrait(.ids, in: state) {
+            addTraitICE(ids, region: region, &state, &events)
+        }
+        scout(&state, &events)
         checkAlarm(&state, &events)
     }
 
@@ -224,6 +233,12 @@ extension BreachEngine {
             board.regions[region].programs.append(
                 BreachUnit(uid: taken.uid, cardID: taken.cardID, power: taken.power, hidden: false, stolen: true))
             events.append(.iceStolen(uid: taken.uid, name: sysopName(taken), region: name))
+        case .fingerprint:
+            reveal(traits: 1, how: "FINGERPRINT", &state, &events)
+            return
+        case .sniff:
+            learn(BreachIntel.Spec.allCases, &state, &events)
+            return
         default:
             return
         }
@@ -232,7 +247,8 @@ extension BreachEngine {
 
     /// A card on the board by name, whichever side it came from.
     public func sysopName(_ unit: BreachUnit) -> String {
-        content.regions?.sysopCard(unit.cardID)?.name ?? content.card(unit.cardID)?.name ?? unit.cardID.uppercased()
+        content.regions?.sysopCard(unit.cardID)?.name ?? content.regions?.trait(unit.cardID)?.name
+            ?? content.card(unit.cardID)?.name ?? unit.cardID.uppercased()
     }
 
     // MARK: - Turns
@@ -252,12 +268,15 @@ extension BreachEngine {
             }
         }
         state.board = board
+        backupTapes(&state, &events)
         for play in board.sysopNext {
             sysopPlay(play, &state, &events)
             checkAlarm(&state, &events)
             if state.isOver { return }
         }
         state.board?.sysopNext = []
+        autoPatch(&state, &events)
+        scout(&state, &events)
         if state.turn >= (content.regions?.window ?? 0) {
             closeWindow(&state, &events)
         } else {
@@ -335,7 +354,15 @@ extension BreachEngine {
         let rig = contest.sysopRig(state.server.roleID)
         if state.turn > 1 { sysopDraw(rig?.drawPerTurn ?? 0, &state) }
         state.board?.sysopEnergy = min((rig?.startEnergy ?? 0) + state.turn - 1, rig?.maxEnergy ?? 0)
-        let plan = sysopPlan(state)
+        if let admin = activeTrait(.secondAdmin, in: state), admin.turn == state.turn {
+            state.board?.sysopEnergy += admin.amount ?? 0
+            fire(admin, &state, &events)
+        }
+        var plan = sysopPlan(state)
+        if state.turn == 1, let lazy = activeTrait(.lazyAdmin, in: state) {
+            plan = []
+            fire(lazy, &state, &events)
+        }
         state.board?.sysopNext = plan
         events.append(.sysopWillPlay(plan.map { describe($0, in: state) }))
     }
@@ -362,11 +389,5 @@ extension BreachEngine {
         state.outcome = held.count >= needed ? .rooted : .traced
         events.append(.ended(state.outcome ?? .traced, prize: prize(of: state)?.name))
         finish(&state, &events)
-    }
-}
-
-extension Array {
-    subscript(safe index: Int) -> Element? {
-        indices.contains(index) ? self[index] : nil
     }
 }

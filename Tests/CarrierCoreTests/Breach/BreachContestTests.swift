@@ -25,7 +25,14 @@ import Testing
             state.board?.regions[index].revealed = false
         }
         state.board?.sysopNext = []
+        state.board?.traits = []
         return (engine, state)
+    }
+
+    func withTrait(_ id: String, _ state: BreachState) -> BreachState {
+        var next = state
+        next.board?.traits = [id]
+        return next
     }
 
     func withRule(_ id: String, at region: Int, _ state: BreachState) -> BreachState {
@@ -174,6 +181,102 @@ import Testing
         one.turn = contest.window
         one.board?.sysopNext = []
         #expect(engine.apply(.endTurn, to: one).0.outcome == .traced)
+    }
+
+    @Test func theSysopRigStartsHidden() throws {
+        let engine = BreachEngine(content: content)
+        let state = engine.start(seed: 3, roleID: "corporate", regions: true).0
+        let board = try #require(state.board)
+        #expect(board.traits.count == contest.sysopRig("corporate")?.traits)
+        // Only LAZY ADMIN shows on turn 1: it fires by sleeping.
+        #expect(board.knownTraits.allSatisfy { $0 == "lazy-admin" })
+        #expect(engine.sysopSpecs(state).first { $0.label == "HAND" }?.value == "??")
+        let hidden = engine.sysopTraitLines(state).filter { $0.text == nil }.count
+        #expect(hidden == board.traits.count - board.knownTraits.count)
+    }
+
+    @Test func holdingARegionGivesItsIntel() throws {
+        let (engine, state) = start(["r-exploit"])
+        let traced = withTrait("auto-patch", state)
+        let (after, events) = engine.apply(.playInto(handIndex: 0, region: 1), to: traced)
+        #expect(after.board?.knownSpecs.contains(.hand) == true)
+        #expect(after.board?.knownTraits == ["auto-patch"])
+        #expect(events.contains { if case .traitFound(_, _, "FROM ACCOUNTS") = $0 { true } else { false } })
+    }
+
+    @Test func fingerprintRevealsATrait() {
+        let (engine, state) = start(["r-fingerprint"])
+        let after = engine.apply(.playInto(handIndex: 0, region: 0), to: withTrait("ids", state)).0
+        #expect(after.board?.knownTraits == ["ids"])
+    }
+
+    @Test func snifferRevealsTheRig() {
+        let (engine, state) = start(["r-sniffer"])
+        let after = engine.apply(.playInto(handIndex: 0, region: 0), to: state).0
+        #expect(after.board?.knownSpecs.count == 3)
+    }
+
+    @Test func idsRaisesICEWhereALoudCardLands() {
+        let (engine, state) = start(["r-brute", "r-tunnel"])
+        let watched = withTrait("ids", state)
+        let loud = engine.apply(.playInto(handIndex: 0, region: 0), to: watched)
+        #expect(engine.power(of: 0, player: false, in: loud.0) == 1)
+        #expect(loud.1.contains { if case .traitFound("IDS", _, "IT FIRED") = $0 { true } else { false } })
+        let quiet = engine.apply(.playInto(handIndex: 1, region: 1), to: watched).0
+        #expect(engine.power(of: 1, player: false, in: quiet) == 0)
+    }
+
+    @Test func backupTapesGuardTheFirstRegionHeldOnce() {
+        let (engine, state) = start(["r-exploit"])
+        let held = withTrait("backup-tapes", state).placing("r-exploit", 0, engine)
+        let after = engine.apply(.endTurn, to: held).0
+        #expect(engine.power(of: 0, player: false, in: after) == 4)
+        #expect(after.board?.backupUsed == true)
+    }
+
+    @Test func autoPatchDeletesTheWeakestInItsRegion() {
+        let (engine, state) = start(["r-tunnel"])
+        var patched = withTrait("auto-patch", state).placing("r-tunnel", 2, engine)
+        patched.turn = 2
+        let after = engine.apply(.endTurn, to: patched).0
+        #expect(after.board?.regions[2].programs.isEmpty == true)
+    }
+
+    @Test func aLazyAdminSleepsThroughTurnOne() throws {
+        let engine = BreachEngine(content: content)
+        for seed in 1...200 as ClosedRange<UInt64> {
+            let state = engine.start(seed: seed, roleID: "kiosk", regions: true).0
+            guard state.board?.traits.contains("lazy-admin") == true else { continue }
+            #expect(state.board?.sysopNext.isEmpty == true)
+            #expect(state.board?.knownTraits.contains("lazy-admin") == true)
+            return
+        }
+        #expect(Bool(false), "no kiosk in 200 seeds drew LAZY ADMIN")
+    }
+
+    @Test func aSecondAdminAddsEnergyOnItsTurn() {
+        let (engine, state) = start(["r-tunnel"])
+        var late = withTrait("second-admin", state)
+        late.turn = 3
+        let after = engine.apply(.endTurn, to: late).0
+        let rig = contest.sysopRig("corporate")
+        let base = min((rig?.startEnergy ?? 0) + 3, rig?.maxEnergy ?? 0)
+        #expect(after.board?.sysopEnergy == base + 2)
+    }
+
+    @Test func theSameSeedDrawsTheSameTraits() {
+        let engine = BreachEngine(content: content)
+        let first = engine.start(seed: 21, roleID: "root", regions: true).0
+        let second = engine.start(seed: 21, roleID: "root", regions: true).0
+        #expect(first.board?.traits == second.board?.traits)
+        #expect(first.board?.traits.count == contest.sysopRig("root")?.traits)
+    }
+
+    @Test func aTraitMissingItsNumbersDoesNotValidate() throws {
+        var broken = content
+        broken.regions?.sysopTraits[0].amount = nil
+        let pack = try BundledContent.load()
+        #expect(!pack.validateBreachContest(broken).isEmpty)
     }
 
     @Test func theSameSeedGivesTheSameFight() {

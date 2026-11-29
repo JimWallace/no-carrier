@@ -297,6 +297,8 @@
     {"id": "r-worm", "name": "WORM", "cost": 1, "loud": 1, "net": "flood", "power": 1, "ability": {"op": "grow", "amount": 1}},
     {"id": "r-ghost", "name": "GHOST", "cost": 3, "loud": 0, "net": "pivot", "power": 4, "ability": {"op": "hidden"}},
     {"id": "r-zero-day", "name": "ZERO DAY", "cost": 5, "loud": 0, "net": "inject", "power": 2, "ability": {"op": "perCard", "amount": 2}},
+    {"id": "r-fingerprint", "name": "FINGERPRINT", "cost": 1, "loud": 0, "net": "scan", "power": 0, "ability": {"op": "fingerprint"}},
+    {"id": "r-sniffer", "name": "SNIFFER", "cost": 1, "loud": 0, "net": "sniff", "power": 1, "ability": {"op": "sniff"}},
     {
       "id": "nmap",
       "name": "NMAP",
@@ -750,9 +752,11 @@
       "r-phish",
       "r-exploit",
       "r-ghost",
-      "r-rootkit"
+      "r-fingerprint"
     ],
     "pool": [
+      "r-fingerprint",
+      "r-sniffer",
       "r-zero-day",
       "r-exploit",
       "r-kill",
@@ -860,6 +864,12 @@
           "trace",
           "kill-session",
           "rotate"
+        ],
+        "traits": 1,
+        "traitPool": [
+          "lazy-admin",
+          "ids",
+          "backup-tapes"
         ]
       },
       {
@@ -880,6 +890,14 @@
           "rotate",
           "honeypot",
           "trace"
+        ],
+        "traits": 2,
+        "traitPool": [
+          "ids",
+          "backup-tapes",
+          "auto-patch",
+          "second-admin",
+          "lazy-admin"
         ]
       },
       {
@@ -902,7 +920,70 @@
           "honeypot",
           "trace",
           "trace"
+        ],
+        "traits": 3,
+        "traitPool": [
+          "ids",
+          "backup-tapes",
+          "auto-patch",
+          "second-admin"
         ]
+      }
+    ],
+    "sysopTraits": [
+      {
+        "id": "ids",
+        "name": "IDS",
+        "op": "ids",
+        "amount": 1
+      },
+      {
+        "id": "backup-tapes",
+        "name": "BACKUP TAPES",
+        "op": "backupTapes",
+        "amount": 4
+      },
+      {
+        "id": "auto-patch",
+        "name": "AUTO-PATCH",
+        "op": "autoPatch",
+        "amount": 2,
+        "region": "SYSTEM"
+      },
+      {
+        "id": "second-admin",
+        "name": "SECOND ADMIN",
+        "op": "secondAdmin",
+        "amount": 2,
+        "turn": 4
+      },
+      {
+        "id": "lazy-admin",
+        "name": "LAZY ADMIN",
+        "op": "lazyAdmin"
+      }
+    ],
+    "intel": [
+      {
+        "region": "NETWORK",
+        "reveals": [
+          "deck"
+        ],
+        "traits": 0
+      },
+      {
+        "region": "ACCOUNTS",
+        "reveals": [
+          "hand"
+        ],
+        "traits": 1
+      },
+      {
+        "region": "SYSTEM",
+        "reveals": [
+          "energy"
+        ],
+        "traits": 1
       }
     ]
   }

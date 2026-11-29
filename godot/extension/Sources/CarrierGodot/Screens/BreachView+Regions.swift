@@ -218,14 +218,30 @@ extension BreachView {
             row.addChild(node: Phosphor.label(spec.effect, color: Phosphor.amber, size: 13))
             rig.addChild(node: row)
         }
-        let backs = Phosphor.hbox(separation: 4)
-        for _ in 0..<(state.board?.sysopHand.count ?? 0) {
-            let back = ColorRect()
-            back.color = Phosphor.amber
-            back.customMinimumSize = Vector2(x: 22, y: 30)
-            backs.addChild(node: back)
+        if state.board?.knownSpecs.contains(.hand) == true {
+            let backs = Phosphor.hbox(separation: 4)
+            for _ in 0..<(state.board?.sysopHand.count ?? 0) {
+                let back = ColorRect()
+                back.color = Phosphor.amber
+                back.customMinimumSize = Vector2(x: 22, y: 30)
+                backs.addChild(node: back)
+            }
+            rig.addChild(node: backs)
         }
-        rig.addChild(node: backs)
+        let traits = play.engine.sysopTraitLines(state)
+        if !traits.isEmpty {
+            rig.addChild(node: Phosphor.label("TRAITS", color: Phosphor.amber, size: 15))
+            for trait in traits {
+                if let text = trait.text {
+                    let line = Phosphor.label("\(trait.name)\n  \(text)", color: Phosphor.amber, size: 13)
+                    line.autowrapMode = .wordSmart
+                    rig.addChild(node: line)
+                } else {
+                    rig.addChild(
+                        node: Phosphor.label("?? HIDDEN. HOLD REGIONS OR FINGERPRINT", color: Phosphor.dim, size: 12))
+                }
+            }
+        }
         rig.addChild(node: Phosphor.label("NEXT MOVES", color: Phosphor.amber, size: 15))
         let next = state.board?.sysopNext ?? []
         if next.isEmpty { rig.addChild(node: Phosphor.label("NOTHING", color: Phosphor.dim, size: 13)) }

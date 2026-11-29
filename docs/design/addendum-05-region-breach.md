@@ -68,7 +68,36 @@ It plays where it hurts: KILL SESSION at your strongest seen program, ICE
 where you lead by little, ROTATE where you have the most programs, a
 HONEYPOT where you are behind but close. It cannot see HIDDEN programs.
 
-## 4. Region rules
+## 4. The sysop's hidden rig
+
+The maintainer, 2026-11-29: the server reveals itself as you get in, so
+the sysop's rig should too, with something to discover that changes the
+later turns. Its next moves stay fully visible; the mystery is its rig.
+
+- **Its numbers start as `??`**: energy, hand (and its card backs), deck.
+- **Its traits start hidden.** Each sysop rig hides some (`traits`, drawn
+  from `traitPool`): one on a kiosk, two on a corporate host, three on a
+  sysop root. The panel shows how many are hidden.
+
+| Trait | Does |
+|---|---|
+| IDS | each LOUD card you play raises ICE +1 where it lands |
+| BACKUP TAPES | once: the first region you hold gets ICE +4 |
+| AUTO-PATCH | every 2nd turn, your weakest program in SYSTEM dies |
+| SECOND ADMIN | on turn 4 it has 2 more energy |
+| LAZY ADMIN | it sleeps through turn 1 (a weakness, kiosk only) |
+
+**Three ways to find them out:**
+
+- **A trait shows when it first fires,** with a banner: the surprise.
+- **Holding a region is intel** (`intel`), once per region: NETWORK shows
+  its deck; ACCOUNTS its hand and one trait; SYSTEM its energy and one
+  trait.
+- **Recon cards:** FINGERPRINT (ON PLAY: reveal one trait) and SNIFFER
+  (ON PLAY: reveal its rig). FINGERPRINT is in the starter deck; both are
+  picks.
+
+## 5. Region rules
 
 Each region has one rule, dealt from a pool per server and revealed one a
 turn (NETWORK on turn 1, ACCOUNTS on 2, SYSTEM on 3). A rule applies only
@@ -85,7 +114,7 @@ picked up shows its result in each region (`PWR 5 (OPEN PORT +2)`, or
 | AIR GAP | only quiet cards here |
 | BASTION HOST | sysop ICE here +2 |
 
-## 5. The screen
+## 6. The screen
 
 - **Middle:** the turn boxes and the goal, then the three regions. Each
   shows its rule, the sysop's ICE and total, the sysop's next move there,
@@ -101,13 +130,16 @@ picked up shows its result in each region (`PWR 5 (OPEN PORT +2)`, or
   slams into its region, deleted cards flash red, steals flash bright,
   and each sysop card is called out as it lands.
 
-## 6. First numbers
+## 7. First numbers
 
 A planner that keeps its two best regions ahead, with the starter deck:
-a corporate host rooted 111 of 200 seeds. Untuned.
+a corporate host rooted 111 of 200 seeds. With the hidden traits: 82 of
+300. Untuned.
 
-## 7. Open
+## 8. Open
 
+- Intel is cheap on turn 1: an empty region falls to one card and gives
+  its intel at once. Intel could wait for the end of the turn.
 - The sysop's plan is fixed when it is shown. If you change the board, a
   shown move can land on less than it aimed at (a KILL SESSION on an empty
   region does nothing). That is the telegraph's promise; say whether it

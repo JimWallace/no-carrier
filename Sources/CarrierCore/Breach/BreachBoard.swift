@@ -8,6 +8,17 @@ public struct BreachBoard: Codable, Sendable, Equatable {
     /// What the sysop will play at the end of this turn, in order. Shown to
     /// the player.
     public internal(set) var sysopNext: [BreachSysopPlay]
+    /// The sysop's traits, in the order drawn, and those the player knows.
+    public internal(set) var traits: [String] = []
+    public internal(set) var knownTraits: [String] = []
+    /// The sysop's rig numbers the player knows.
+    public internal(set) var knownSpecs: [BreachIntel.Spec] = []
+    /// Regions whose intel has been read.
+    public internal(set) var scouted: [Bool] = []
+    /// BACKUP TAPES has been used.
+    public internal(set) var backupUsed = false
+    /// Uids for cards a trait makes, apart from both decks.
+    public internal(set) var nextUID = 2000
 }
 
 public struct BreachRegionState: Codable, Sendable, Equatable {

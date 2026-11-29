@@ -172,6 +172,16 @@ final class BreachTimeline {
         case .grew(let uid, _, _, let power):
             if let chip = unit(uid) { pop("GROWS TO \(power)", on: chip, Phosphor.bright, size: 24) }
             time += 0.3
+        case .traitFound(let name, let text, let how):
+            CrackAnimator.flashTile(refs.sysopRig, color: Phosphor.amber, at: time)
+            CrackAnimator.shake(stage, amplitude: 6, at: time, duration: 0.2)
+            banner("SYSOP TRAIT FOUND\n\(name)\n\(text)\n(\(how))", Phosphor.amber, size: 40, hold: 0.9)
+        case .traitFired(let name):
+            pop(name, on: refs.sysopRig, Phosphor.amber, size: 26)
+            time += 0.3
+        case .rigLearned(let lines):
+            CrackAnimator.blink(refs.sysopRig, at: time, times: 2)
+            banner("SYSOP RIG\n" + lines.joined(separator: "\n"), Phosphor.amber, size: 34, hold: 0.5)
         case .windowClosed(let held, let needed):
             CrackAnimator.blink(refs.window, at: time, times: 3)
             banner(

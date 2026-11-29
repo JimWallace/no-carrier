@@ -23,10 +23,16 @@ public struct BreachContest: Codable, Sendable, Equatable {
     public var sysopCards: [BreachSysopCard]
     /// The sysop's rig for each server role: its energy, draw and deck.
     public var sysopRigs: [BreachSysopRig]
+    /// What a sysop's rig can hide: traits that bend a rule in its favour
+    /// (or, now and then, against it).
+    public var sysopTraits: [BreachSysopTrait]
+    /// What holding each region tells you about the sysop's rig.
+    public var intel: [BreachIntel]
 
     public func rule(_ id: String) -> BreachRegionRule? { rules.first { $0.id == id } }
     public func sysopCard(_ id: String) -> BreachSysopCard? { sysopCards.first { $0.id == id } }
     public func sysopRig(_ role: String) -> BreachSysopRig? { sysopRigs.first { $0.role == role } }
+    public func trait(_ id: String) -> BreachSysopTrait? { sysopTraits.first { $0.id == id } }
 }
 
 /// A region's rule. It applies once the region is revealed.
@@ -83,6 +89,10 @@ public struct BreachAbility: Codable, Sendable, Equatable {
         case hidden
         /// FINISHER: +`amount` power for every other card here, either side.
         case perCard
+        /// ON PLAY: one of the sysop's hidden traits is revealed.
+        case fingerprint
+        /// ON PLAY: the sysop's rig numbers are revealed.
+        case sniff
     }
 
     public var op: Operation
@@ -96,6 +106,7 @@ public struct BreachAbility: Codable, Sendable, Equatable {
         case .grow: "EACH TURN"
         case .hidden: "HIDDEN"
         case .perCard: "FINISHER"
+        case .fingerprint, .sniff: "ON PLAY"
         }
     }
 
@@ -110,6 +121,8 @@ public struct BreachAbility: Codable, Sendable, Equatable {
         case .grow: return "+\(value) PWR."
         case .hidden: return "THE SYSOP CANNOT SEE IT."
         case .perCard: return "+\(value) PWR PER OTHER CARD HERE."
+        case .fingerprint: return "REVEAL ONE SYSOP TRAIT."
+        case .sniff: return "REVEAL THE SYSOP'S RIG."
         }
     }
 }
@@ -160,4 +173,58 @@ public struct BreachSysopRig: Codable, Sendable, Equatable {
     public var openingHand: Int
     public var drawPerTurn: Int
     public var deck: [String]
+    /// How many traits it hides, drawn from `traitPool`.
+    public var traits: Int
+    public var traitPool: [String]
+}
+
+/// A hidden quirk of the sysop's rig. It shows when it first fires, when
+/// intel finds it, or when FINGERPRINT does.
+public struct BreachSysopTrait: Codable, Sendable, Equatable {
+    public enum Operation: String, Codable, Sendable {
+        /// Each LOUD card you play adds ICE with `amount` power in its region.
+        case ids
+        /// Once: the first region you hold at the end of a turn gets ICE
+        /// with `amount` power, before the sysop plays.
+        case backupTapes
+        /// Every `amount`th turn: your weakest program in `region` is deleted.
+        case autoPatch
+        /// On turn `turn` the sysop has `amount` more energy.
+        case secondAdmin
+        /// The sysop plays nothing on turn 1. A weakness.
+        case lazyAdmin
+    }
+
+    public var id: String
+    public var name: String
+    public var op: Operation
+    public var amount: Int?
+    public var turn: Int?
+    public var region: String?
+
+    /// What it does, as its panel reads once found.
+    public var text: String {
+        let value = amount ?? 0
+        switch op {
+        case .ids: return "YOUR LOUD CARDS RAISE ICE +\(value) WHERE THEY LAND"
+        case .backupTapes: return "THE FIRST REGION YOU HOLD GETS ICE +\(value)"
+        case .autoPatch: return "EVERY \(value) TURNS, YOUR WEAKEST IN \(region ?? "?") DIES"
+        case .secondAdmin: return "TURN \(turn ?? 0): IT HAS +\(value) ENERGY"
+        case .lazyAdmin: return "IT SLEEPS THROUGH TURN 1"
+        }
+    }
+}
+
+/// What holding a region tells you about the sysop's rig.
+public struct BreachIntel: Codable, Sendable, Equatable {
+    public enum Spec: String, Codable, Sendable, CaseIterable {
+        case energy
+        case hand
+        case deck
+    }
+
+    public var region: String
+    public var reveals: [Spec]
+    /// Hidden traits it reveals, in the order they were drawn.
+    public var traits: Int
 }

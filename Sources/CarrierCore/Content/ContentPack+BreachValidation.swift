@@ -172,6 +172,22 @@ extension ContentPack {
                 errors.append(.invalidValue(field: field, reason: "sysop rig \(rig.role): energy must ramp up"))
             }
         }
+        errors += duplicates(contest.sysopTraits.map(\.id), kind: "sysop trait")
+        for rig in contest.sysopRigs {
+            for id in rig.traitPool where contest.trait(id) == nil {
+                errors.append(.invalidValue(field: field, reason: "sysop trait \"\(id)\" does not exist"))
+            }
+            if rig.traits < 0 || rig.traits > rig.traitPool.count {
+                errors.append(.invalidValue(field: field, reason: "sysop rig \(rig.role): more traits than its pool"))
+            }
+        }
+        errors += validateSysopTraits(contest, breach: breach)
+        for intel in contest.intel where intel.traits < 0 {
+            errors.append(.invalidValue(field: field, reason: "intel for \(intel.region) reveals fewer than 0 traits"))
+        }
+        for intel in contest.intel where !contest.regions.contains(intel.region) {
+            errors.append(.invalidValue(field: field, reason: "intel for unknown region \(intel.region)"))
+        }
         for role in breach.roles where contest.sysopRig(role.id) == nil {
             errors.append(.invalidValue(field: field, reason: "no sysop rig for role \"\(role.id)\""))
         }
@@ -189,6 +205,33 @@ extension ContentPack {
             errors.append(.invalidValue(field: field, reason: "the window, hand and energy numbers must be playable"))
         }
         if contest.pool.isEmpty { errors.append(.emptyList(field: "breach.regions.pool")) }
+        return errors
+    }
+
+    /// Each trait has what its rule needs, appears once per pool, and has
+    /// an id no card uses.
+    func validateSysopTraits(_ contest: BreachContest, breach: BreachContent) -> [ContentError] {
+        var errors: [ContentError] = []
+        let field = "breach.regions"
+        for rig in contest.sysopRigs where Set(rig.traitPool).count != rig.traitPool.count {
+            errors.append(.invalidValue(field: field, reason: "sysop rig \(rig.role): a trait twice in its pool"))
+        }
+        for trait in contest.sysopTraits {
+            let amount = trait.amount ?? 0
+            let complete: Bool
+            switch trait.op {
+            case .ids, .backupTapes: complete = amount > 0
+            case .autoPatch: complete = amount > 0 && trait.region.map(contest.regions.contains) == true
+            case .secondAdmin: complete = amount > 0 && (trait.turn ?? 0) > 0
+            case .lazyAdmin: complete = true
+            }
+            if !complete {
+                errors.append(.invalidValue(field: field, reason: "trait \(trait.id) is missing what its rule needs"))
+            }
+            if contest.sysopCard(trait.id) != nil || breach.card(trait.id) != nil {
+                errors.append(.invalidValue(field: field, reason: "trait \(trait.id) shares an id with a card"))
+            }
+        }
         return errors
     }
 }

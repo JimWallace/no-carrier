@@ -51,6 +51,12 @@ public enum BreachEvent: Codable, Sendable, Equatable {
     case weakened(region: String, amount: Int)
     case trapSet(region: String)
     case grew(uid: Int, name: String, region: String, power: Int)
+    /// A sysop trait was found: by firing, by intel or by FINGERPRINT.
+    case traitFound(name: String, text: String, how: String)
+    /// A known trait fired again.
+    case traitFired(name: String)
+    /// The sysop's rig numbers just learned, as its panel shows them.
+    case rigLearned([String])
     /// The connection window closed with these regions held.
     case windowClosed(held: [String], needed: Int)
     /// What how you got in left behind.
@@ -100,6 +106,9 @@ public enum BreachEvent: Codable, Sendable, Equatable {
         case .weakened(let region, let amount): "YOUR PROGRAMS IN \(region) -\(amount)"
         case .trapSet(let region): "HONEYPOT SET IN \(region)"
         case .grew(_, let name, let region, let power): "\(name) IN \(region) GROWS TO \(power)"
+        case .traitFound(let name, let text, let how): "SYSOP TRAIT FOUND (\(how)): \(name). \(text)"
+        case .traitFired(let name): "SYSOP TRAIT: \(name)"
+        case .rigLearned(let lines): "SYSOP RIG: " + lines.joined(separator: ", ")
         case .windowClosed(let held, let needed):
             "WINDOW CLOSED. HELD \(held.count), NEEDED \(needed): "
                 + (held.isEmpty ? "NONE" : held.joined(separator: ", "))

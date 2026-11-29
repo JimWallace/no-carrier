@@ -38,3 +38,12 @@ held: ROOT.
 3. Does each card feel different on the board?
 4. Is any word on the screen still meaningless to you?
 5. Is 6 turns with a 10-card deck the right length?
+6. Is finding the sysop's traits fun? Is a surprise trait (BACKUP TAPES)
+   fair, given the panel shows how many are hidden?
+7. Is FINGERPRINT worth a card, or does holding regions give enough intel?
+
+The hidden-rig recording is a corporate host at seed 7:
+
+```bash
+godot --path godot/project -- --mode regions --seed 7 --role corporate
+```

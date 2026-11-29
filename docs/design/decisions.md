@@ -1496,4 +1496,11 @@ several play styles ([addendum 05](addendum-05-region-breach.md)).
   up. Ambient feeds dim; words that mean nothing to the player go. The
   rules are in `BreachEngine+Contest.swift` and `+Sysop.swift`; the chain
   breach's code is back to what it was.
+- **The sysop's rig is hidden at first** (the maintainer: the sysop's
+  rig obscured at the start, its characteristics found while hacking in,
+  affecting later turns). Its next moves stay visible; its energy, hand
+  and deck start as `??`, and its traits (IDS, BACKUP TAPES, AUTO-PATCH,
+  SECOND ADMIN, LAZY ADMIN) are hidden: one, two or three by role. They
+  are found by firing, by holding a region (`intel`), or by FINGERPRINT
+  and SNIFFER. The rules are in `BreachEngine+Traits.swift`.
 
