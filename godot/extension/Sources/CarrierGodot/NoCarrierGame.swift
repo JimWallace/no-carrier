@@ -1,6 +1,7 @@
 import CarrierContent
 import CarrierCore
 import CarrierGen
+import CarrierMusic
 import Foundation
 import SwiftGodot
 
@@ -26,8 +27,10 @@ import SwiftGodot
 /// `--quit` (quits after the first frame, for a headless check),
 /// `--no-crt` (no scan lines or glow over the screen) and
 /// `--gallery NAME` (shows one component sheet instead of the game; see
-/// `Gallery`) and `--no-music` (starts without the soundtrack; M mutes it
-/// in play).
+/// `Gallery`), `--no-music` (starts without the soundtrack; M mutes it
+/// in play) and `--music-audition map:10:1@0,sysop:80:3@30` (holds those
+/// moods on the music's clock instead of following the game; see
+/// `MusicAudition`).
 @Godot
 final class NoCarrierGame: Control {
     var content: ContentPack?
@@ -104,7 +107,15 @@ final class NoCarrierGame: Control {
             show(message: "CONTENT ERROR\n\(error.description.uppercased())")
             return
         }
-        if options.music, let content { music = MusicPlayer(parent: self, content: content) }
+        if options.music, let content {
+            let start: MusicContext =
+                switch options.mode {
+                case "crack": .crack
+                case "contract": .map
+                default: .breach
+                }
+            music = MusicPlayer(parent: self, content: content, start: start, audition: options.musicAudition)
+        }
         liveGap = options.liveGap ?? liveGap
         if !options.noCRT && options.gallery == nil {
             crt = CRTOverlay.attach(to: self)
@@ -623,6 +634,8 @@ struct LaunchOptions {
     var objective = "takeover"
     /// `--no-music` turns the soundtrack off.
     var music = true
+    /// `--music-audition` holds these moods instead of following the game.
+    var musicAudition: MusicAudition?
 
     init(arguments: [String]) {
         var rest = arguments[...]
@@ -633,6 +646,10 @@ struct LaunchOptions {
             case "--quit": quit = true
             case "--no-crt": noCRT = true
             case "--no-music": music = false
+            case "--music-audition":
+                let text = rest.popFirst() ?? ""
+                musicAudition = MusicAudition(text)
+                if musicAudition == nil { GD.printErr("NO CARRIER: MUSIC AUDITION NOT READ: \(text)") }
             case "--gallery": gallery = rest.popFirst()
             case "--actions": actions = rest.popFirst().map(Self.parse) ?? []
             case "--mode":

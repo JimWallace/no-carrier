@@ -4,7 +4,8 @@ import Foundation
 
 /// The arrangement: which layers play on each 16th, and how. The numbers
 /// here are the sound (envelopes, levels, filters); where each part comes
-/// in, and how the stress moves it, is `music.json`.
+/// in, how the stress moves it, and each style's patch (a percent of each
+/// number here) are `music.json`.
 extension MusicSynth {
     /// The stress as 0 to 1.
     private var tension: Float { stress / 100 }
@@ -50,7 +51,7 @@ extension MusicSynth {
         crash.resonance = 0.7
         crash.space = 0.55
         add(crash)
-        swell(gain: gain)
+        swell(gain: gain * Self.share(patch.kit.swell))
     }
 
     /// The swell: the root, fifth and octave on detuned saws, low and dark,
@@ -106,17 +107,19 @@ extension MusicSynth {
     /// The pad: each chord tone twice, detuned apart left and right, with
     /// a slow attack while calm.
     func pad(bars: Int) {
+        let tone = patch.pad
         let length = stepSeconds * Float(MusicScore.steps * bars)
-        let attack = 1.4 - 1.0 * tension
-        let cutoff = Float(arrangement.cutoffHz.at(percent: Int(stress * 0.6)))
+        let attack = (1.4 - 1.0 * tension) * Self.share(tone.attack)
+        let cutoff = Float(arrangement.cutoffHz.at(percent: Int(stress * 0.6))) * Self.share(tone.bright)
         for (index, offset) in chord.enumerated() {
             for side: Float in [-1, 1] {
                 var pad = voice(
-                    .saw, SynthDSP.frequency(score.root + 24 + offset), amplitude: 0.05, attack: attack,
-                    decay: 1.5, sustain: 0.85, release: 1.6, gate: length)
+                    Self.wave(tone.wave), SynthDSP.frequency(score.root + 24 + 12 * tone.octave + offset),
+                    amplitude: 0.05 * Self.share(tone.level), attack: attack, decay: 1.5 * Self.share(tone.decay),
+                    sustain: 0.85, release: 1.6, gate: length)
                 pad.second = 1 + 0.0035 * side * Float(1 + index % 2)
                 pad.pan = 0.55 * side
-                pad.space = 0.65
+                pad.space = min(1, 0.65 * Self.share(tone.space))
                 pad.cutoff = cutoff * 0.55
                 pad.cutoffTarget = cutoff
                 pad.cutoffGlide = SynthDSP.decay(length * 0.4, rate: rate)
@@ -133,23 +136,25 @@ extension MusicSynth {
         if !driving && (step % 2 == 1 || score.arpRests.contains(step)) { return }
         guard !score.arp.isEmpty else { return }
         let tone = score.arp[(bar * MusicScore.steps + step) % score.arp.count]
-        let note = score.root + 36 + chord[tone % 4] + 12 * (tone / 4)
+        let sound = patch.arp
+        let note = score.root + 36 + 12 * sound.octave + chord[tone % 4] + 12 * (tone / 4)
         let ratchet = driving && Int(stress) >= 55 && score.arpRatchets.contains(step)
         let hits = ratchet ? 2 : 1
         let length = stepSeconds * (driving ? 1 : 2) / Float(hits)
         for hit in 0..<hits {
             var arp = voice(
-                .square, SynthDSP.frequency(note), amplitude: 0.11 * gain, decay: 0.1 + 0.08 * (1 - tension),
+                Self.wave(sound.wave), SynthDSP.frequency(note), amplitude: 0.11 * gain * Self.share(sound.level),
+                attack: 0.002 * Self.share(sound.attack), decay: (0.1 + 0.08 * (1 - tension)) * Self.share(sound.decay),
                 gate: length)
             arp.second = 1.004
             arp.width = 0.5 - 0.2 * tension
-            arp.cutoff = Float(arrangement.cutoffHz.at(percent: Int(stress))) * 0.6
+            arp.cutoff = Float(arrangement.cutoffHz.at(percent: Int(stress))) * 0.6 * Self.share(sound.bright)
             arp.cutoffTarget = arp.cutoff
             arp.sweep = 1.8
             arp.sweepDecay = SynthDSP.decay(0.05, rate: rate)
             arp.resonance = 2.2
             arp.pan = step % 4 < 2 ? -0.35 : 0.35
-            arp.space = 0.6
+            arp.space = min(1, 0.6 * Self.share(sound.space))
             arp.ducks = true
             arp.delay = Int(Float(hit) * length * rate)
             add(arp)
@@ -167,15 +172,19 @@ extension MusicSynth {
     /// The bass: two long notes a bar while calm; once driving, the
     /// track's pattern in 16ths, accented, brighter and harder with stress.
     private func bass(step: Int, gain: Float, driving: Bool) {
-        let root = score.root + 12 + (chord.first ?? 0)
+        let sound = patch.bass
+        let wave = Self.wave(sound.wave)
+        let level = Self.share(sound.level)
+        let bright = Self.share(sound.bright)
+        let root = score.root + 12 + 12 * sound.octave + (chord.first ?? 0)
         if !driving {
             guard step == 0 || step == 8 else { return }
             var bass = voice(
-                .saw, SynthDSP.frequency(root), amplitude: 0.16 * gain, attack: 0.02, decay: 0.6, sustain: 0.5,
-                release: 0.2, gate: stepSeconds * 7)
+                wave, SynthDSP.frequency(root), amplitude: 0.16 * gain * level, attack: 0.02 * Self.share(sound.attack),
+                decay: 0.6 * Self.share(sound.decay), sustain: 0.5, release: 0.2, gate: stepSeconds * 7)
             bass.second = 0.5
-            bass.cutoff = 260
-            bass.cutoffTarget = 260
+            bass.cutoff = 260 * bright
+            bass.cutoffTarget = bass.cutoff
             bass.sweep = 1
             bass.sweepDecay = SynthDSP.decay(0.12, rate: rate)
             bass.resonance = 1.2
@@ -193,15 +202,15 @@ extension MusicSynth {
         let octave = step % 4 == 2 && score.bass != .offbeat ? 12 : 0
         let accent: Float = score.bassAccents.contains(step) ? 1.25 : 1
         var bass = voice(
-            .saw, SynthDSP.frequency(root + octave), amplitude: 0.13 * gain * accent, decay: 0.18, sustain: 0.6,
-            gate: stepSeconds * 0.7)
+            wave, SynthDSP.frequency(root + octave), amplitude: 0.13 * gain * accent * level,
+            decay: 0.18 * Self.share(sound.decay), sustain: 0.6, gate: stepSeconds * 0.7)
         bass.second = 0.5
-        bass.cutoff = 140 + 280 * tension
+        bass.cutoff = (140 + 280 * tension) * bright
         bass.cutoffTarget = bass.cutoff
-        bass.sweep = (500 + 2100 * tension) * accent / bass.cutoff
+        bass.sweep = (500 + 2100 * tension) * accent * bright / bass.cutoff
         bass.sweepDecay = SynthDSP.decay(0.06, rate: rate)
         bass.resonance = 2 + 2.5 * tension
-        bass.drive = 1.5 + 2.5 * tension
+        bass.drive = (1.5 + 2.5 * tension) * Self.share(sound.drive)
         bass.ducks = true
         add(bass)
     }
@@ -213,7 +222,8 @@ extension MusicSynth {
         guard step < score.hats.count, score.hats[step] < density, driving || step.isMultiple(of: 2) else { return }
         let open = step % 4 == 2 && Int(stress) >= 60
         var hat = voice(
-            .noise, 1, amplitude: (step.isMultiple(of: 2) ? 0.05 : 0.035) * gain, decay: open ? 0.06 : 0.012,
+            .noise, 1, amplitude: (step.isMultiple(of: 2) ? 0.05 : 0.035) * gain * Self.share(patch.kit.hats),
+            decay: open ? 0.06 : 0.012,
             gate: 0.01)
         hat.filter = SynthFilter(kind: .highPass)
         hat.cutoff = 7500
@@ -236,13 +246,13 @@ extension MusicSynth {
         if kicks.contains(step) {
             let soft = !floor && step % 8 == 3
             let level: Float = floor ? 0.4 : (soft ? 0.14 : 0.24)
-            kick(amplitude: level * gain)
+            kick(amplitude: level * gain * Self.share(patch.kit.kick))
         }
         if stressPercent >= arrangement.backbeatFrom && (floor ? step % 8 == 4 : step == 8) {
-            snare(gain: gain)
+            snare(gain: gain * Self.share(patch.kit.snare))
         }
-        if stressPercent >= 50 && score.metal.contains(step) {
-            var metal = voice(.ring, 523, amplitude: 0.07 * gain, decay: 0.03, gate: 0.01)
+        if stressPercent >= 50 && patch.kit.metal > 0 && score.metal.contains(step) {
+            var metal = voice(.ring, 523, amplitude: 0.07 * gain * Self.share(patch.kit.metal), decay: 0.03, gate: 0.01)
             metal.second = 2.5
             metal.filter = SynthFilter(kind: .bandPass)
             metal.cutoff = 2500

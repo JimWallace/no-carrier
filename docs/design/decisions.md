@@ -1394,3 +1394,55 @@ telephone switchboard), the maintainer chose the desk.
   look, the player's own pencil route, and the contract as mission risk:
   each contract shaping how the subnet is best approached.
 
+
+## Music styles for each place (2026-11-29, the maintainer's direction)
+
+"A hybrid between composed and procedural throughout the whole game ... a
+few seed themes/genres, and then we generate within those": some for early
+fights, some for boss and sysop fights, some for the map and the shop. The
+first slice is three places with their own style, to tune each one for
+feel before the next layer (hand-written themes inside a style).
+
+- **A style is a genre the composer works inside** (`music.json`,
+  `styles`; `MusicStyle` in CarrierCore). It holds what the old top level
+  held (modes, chord loops, tempo, arpeggio shapes, bass styles, the
+  arrangement curve, the phrasing, the composer's odds) plus a **patch**:
+  each pitched voice's wave (saw, square, triangle, sine), level, attack,
+  decay, brightness, drive, reverb share and octave, and the kit's levels
+  and the kick's pump. Every patch number is a percent of the synth's own
+  default, so 100 everywhere is the original sound; the envelopes and
+  filter shapes stay in the synth. A percent of a default that is 0 does
+  nothing: the pad and the arpeggio have no drive, the bass sends nothing
+  to the reverb, and the calm bass (two long notes a bar, below the
+  style's `drivingFrom`) has no drive.
+- **Each place names its styles** (`contexts`; `MusicContext`): `map`,
+  `fight`, `sysop` (a fight against a sysop's machine or the root: the
+  boss), `breach` and `crack`. With more than one, the music seed picks.
+  The mood names the place (`MusicMood.context`): the contract map, a
+  reward and an upgrade are `map`. The shop is not a place yet (M8).
+- **Starter styles.** `grid` is the Tron-style sound as it was, unchanged
+  (its patch is all 100, and the bundled rig's pinned track did not move);
+  the fight, the breach and the crack play it. `desk`, for the map: 84 to 92
+  BPM, dorian, mixolydian or lydian, triangle pads with a slow attack, a
+  sine arpeggio with rests, an offbeat bass, a soft kick from depth 2 that
+  never goes four on the floor below 95, 4 bars of every 8 without drums.
+  `sysop`, for the boss: 124 to 130 BPM, phrygian, harmonic minor or
+  phrygian dominant, everything in from the first bar, rolling or
+  galloping bass with more drive, chords every bar, a backbeat from 15,
+  2-bar breakdowns that stop at 60, more metal and glitches.
+- **One key per run.** The root is the first draw of the music stream, from
+  roots every style shares, so every place's track from one seed is in one
+  key and the map and the fight sound like one piece. The rest of each
+  track draws on from the same stream with its style's tables.
+- **The switch waits for the downbeat.** The synth moves to the new
+  place's track at the next bar: the old notes ring out under the new
+  style's first chord, and its phrase starts afresh. An ending (root, a trace,
+  a jack-out) plays out in the style it happened in, so a fight lost on
+  the map's mood does not turn into the desk mid-collapse.
+- **Auditioning.** `--music-audition CONTEXT:STRESS:DEPTH@SECONDS,...` on
+  the Godot command line (`MusicAudition` in CarrierMusic; whole seconds)
+  holds those moods on the music's clock instead of following the game, so each style can be heard, and recorded with
+  `--write-movie`, on its own.
+- **Not yet:** themes (a hand-written hook and bass figure per style that
+  the composer varies), a style for the shop and the BBS (M8), and early
+  versus late fights (runs, M8).
