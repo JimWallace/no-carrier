@@ -2,7 +2,7 @@ public import CarrierCore
 
 extension MusicMood {
     /// The breach: the alarm is the stress, the access depth the depth, and
-    /// a harsh sysop move due after this turn is the blow to come.
+    /// a sysop move due after this turn that would hurt is the blow to come.
     public static func breach(_ state: BreachState, engine: BreachEngine) -> MusicMood {
         let scene: MusicScene =
             switch state.outcome {
@@ -11,10 +11,19 @@ extension MusicMood {
             case .traced: .lost
             case .jackedOut: .gone
             }
-        let harsh = state.sysopPlan.map(Self.isHarsh) ?? false
+        let max = engine.content.alarm.max
+        let threat = state.sysopPlan.map { threatens($0, state, max: max) } ?? false
         return MusicMood(
-            stress: percent(state.alarm, of: engine.content.alarm.max), depth: engine.depth(state),
-            imminent: !state.isOver && harsh && state.sysopIn == 0, scene: scene)
+            stress: percent(state.alarm, of: max), depth: engine.depth(state),
+            imminent: !state.isOver && threat && state.sysopIn == 0, scene: scene)
+    }
+
+    /// A move that would hurt now: it takes access the player holds, patches
+    /// the server, or pushes the alarm into the top 30%.
+    public static func threatens(_ intent: BreachIntent, _ state: BreachState, max: Int) -> Bool {
+        let takes = (intent.removes ?? []).contains { state.access.contains($0) }
+        let loud = percent(state.alarm + (intent.alarm ?? 0), of: max) >= 70
+        return takes || loud || intent.patches != nil
     }
 
     /// A move that takes access, patches, or traces hard; not one that

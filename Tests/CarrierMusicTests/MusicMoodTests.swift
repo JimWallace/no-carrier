@@ -36,6 +36,21 @@ import Testing
         #expect([MusicCue.resolve, .collapse, .jackOut].contains(cues.last))
     }
 
+    /// Only a move that would hurt now brings in the riser: taking access
+    /// the player does not hold yet is no threat.
+    @Test func onlyAMoveThatHurtsIsABlowToCome() throws {
+        let content = try #require(try BundledContent.load().breach)
+        let engine = BreachEngine(content: content)
+        let (state, _) = engine.start(seed: 1993, roleID: "corporate", owned: 1)
+        let max = content.alarm.max
+        let closes = try #require(content.sysop.intents.first { !($0.removes ?? []).isEmpty })
+        #expect(!MusicMood.threatens(closes, state, max: max))
+        var loud = closes
+        loud.removes = nil
+        loud.alarm = max
+        #expect(MusicMood.threatens(loud, state, max: max))
+    }
+
     @Test func breachCuesFollowTheEvents() throws {
         let content = try #require(try BundledContent.load().breach)
         let watch = try #require(content.sysop.intents.first { !(($0.alarm ?? 0) >= 10) && $0.removes == nil })
