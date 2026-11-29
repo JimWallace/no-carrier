@@ -8,3 +8,8 @@
 - **A band for the boss.** Written riffs that the seed arranges, a guitar
   modelled as an amp into a cabinet, a distorted bass, and a rock kit with
   toms, crashes and fills, in two more trial styles: `grinder` and `wall`.
+
+### Changed
+
+- **The boss fight plays the band.** A fight against a sysop's machine or
+  the root now plays `grinder` or `wall`, one per rig.

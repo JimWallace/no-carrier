@@ -1002,7 +1002,7 @@
     },
     {
       "context": "sysop",
-      "styles": ["sysop"]
+      "styles": ["grinder", "wall"]
     },
     {
       "context": "breach",

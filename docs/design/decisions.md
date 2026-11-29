@@ -1516,3 +1516,11 @@ style and not the material: the riffs are written for this game.
   band is still short, the next step is recorded one-shots (licensed, or
   recorded for the game) played by the same composer, a decision for the
   maintainer.
+
+## The boss plays the band (2026-11-29, the maintainer's decision)
+
+"Grinder and the wall are fantastic ... use them for the boss." The `sysop`
+place (a fight against a sysop's machine or the root) lists `grinder` and
+`wall`, and the music seed picks one per rig, so a run keeps one boss
+sound. The `sysop` style, `foundry`, `anthem` and `score` stay in
+`music.json` for auditioning and later use; no place plays them.

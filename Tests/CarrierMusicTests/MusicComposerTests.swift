@@ -127,17 +127,25 @@ import Testing
         }
     }
 
-    /// The styles are distinct: the map is slower than the fight, and the
-    /// boss faster.
-    @Test func theMapIsSlowerAndTheBossFaster() throws {
+    /// The styles are distinct: the map is slower than the fight.
+    @Test func theMapIsSlowerThanTheFight() throws {
         let music = try #require(try BundledContent.load().music)
         for seed: UInt64 in 0..<20 {
             let map = try #require(MusicComposer.score(seed: seed, context: .map, content: music))
             let fight = try #require(MusicComposer.score(seed: seed, context: .fight, content: music))
-            let boss = try #require(MusicComposer.score(seed: seed, context: .sysop, content: music))
             #expect(map.bpm < fight.bpm)
-            #expect(fight.bpm < boss.bpm)
         }
+    }
+
+    /// The boss is the band: each run draws one of its styles, a riff with
+    /// written bars, and over enough runs both.
+    @Test func theBossIsTheBand() throws {
+        let music = try #require(try BundledContent.load().music)
+        let picks = try (0..<40).map { seed in
+            try #require(MusicComposer.style(seed: UInt64(seed), context: .sysop, content: music))
+        }
+        #expect(Set(picks.map(\.id)) == Set(music.styleIDs(for: .sysop)))
+        #expect(picks.allSatisfy { $0.beat == .rock && $0.riff?.cells != nil })
     }
 
     @Test func aSeedPicksAmongSeveralStyles() throws {
