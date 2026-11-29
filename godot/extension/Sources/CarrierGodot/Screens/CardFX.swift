@@ -41,7 +41,7 @@ enum CardFX {
     static let windUp = 0.07
     /// The card flies to its target.
     static let flight = 0.17
-    /// Everything stops for a moment as it hits.
+    /// The card hangs on its target for a moment before the hit goes off.
     static let hitStop = 0.07
 
     /// How hard a card hits, 0 to 10: what it costs and how loud it is,
@@ -128,7 +128,11 @@ enum CardFX {
         _ = tween.parallel().tweenProperty(
             object: ghost, property: "rotation", finalVal: tilt.toVariant(), duration: flight)
         if !drop {
-            _ = tween.tweenCallback(Callable({ () in freeze(ghost) }))
+            // Hit-stop: the card hangs on its target, white-hot, for a beat
+            // before the hit goes off.
+            _ = tween.tweenProperty(
+                object: ghost, property: "modulate", finalVal: Color(r: 3, g: 3, b: 3, a: 1).toVariant(),
+                duration: hitStop)
         }
         _ = tween.tweenProperty(
             object: ghost, property: "modulate", finalVal: CrackAnimator.clear.toVariant(), duration: 0.06)
@@ -136,16 +140,17 @@ enum CardFX {
         guard !drop else { return impact }
 
         let power = Double(launch.power)
-        shockwave(at: point, color: tone.color, layer: layer, at: impact, power: power)
-        burst(launch.tokens, at: point, color: tone.color, layer: layer, at: impact)
-        flash(tone.color, layer: layer, at: impact, strength: 0.06 + 0.012 * power)
-        CrackAnimator.shake(stage, amplitude: 3 + 1.5 * power, at: impact, duration: 0.24)
+        let hit = impact + hitStop
+        shockwave(at: point, color: tone.color, layer: layer, at: hit, power: power)
+        burst(launch.tokens, at: point, color: tone.color, layer: layer, at: hit)
+        flash(tone.color, layer: layer, at: hit, strength: 0.06 + 0.012 * power)
+        CrackAnimator.shake(stage, amplitude: 3 + 1.5 * power, at: hit, duration: 0.24)
         return impact
     }
 
     /// A ring that rings out from the point of impact, and a second, fainter.
     private static func shockwave(at point: Vector2, color: Color, layer: Control, at time: Double, power: Double) {
-        for (delay, width, reach) in [(0.0, Int32(4), 2.2 + 0.15 * power), (0.06, Int32(2), 1.5 + 0.1 * power)] {
+        for (delay, width, reach) in [(0.0, Int32(4), 1.5 + 0.12 * power), (0.06, Int32(2), 1.0 + 0.08 * power)] {
             let ring = Panel()
             let style = Phosphor.box(fill: Color(r: 0, g: 0, b: 0, a: 0), border: color, width: width)
             style.setCornerRadiusAll(radius: 60)
@@ -216,15 +221,6 @@ enum CardFX {
         _ = tween.tweenProperty(
             object: rect, property: "modulate", finalVal: CrackAnimator.clear.toVariant(), duration: 0.2)
         _ = tween.tweenCallback(Callable({ () in rect.queueFree() }))
-    }
-
-    /// Hit-stop: the whole game holds still for a moment as the card hits.
-    private static func freeze(_ node: Node) {
-        guard let tree = node.getTree() else { return }
-        Engine.timeScale = 0.05
-        let timer = tree.createTimer(
-            timeSec: hitStop, processAlways: true, processInPhysics: false, ignoreTimeScale: true)
-        timer.timeout.connect { Engine.timeScale = 1 }
     }
 
     /// Text that jumps out at `point` and drifts up: the result of a hit.

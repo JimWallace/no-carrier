@@ -1016,7 +1016,8 @@ rule, tuning number or event changed.
   server panel for what it found or failed on, the discard for a drop. The
   hit is a ring, a burst of code scraps, a flash in the hit's color, a screen
   kick in proportion to the card (cost, noise, what it got), and a 0.07 s
-  hit-stop (`Engine.timeScale`). The result lands at once as a pop where it
+  hit-stop (the card hangs on its target, white-hot, before the hit goes
+  off; a tween, not `Engine.timeScale`, so nothing else stalls). The result lands at once as a pop where it
   happened (`+FOOTHOLD`, `-3`), instead of a banner that holds the screen:
   the core hit is under 0.4 s. Depth, password cracked and the sysop keep
   their banners.
