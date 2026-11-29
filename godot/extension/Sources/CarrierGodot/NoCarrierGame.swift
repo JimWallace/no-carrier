@@ -14,6 +14,9 @@ import SwiftGodot
 /// drop:0,guess,hold,take:0,remove:0,skip,logout`, `--server ID` (one crack
 /// instead of the run),
 /// `--hover X,Y` (moves the mouse there, for a tooltip screenshot),
+/// `--live card:0,slot:1,guess` (plays these one at a time with the
+/// animations, `--live-gap S` apart, then quits; with Godot's
+/// `--write-movie` it records a crack),
 /// `--seed N`, `--actions attack:1,play:0,end`, `--click X,Y` (repeatable;
 /// a mouse click through Godot's input, to test the wiring) and
 /// `--screenshot out.png` (saves the window after the clicks, then quits)
@@ -25,13 +28,30 @@ final class NoCarrierGame: Control {
     private var content: ContentPack?
     private var session: ContractSession?
     private var crack: CrackPlay?
+    private var breach: BreachPlay?
+    private var breachRole = "corporate"
+    private var breachOwned: Int?
     private var crackServer: String?
+    /// The page inside the screen, which a shake moves; the background
+    /// behind it stays, so the window's edge never shows.
+    private var screenPage: Control?
     private var screen: Control?
     private var screenshotPath: String?
     private var framesUntilShot = 0
     private var clicks: [Vector2] = []
     private var hover: Vector2?
     private var quitWhenDrawn = false
+    /// An animation is playing; clicks wait for it.
+    private var animating = false
+    /// Starts the animation one frame after the screen is drawn, once the
+    /// layout has given every control its size.
+    private var pendingAnimation: (() -> Void)?
+    /// `--live`: inputs played one at a time, as a player would, with the
+    /// animations; then the game quits. For recordings.
+    private var liveInputs: [LiveInput] = []
+    private var liveMode = false
+    private var liveWait = 1.0
+    private var liveGap = 0.6
 
     override func _ready() {
         theme = Phosphor.theme()
@@ -54,10 +74,27 @@ final class NoCarrierGame: Control {
             show(message: "CONTENT ERROR\n\(error.description.uppercased())")
             return
         }
+        liveGap = options.liveGap ?? liveGap
+        if options.mode == "breach" {
+            breachRole = options.role ?? breachRole
+            breachOwned = options.owned
+            newBreach(seed: options.seed)
+            liveInputs = LaunchOptions.parseBreachLive(options.live ?? "").map { .breach($0) }
+            liveMode = !liveInputs.isEmpty
+            redraw()
+            if let breach {
+                GD.print(
+                    "NO CARRIER: BREACH \(breach.state.server.name) TURN \(breach.state.turn) DEPTH \(breach.engine.depth(breach.state))"
+                )
+            }
+            return
+        }
         if options.mode == "crack" {
             crackServer = options.server
             newCrack(seed: options.seed)
             for action in options.crackActions { crack?.send(action) }
+            liveInputs = LaunchOptions.parseLive(options.live ?? "").map { .crack($0) }
+            liveMode = !liveInputs.isEmpty
             if let gallery = options.gallery, let crack {
                 replace(with: Gallery.makeCrack(gallery, play: crack))
                 return
@@ -87,6 +124,14 @@ final class NoCarrierGame: Control {
     }
 
     override func _process(delta: Double) {
+        if let pending = pendingAnimation {
+            pendingAnimation = nil
+            pending()
+        }
+        if liveMode {
+            playLive(delta: delta)
+            return
+        }
         if !clicks.isEmpty {
             click(at: clicks.removeFirst())
             return
@@ -156,6 +201,7 @@ final class NoCarrierGame: Control {
     }
 
     private func handle(_ input: CrackView.Input) {
+        guard !animating, let before = crack else { return }
         switch input {
         case .send(let action): crack?.send(action)
         case .card(let index): crack?.clickCard(index)
@@ -164,19 +210,28 @@ final class NoCarrierGame: Control {
         case .drop:
             if let card = crack?.selectedCard { crack?.send(.crack(.drop(handIndex: card))) }
         }
-        redraw()
+        guard let after = crack else { return }
+        // A click that only picked a card or a slot changes no rule state.
+        let acted = after.log.count != before.log.count
+        redrawCrack(after, events: acted ? after.lastEvents : [], previousAlarm: before.crack?.alarm ?? 0)
     }
 
-    private func redrawCrack(_ play: CrackPlay) {
+    /// Draws the crack. With `events`, the board is drawn alone and they
+    /// play out on it first; a reward or the end of the run comes after.
+    private func redrawCrack(_ play: CrackPlay, events: [CrackRunEvent] = [], previousAlarm: Int = 0) {
         let input: (CrackView.Input) -> Void = { [weak self] input in self?.handle(input) }
-        let board: Control =
-            play.crack.map { CrackView.make(play, crack: $0, input: input) } ?? Phosphor.label("NO CRACK")
-        switch play.state.phase {
-        case .cracking:
+        guard let crack = play.crack else {
+            replace(with: Phosphor.label("NO CRACK"))
+            return
+        }
+        let (board, refs) = CrackView.make(play, crack: crack, input: input)
+        let animate = !events.isEmpty
+        switch (play.state.phase, animate) {
+        case (.cracking, _), (_, true):
             replace(with: board)
-        case .reward(let cards, let next):
+        case (.reward(let cards, let next), false):
             replace(with: Overlay.over(board, CrackOverlay.reward(play, cards: cards, next: next) { input(.send($0)) }))
-        case .won, .lost:
+        case (.won, false), (.lost, false):
             replace(
                 with: Overlay.over(
                     board,
@@ -185,9 +240,124 @@ final class NoCarrierGame: Control {
                         self?.redraw()
                     }))
         }
+        guard let holder = screen, let page = screenPage else { return }
+        let stage = CrackAnimator.Stage.attach(to: holder, shaker: page)
+        let alarmMax = play.content.alarm.max
+        // The pressure shows the alarm as it now is, so with an animation it
+        // waits for the reveal: shown first, it would give the verdict away.
+        let pressure = {
+            if !crack.isOver { CrackAnimator.urgency(alarm: crack.alarm, max: alarmMax, refs: refs, stage: stage) }
+        }
+        guard animate else {
+            pressure()
+            return
+        }
+        animating = true
+        CrackAnimator.prepare(events, refs: refs, previousAlarm: previousAlarm, alarmMax: alarmMax)
+        pendingAnimation = { [weak self] in
+            CrackAnimator.run(events, refs: refs, stage: stage, previousAlarm: previousAlarm, alarmMax: alarmMax) {
+                guard let self else { return }
+                self.animating = false
+                pressure()
+                // The crack ended: now the reward or the end of the run.
+                guard let play = self.crack else { return }
+                if case .cracking = play.state.phase { return }
+                self.redrawCrack(play)
+            }
+        }
+    }
+
+    /// `--live`: the next input once the last animation is done and a
+    /// beat has passed; then quits.
+    private func playLive(delta: Double) {
+        guard !animating else { return }
+        liveWait -= delta
+        guard liveWait <= 0 else { return }
+        guard !liveInputs.isEmpty else {
+            getTree()?.quit()
+            return
+        }
+        switch liveInputs.removeFirst() {
+        case .crack(let input): handle(input)
+        case .breach(let input): handle(input)
+        }
+        liveWait = liveInputs.isEmpty ? 3.0 : liveGap
+    }
+
+    private func newBreach(seed: UInt64?) {
+        guard let content = content?.breach, content.role(breachRole) != nil else {
+            show(message: "CONTENT ERROR\nBREACH.JSON IS MISSING OR HAS NO ROLE \(breachRole.uppercased())")
+            return
+        }
+        let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
+        breach = BreachPlay(content: content, seed: seed, roleID: breachRole, owned: breachOwned)
+    }
+
+    private func handle(_ input: BreachView.Input) {
+        guard !animating, let before = breach else { return }
+        switch input {
+        case .card(let index): breach?.clickCard(index)
+        case .drop: breach?.dropping.toggle()
+        case .end: breach?.send(.endTurn)
+        case .jackOut: breach?.send(.jackOut)
+        }
+        guard let after = breach else { return }
+        let acted = after.log.count != before.log.count
+        redrawBreach(
+            after, events: acted ? after.lastEvents : [],
+            previous: (before.state.alarm, before.state.password))
+    }
+
+    /// Draws the breach; with `events`, plays them out first, and the end
+    /// dialog comes after.
+    private func redrawBreach(
+        _ play: BreachPlay, events: [BreachEvent] = [], previous: (alarm: Int, password: Int) = (0, 0)
+    ) {
+        let input: (BreachView.Input) -> Void = { [weak self] input in self?.handle(input) }
+        let (board, refs) = BreachView.make(play, input: input)
+        if play.state.isOver && events.isEmpty {
+            replace(
+                with: Overlay.over(
+                    board,
+                    BreachOverlay.ended(play) { [weak self] in
+                        self?.newBreach(seed: nil)
+                        self?.redraw()
+                    }))
+            return
+        }
+        replace(with: board)
+        guard let holder = screen, let page = screenPage else { return }
+        let stage = CrackAnimator.Stage.attach(to: holder, shaker: page)
+        let max = play.content.alarm.max
+        let pressure = {
+            if !play.state.isOver {
+                CrackAnimator.pressure(
+                    alarm: play.state.alarm, max: max, bar: refs.alarmBar, labels: [refs.alarmTitle, refs.alarmValue],
+                    stage: stage)
+            }
+        }
+        guard !events.isEmpty else {
+            pressure()
+            return
+        }
+        animating = true
+        BreachAnimator.prepare(
+            events, refs: refs, play: play, previousAlarm: previous.alarm, previousPassword: previous.password)
+        pendingAnimation = { [weak self] in
+            BreachAnimator.run(events, refs: refs, play: play, stage: stage, previous: previous) {
+                guard let self else { return }
+                self.animating = false
+                pressure()
+                if let play = self.breach, play.state.isOver { self.redrawBreach(play) }
+            }
+        }
     }
 
     private func redraw() {
+        if let breach {
+            redrawBreach(breach)
+            return
+        }
         if let crack {
             redrawCrack(crack)
             return
@@ -267,6 +437,7 @@ final class NoCarrierGame: Control {
         holder.addChild(node: margin)
         addChild(node: holder)
         screen = holder
+        screenPage = margin
     }
 }
 
@@ -280,9 +451,16 @@ struct LaunchOptions {
     var hover: (x: Float, y: Float)?
     var quit = false
     var gallery: String?
-    /// `crack` (the default) or `contract`.
-    var mode = "crack"
+    /// `breach` (the default), `crack` or `contract`.
+    var mode = "breach"
     var crackActions: [CrackRunAction] = []
+    /// `--live`, read by the mode's own parser.
+    var live: String?
+    /// `--role` for a breach: kiosk, corporate or root.
+    var role: String?
+    /// `--owned` for a breach: the owned neighbours, instead of the roll.
+    var owned: Int?
+    var liveGap: Double?
     var server: String?
 
     init(arguments: [String]) {
@@ -296,13 +474,17 @@ struct LaunchOptions {
             case "--actions": actions = rest.popFirst().map(Self.parse) ?? []
             case "--mode":
                 let value = rest.popFirst() ?? mode
-                if value == "crack" || value == "contract" {
+                if ["breach", "crack", "contract"].contains(value) {
                     mode = value
                 } else {
-                    GD.printErr("NO CARRIER: --mode \(value) is not crack or contract; playing crack")
+                    GD.printErr("NO CARRIER: --mode \(value) is not breach, crack or contract; playing breach")
                 }
+            case "--role": role = rest.popFirst()
+            case "--owned": owned = rest.popFirst().flatMap { Int($0) }
             case "--server": server = rest.popFirst()
             case "--crack-actions": crackActions = rest.popFirst().map(Self.parseCrack) ?? []
+            case "--live": live = rest.popFirst()
+            case "--live-gap": liveGap = rest.popFirst().flatMap { Double($0) }
             case "--hover":
                 let parts = (rest.popFirst() ?? "").split(separator: ",").compactMap { Float($0) }
                 if parts.count == 2 { hover = (parts[0], parts[1]) }
@@ -358,4 +540,41 @@ struct LaunchOptions {
             }
         }
     }
+
+    /// `--live`: clicks as a player makes them, `card:N`, `slot:N`,
+    /// `dial:SLOT:1` or `dial:SLOT:-1`, `drop`, and any `--crack-actions`
+    /// word. Numbers count from 0.
+    static func parseLive(_ text: String) -> [CrackView.Input] {
+        text.split(separator: ",").compactMap { word in
+            let parts = word.split(separator: ":").map(String.init)
+            let numbers = parts.dropFirst().compactMap { Int($0) }
+            switch (parts.first, numbers.count) {
+            case ("card", 1): return .card(numbers[0])
+            case ("slot", 1): return .slot(numbers[0])
+            case ("dial", 2): return .turn(slot: numbers[0], step: numbers[1])
+            case ("drop", 0): return .drop
+            default: return parseCrack(String(word)).first.map { .send($0) }
+            }
+        }
+    }
+
+    /// `--live` for a breach: `card:N` (from 0), `drop`, `end`, `jack`.
+    static func parseBreachLive(_ text: String) -> [BreachView.Input] {
+        text.split(separator: ",").compactMap { word in
+            let parts = word.split(separator: ":").map(String.init)
+            switch (parts.first, parts.count) {
+            case ("card", 2): return Int(parts[1]).map { .card($0) }
+            case ("drop", 1): return .drop
+            case ("end", 1): return .end
+            case ("jack", 1): return .jackOut
+            default: return nil
+            }
+        }
+    }
+}
+
+/// One `--live` input, for the mode being played.
+enum LiveInput {
+    case crack(CrackView.Input)
+    case breach(BreachView.Input)
 }

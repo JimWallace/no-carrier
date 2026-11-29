@@ -18,9 +18,17 @@ enum SlotView {
         var target = false
     }
 
+    /// The slot, with the parts an animation moves: the tile and the line
+    /// over it that says what a probe found.
+    struct Built {
+        let view: Control
+        let tile: Button
+        let known: Label
+    }
+
     static func make(
         _ model: Model, click: @escaping () -> Void, turn: ((Int) -> Void)? = nil
-    ) -> Control {
+    ) -> Built {
         let column = Phosphor.vbox(separation: 4)
         let known = Phosphor.label(model.known.map { "IS \($0)" } ?? " ", color: Phosphor.amber, size: 14)
         known.horizontalAlignment = .center
@@ -59,6 +67,6 @@ enum SlotView {
             foot.addChild(node: Phosphor.button(">") { turn(1) })
         }
         column.addChild(node: foot)
-        return column
+        return Built(view: column, tile: button, known: known)
     }
 }

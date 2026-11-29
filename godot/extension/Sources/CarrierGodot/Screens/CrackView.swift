@@ -15,20 +15,43 @@ enum CrackView {
         case drop
     }
 
-    static func make(_ play: CrackPlay, crack: CrackState, input: @escaping (Input) -> Void) -> Control {
-        let root = Phosphor.vbox(separation: 10)
-        root.addChild(node: header(play, crack: crack))
-        let middle = Phosphor.hbox(separation: 16)
-        middle.sizeFlagsVertical = .expandFill
-        middle.addChild(node: GuessList.make(crack.guesses, legend: crack.server.feedback.legend))
-        middle.addChild(node: board(play, crack: crack, input: input))
-        root.addChild(node: middle)
-        root.addChild(node: LogPanel.make(play.log, lines: 4))
-        root.addChild(node: hand(play, crack: crack, input: input))
-        return root
+    /// The parts of a crack screen an animation moves (`CrackAnimator`).
+    final class Refs {
+        var slots: [Button] = []
+        var known: [Label] = []
+        var guessCells: [[Control]] = []
+        var guessCounts: [Control?] = []
+        var alarmBar = ProgressBar()
+        var alarmValue = Label()
+        var alarmTitle = Label()
+        var hand: [Control] = []
+        var guessButton = Button()
+        var serverLine = Control()
+        var log = Control()
     }
 
-    private static func header(_ play: CrackPlay, crack: CrackState) -> Control {
+    static func make(
+        _ play: CrackPlay, crack: CrackState, input: @escaping (Input) -> Void
+    ) -> (view: Control, refs: Refs) {
+        let refs = Refs()
+        let root = Phosphor.vbox(separation: 10)
+        root.addChild(node: header(play, crack: crack, refs: refs))
+        let middle = Phosphor.hbox(separation: 16)
+        middle.sizeFlagsVertical = .expandFill
+        let guesses = GuessList.make(crack.guesses, legend: crack.server.feedback.legend)
+        refs.guessCells = guesses.cells
+        refs.guessCounts = guesses.counts
+        middle.addChild(node: guesses.view)
+        middle.addChild(node: board(play, crack: crack, refs: refs, input: input))
+        root.addChild(node: middle)
+        let log = LogPanel.make(play.log, lines: 4)
+        refs.log = log
+        root.addChild(node: log)
+        root.addChild(node: hand(play, crack: crack, refs: refs, input: input))
+        return (root, refs)
+    }
+
+    private static func header(_ play: CrackPlay, crack: CrackState, refs: Refs) -> Control {
         let server = crack.server
         let row = Phosphor.hbox(separation: 24)
         row.addChild(node: Phosphor.label(server.name, color: Phosphor.bright, size: 22))
@@ -38,10 +61,32 @@ enum CrackView {
         }
         row.addChild(node: Phosphor.label("TURN \(crack.turn)"))
         row.addChild(node: Phosphor.spacer())
-        row.addChild(node: Phosphor.bar("ALARM", value: crack.alarm, of: play.content.alarm.max, color: Phosphor.red))
+        row.addChild(node: alarm(crack.alarm, of: play.content.alarm.max, refs: refs))
         row.addChild(node: Phosphor.label("NEXT GUESS +\(play.rules.nextGuessCost(crack))", color: Phosphor.amber))
         row.addChild(node: energy(crack.energy, of: play.content.energy, content: play.content))
         return Phosphor.panel(row)
+    }
+
+    /// ALARM, its bar and its value, kept in `refs` so a guess can fill the
+    /// bar and the high alarm can pulse it.
+    private static func alarm(_ value: Int, of max: Int, refs: Refs) -> Control {
+        let row = Phosphor.hbox(separation: 8)
+        let title = Phosphor.label("ALARM", color: Phosphor.green)
+        row.addChild(node: title)
+        let bar = ProgressBar()
+        bar.maxValue = Double(Swift.max(max, 1))
+        bar.value = Double(min(value, max))
+        bar.showPercentage = false
+        bar.customMinimumSize = Vector2(x: 220, y: 18)
+        bar.sizeFlagsVertical = .shrinkCenter
+        bar.addThemeStyleboxOverride(name: "fill", stylebox: Phosphor.box(fill: Phosphor.red, border: Phosphor.red))
+        row.addChild(node: bar)
+        let number = Phosphor.label("\(min(value, max))/\(max)", color: Phosphor.green)
+        row.addChild(node: number)
+        refs.alarmBar = bar
+        refs.alarmValue = number
+        refs.alarmTitle = title
+        return row
     }
 
     /// ENERGY and a pip for each point.
@@ -62,7 +107,9 @@ enum CrackView {
 
     /// The board, centered, with the server's programs and what you have
     /// learned above it and the prompt below.
-    private static func board(_ play: CrackPlay, crack: CrackState, input: @escaping (Input) -> Void) -> Control {
+    private static func board(
+        _ play: CrackPlay, crack: CrackState, refs: Refs, input: @escaping (Input) -> Void
+    ) -> Control {
         let column = Phosphor.vbox(separation: 12)
         column.sizeFlagsHorizontal = .expandFill
         column.alignment = .center
@@ -81,6 +128,7 @@ enum CrackView {
         let serverLine = notes.isEmpty ? "THE SERVER ONLY WATCHES." : "SERVER: " + notes.joined(separator: ", ")
         let top = RuleText.make(serverLine, content: play.content, size: 16, color: Phosphor.amber)
         top.horizontalAlignment = .center
+        refs.serverLine = top
         column.addChild(node: top)
 
         var learned = crack.facts.map(\.text)
@@ -99,9 +147,11 @@ enum CrackView {
                 number: index + 1, symbol: slot?.symbol,
                 isDial: slot.map { play.rules.kind($0.card) == .dial } ?? false, isLocked: crack.locked[index],
                 known: crack.revealed[index], selected: play.selectedSlot == index, target: play.selectedCard != nil)
-            slots.addChild(
-                node: SlotView.make(
-                    model, click: { input(.slot(index)) }, turn: { input(.turn(slot: index, step: $0)) }))
+            let built = SlotView.make(
+                model, click: { input(.slot(index)) }, turn: { input(.turn(slot: index, step: $0)) })
+            refs.slots.append(built.tile)
+            refs.known.append(built.known)
+            slots.addChild(node: built.view)
         }
         column.addChild(node: slots)
         let prompt = Phosphor.label(play.prompt, color: Phosphor.dim, size: 14)
@@ -113,7 +163,9 @@ enum CrackView {
         return column
     }
 
-    private static func hand(_ play: CrackPlay, crack: CrackState, input: @escaping (Input) -> Void) -> Control {
+    private static func hand(
+        _ play: CrackPlay, crack: CrackState, refs: Refs, input: @escaping (Input) -> Void
+    ) -> Control {
         let row = Phosphor.hbox(separation: 10)
         row.addChild(node: PileView.make("DRAW", count: crack.drawPile.count))
         let cards = Phosphor.hbox(separation: 10)
@@ -124,17 +176,30 @@ enum CrackView {
             let model = CrackCardView.Model(
                 card: card, cost: play.rules.playCost(instance), selected: play.selectedCard == index,
                 refusal: crack.isOver ? nil : play.rules.refusal(forCard: index, in: crack)?.label)
-            cards.addChild(node: CrackCardView.make(model, content: play.content) { input(.card(index)) })
+            let view = CrackCardView.make(model, content: play.content) { input(.card(index)) }
+            refs.hand.append(view)
+            cards.addChild(node: view)
         }
         if crack.hand.isEmpty { cards.addChild(node: Phosphor.label("NO CARDS IN HAND")) }
         row.addChild(node: cards)
         row.addChild(node: PileView.make("DISCARD", count: crack.discardPile.count))
 
         let buttons = Phosphor.vbox(separation: 6)
-        let guess = Phosphor.button("GUESS  +\(play.rules.nextGuessCost(crack))") { input(.send(.crack(.guess))) }
+        let traces = !crack.isOver && play.rules.guessTraces(crack)
+        let label = "GUESS  +\(play.rules.nextGuessCost(crack))" + (traces ? "\nLAST CHANCE" : "")
+        let guess = Phosphor.button(label) { input(.send(.crack(.guess))) }
         guess.customMinimumSize = Vector2(x: 170, y: 56)
-        guess.addThemeFontSizeOverride(name: "font_size", fontSize: 20)
-        guess.tooltipText = "SUBMIT THE BOARD. THE SERVER SAYS HOW CLOSE."
+        guess.addThemeFontSizeOverride(name: "font_size", fontSize: traces ? 16 : 20)
+        guess.tooltipText =
+            traces
+            ? "THIS GUESS FILLS THE ALARM. CRACK IT OR LOSE THE LINE."
+            : "SUBMIT THE BOARD. THE SERVER SAYS HOW CLOSE."
+        if traces {
+            guess.addThemeColorOverride(name: "font_color", color: Phosphor.red)
+            guess.addThemeStyleboxOverride(
+                name: "normal", stylebox: Phosphor.box(fill: Phosphor.panel, border: Phosphor.red, width: 2))
+        }
+        refs.guessButton = guess
         buttons.addChild(node: guess)
         let hold = Phosphor.button("HOLD  +\(play.content.alarm.hold)") { input(.send(.crack(.hold))) }
         hold.tooltipText = "END THE TURN WITHOUT A GUESS. DRAW AGAIN."

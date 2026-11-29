@@ -4,7 +4,17 @@ import SwiftGodot
 /// Every guess so far, one a row: its number, its symbols, and what the
 /// server said. Per-slot marks sit under their symbols, colored.
 enum GuessList {
-    static func make(_ guesses: [CrackGuess], legend: String) -> Control {
+    /// The list, with the parts an animation reveals: each row's cells and
+    /// its counts (nil for per-slot marks).
+    struct Built {
+        let view: Control
+        let cells: [[Control]]
+        let counts: [Control?]
+    }
+
+    static func make(_ guesses: [CrackGuess], legend: String) -> Built {
+        var cells: [[Control]] = []
+        var countViews: [Control?] = []
         let box = Phosphor.vbox(separation: 6)
         box.addChild(node: Phosphor.label("GUESSES", color: Phosphor.bright, size: 18))
         if guesses.isEmpty {
@@ -14,12 +24,20 @@ enum GuessList {
             let row = Phosphor.hbox(separation: 10)
             row.addChild(node: Phosphor.label((index < 9 ? " " : "") + "\(index + 1)", color: Phosphor.dim, size: 16))
             let symbols = Phosphor.hbox(separation: 4)
+            var rowCells: [Control] = []
             for (slot, symbol) in guess.symbols.enumerated() {
-                symbols.addChild(node: cell(symbol ?? ".", mark: guess.feedback.marks?[slot]))
+                let view = cell(symbol ?? ".", mark: guess.feedback.marks?[slot])
+                rowCells.append(view)
+                symbols.addChild(node: view)
             }
             row.addChild(node: symbols)
+            cells.append(rowCells)
             if guess.feedback.marks == nil {
-                row.addChild(node: counts(guess.feedback))
+                let view = counts(guess.feedback)
+                countViews.append(view)
+                row.addChild(node: view)
+            } else {
+                countViews.append(nil)
             }
             box.addChild(node: row)
         }
@@ -28,7 +46,7 @@ enum GuessList {
         note.autowrapMode = .wordSmart
         box.addChild(node: note)
         box.customMinimumSize = Vector2(x: 330, y: 0)
-        return Phosphor.panel(box)
+        return Built(view: Phosphor.panel(box), cells: cells, counts: countViews)
     }
 
     /// A symbol in a small box; with a mark, the box shows it: bright for a

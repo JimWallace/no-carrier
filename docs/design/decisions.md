@@ -890,3 +890,91 @@ opens on the crack run.
   `crack-cards`, `crack-slots`, `crack-guesses`.
 - **`--hover X,Y`** moves the mouse for a tooltip screenshot.
 
+### Animation for tension (2026-11-28, the maintainer's direction)
+
+"Every choice and every placement matters. It needs to feel that way too."
+The Godot crack now animates each action's events (`CrackAnimator`).
+
+- **A guess is revealed slot by slot** (0.34 s a slot): the tile flashes as
+  the server reads it and the mark lands in the guess list; a 0.5 s pause;
+  then the counts, or NOTHING. The alarm bar then climbs, the screen
+  flashes red and shakes, harder the fuller the alarm. The new hand comes
+  after.
+- **Clicks wait while an animation plays,** so the verdict cannot be
+  skipped.
+- **Pressure between actions:** from 60% alarm the bar pulses, faster from
+  80%, where a red frame breathes round the screen and TRACE IMMINENT
+  blinks. A guess that would fill the alarm turns the GUESS button red with
+  LAST CHANCE (`CrackEngine.guessTraces`, so the frontend restates no
+  rule).
+- **The server's moves are banners:** SCRAMBLE jolts the two slots it swaps,
+  CODE ROTATED blinks what the probes found. Placing a card pops its tile;
+  a probe's answer blinks in.
+- **Endings:** a winning guess fills the bar quietly, then the board lights
+  up in a wave with ACCESS GRANTED; a traced line floods red, shakes hard,
+  and shows NO CARRIER. The reward or the end dialog follows.
+- **How:** the screen is still redrawn from the state after each action;
+  the animation starts from the new screen and works backwards from the
+  events (it hides the last guess's marks and puts the alarm bar back, then
+  replays them). Every tween is created on the node it moves, so a redraw
+  stops it.
+- **Recording:** `--live card:1,slot:0,guess` plays clicks one at a time
+  with the animations, then quits; with Godot's `--write-movie` and
+  `--fixed-fps 30` it records a crack frame by frame.
+- **No sound yet** (CLAUDE.md, "What Not To Do"). The timeline has the beats
+  a soundtrack would follow: a tick per slot, the pause, the verdict, the
+  alarm's pulse.
+
+## Addendum 04 — The breach (2026-11-28, the maintainer's direction)
+
+After the code puzzle, the maintainer asked for cards that are programs
+rather than values, a server whose defences come from what it is, a
+password won rather than guessed, and a choice of when to stop
+(`docs/design/addendum-04-breach.md`).
+
+- **A new prototype, `carrier breach`, beside `carrier crack`.** Its own
+  engine (`BreachEngine`), content (`breach.json`, read into
+  `ContentPack.breach`), bot (`BreachBot`) and sim.
+- **The Godot frontend opens on the breach;** `--mode crack` and
+  `--mode contract` show the others. The smoke test checks all three.
+- **The haul is lost on a trace; RECON banks on reaching a foothold.** The
+  maintainer had not answered either question; these were the defaults
+  proposed, and each is one line of `breach.json` (`banked`).
+- **A hidden property is a gamble, not a refusal:** a program that depends
+  on one can run; if the property is against it, it fails, costs its
+  energy and noise, and the property becomes known.
+- **Wrong system is refused before missing access,** because it says the
+  program can never work here.
+- **Reaching a new depth escalates the sysop's plan** to a move that depth
+  woke, but its clock keeps running: going deeper never dodges a move that
+  is due. Its plan is always shown, with when it comes.
+- **A patch reveals nothing:** the player learns the kernel was patched only
+  if they already knew it was old.
+- **Tuned by sim** (addendum 04, §8): loud 7 alarm a point, TRACES +15,
+  the sysop acting every turn on corporate and root and every 2 on a kiosk.
+- **The crack's animation pieces are shared:** the breach uses the same
+  stage, banners, alarm climb, trace and pressure (`CrackAnimator`).
+- **Not yet:** a run of breaches with rewards, keyword tooltips on breach
+  cards, the MCP tools.
+
+## Addendum 04 v2 — Tools per stage (2026-11-29, the maintainer's direction)
+
+The maintainer asked that different tools help at different stages, that
+different approaches succeed in different ways, and that some depend on
+owned neighbours (addendum 04, §5 and §6).
+
+- **CREDENTIALS is a password meter** sized by the hidden policy (weak 6,
+  strong 18), chipped by programs; PHISH and PASSWORD REUSE skip it.
+- **SHELL is a combo:** OVERFLOW sets up, PAYLOAD pays off in the same turn.
+- **ROOT comes from properties, trust or waiting.** SHADOW DUMP, PASS THE
+  HASH and REMOTE LOGIN are gone.
+- **Daemons stay in RAM** (2 slots, `ram`), not in the discard.
+- **Owned neighbours are a number per server** (the role's range, or
+  `--owned`), not a network map. The maintainer said yes to "owned
+  neighbours"; the number was the proposal's lighter option.
+- **The approach decides the aftermath** (quiet under 35 alarm, loud at 70,
+  social): the overlay says it; nothing reads it until runs.
+- **ROTATES PASSWORDS refills the meter.** Without it, any chip re-cracked
+  the password at once.
+- **Jacking out keeps a banked prize** even after the access is lost.
+

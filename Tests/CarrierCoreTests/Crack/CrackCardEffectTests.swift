@@ -173,6 +173,16 @@ import Testing
         #expect(engine.refusal(forCard: 0, in: state) == .noEnergy)
     }
 
+    @Test func aGuessThatFillsTheAlarmIsKnownBeforehand() {
+        var nearlyFull = server
+        nearlyFull.alarmPerGuess = content.alarm.max / 2
+        let engine = CrackEngine(content: content)
+        var state = engine.start(seed: 6, server: nearlyFull).0
+        #expect(!engine.guessTraces(state))
+        state = engine.apply(.guess, to: state).0
+        #expect(engine.guessTraces(state))
+    }
+
     @Test func factsHoldForTheCodesTheyDescribe() {
         #expect(CrackFact.contains(symbol: "A", true).holds(for: ["A", "K"]))
         #expect(!CrackFact.contains(symbol: "A", true).holds(for: ["E", "K"]))

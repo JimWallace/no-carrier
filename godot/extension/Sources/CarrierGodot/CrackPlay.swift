@@ -8,6 +8,8 @@ struct CrackPlay {
     let engine: CrackRunEngine
     private(set) var state: CrackRunState
     private(set) var log: [String] = []
+    /// The events of the last action, for the animation.
+    private(set) var lastEvents: [CrackRunEvent] = []
     /// The crack under way, or the last one once the run is past it.
     var crack: CrackState? { state.currentOrLastCrack }
     /// A hand card picked, waiting for a slot.
@@ -28,6 +30,7 @@ struct CrackPlay {
     mutating func send(_ action: CrackRunAction) {
         let (next, events) = engine.apply(action, to: state)
         state = next
+        lastEvents = events
         append(events)
         selectedCard = nil
         selectedSlot = nil
