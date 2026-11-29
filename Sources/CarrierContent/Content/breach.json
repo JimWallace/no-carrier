@@ -287,6 +287,18 @@
     ]
   },
   "cards": [
+    {"id": "r-brute", "name": "BRUTE FORCE", "cost": 1, "loud": 2, "net": "flood", "power": 2},
+    {"id": "r-tunnel", "name": "SSH TUNNEL", "cost": 1, "loud": 0, "net": "quiet", "power": 1},
+    {"id": "r-exploit", "name": "EXPLOIT", "cost": 3, "loud": 2, "net": "inject", "power": 5},
+    {"id": "r-kill", "name": "KILL -9", "cost": 2, "loud": 1, "net": "inject", "power": 1, "ability": {"op": "kill"}},
+    {"id": "r-phish", "name": "PHISH", "cost": 3, "loud": 0, "net": "handshake", "power": 0, "ability": {"op": "steal", "amount": 3}},
+    {"id": "r-keylogger", "name": "KEYLOGGER", "cost": 2, "loud": 0, "net": "sniff", "power": 1, "ability": {"op": "boost", "amount": 1}},
+    {"id": "r-rootkit", "name": "ROOTKIT", "cost": 3, "loud": 0, "net": "quiet", "power": 2, "ability": {"op": "protect"}},
+    {"id": "r-worm", "name": "WORM", "cost": 1, "loud": 1, "net": "flood", "power": 1, "ability": {"op": "grow", "amount": 1}},
+    {"id": "r-ghost", "name": "GHOST", "cost": 3, "loud": 0, "net": "pivot", "power": 4, "ability": {"op": "hidden"}},
+    {"id": "r-zero-day", "name": "ZERO DAY", "cost": 5, "loud": 0, "net": "inject", "power": 2, "ability": {"op": "perCard", "amount": 2}},
+    {"id": "r-fingerprint", "name": "FINGERPRINT", "cost": 1, "loud": 0, "net": "scan", "power": 0, "ability": {"op": "fingerprint"}},
+    {"id": "r-sniffer", "name": "SNIFFER", "cost": 1, "loud": 0, "net": "sniff", "power": 1, "ability": {"op": "sniff"}},
     {
       "id": "nmap",
       "name": "NMAP",
@@ -714,6 +726,274 @@
       {
         "spec": "org",
         "depth": 3
+      }
+    ]
+  },
+  "regions": {
+    "window": 6,
+    "hold": 2,
+    "slots": 4,
+    "regions": [
+      "NETWORK",
+      "ACCOUNTS",
+      "SYSTEM"
+    ],
+    "openingHand": 3,
+    "drawPerTurn": 1,
+    "maxHand": 7,
+    "startEnergy": 1,
+    "maxEnergy": 6,
+    "starterDeck": [
+      "r-brute",
+      "r-brute",
+      "r-tunnel",
+      "r-worm",
+      "r-kill",
+      "r-keylogger",
+      "r-phish",
+      "r-exploit",
+      "r-ghost",
+      "r-fingerprint"
+    ],
+    "pool": [
+      "r-fingerprint",
+      "r-sniffer",
+      "r-zero-day",
+      "r-exploit",
+      "r-kill",
+      "r-ghost",
+      "r-rootkit",
+      "r-worm",
+      "r-keylogger",
+      "r-phish",
+      "r-tunnel"
+    ],
+    "rules": [
+      {
+        "id": "open-port",
+        "name": "OPEN PORT",
+        "op": "bonus",
+        "amount": 2
+      },
+      {
+        "id": "slow-modem",
+        "name": "2400 BAUD",
+        "op": "cap",
+        "amount": 2
+      },
+      {
+        "id": "disk-cache",
+        "name": "DISK CACHE",
+        "op": "double"
+      },
+      {
+        "id": "var-log",
+        "name": "/VAR/LOG",
+        "op": "loud",
+        "amount": 200
+      },
+      {
+        "id": "air-gap",
+        "name": "AIR GAP",
+        "op": "quiet"
+      },
+      {
+        "id": "bastion",
+        "name": "BASTION HOST",
+        "op": "iceBonus",
+        "amount": 2
+      }
+    ],
+    "sysopCards": [
+      {
+        "id": "packet-filter",
+        "name": "PACKET FILTER",
+        "cost": 1,
+        "op": "ice",
+        "amount": 2
+      },
+      {
+        "id": "firewall",
+        "name": "FIREWALL",
+        "cost": 1,
+        "op": "ice",
+        "amount": 3
+      },
+      {
+        "id": "black-ice",
+        "name": "BLACK ICE",
+        "cost": 3,
+        "op": "ice",
+        "amount": 6
+      },
+      {
+        "id": "kill-session",
+        "name": "KILL SESSION",
+        "cost": 2,
+        "op": "kill"
+      },
+      {
+        "id": "rotate",
+        "name": "ROTATE PASSWORDS",
+        "cost": 2,
+        "op": "weaken",
+        "amount": 2
+      },
+      {
+        "id": "honeypot",
+        "name": "HONEYPOT",
+        "cost": 1,
+        "op": "trap"
+      },
+      {
+        "id": "trace",
+        "name": "TRACE",
+        "cost": 1,
+        "op": "alarm",
+        "amount": 12
+      }
+    ],
+    "sysopRigs": [
+      {
+        "role": "kiosk",
+        "cpu": "PENTAGON 60",
+        "startEnergy": 1,
+        "maxEnergy": 2,
+        "openingHand": 3,
+        "drawPerTurn": 1,
+        "deck": [
+          "packet-filter",
+          "packet-filter",
+          "packet-filter",
+          "packet-filter",
+          "packet-filter",
+          "firewall",
+          "honeypot",
+          "honeypot",
+          "rotate",
+          "packet-filter"
+        ],
+        "traits": 1,
+        "traitPool": [
+          "lazy-admin",
+          "second-admin"
+        ],
+        "alarm": false
+      },
+      {
+        "role": "corporate",
+        "cpu": "PENTAGON 90",
+        "startEnergy": 1,
+        "maxEnergy": 5,
+        "openingHand": 3,
+        "drawPerTurn": 1,
+        "deck": [
+          "firewall",
+          "firewall",
+          "firewall",
+          "black-ice",
+          "black-ice",
+          "kill-session",
+          "kill-session",
+          "rotate",
+          "honeypot",
+          "trace"
+        ],
+        "traits": 2,
+        "traitPool": [
+          "ids",
+          "backup-tapes",
+          "auto-patch",
+          "second-admin",
+          "lazy-admin"
+        ],
+        "alarm": true
+      },
+      {
+        "role": "root",
+        "cpu": "SPARQ 20",
+        "startEnergy": 2,
+        "maxEnergy": 6,
+        "openingHand": 4,
+        "drawPerTurn": 1,
+        "deck": [
+          "firewall",
+          "firewall",
+          "black-ice",
+          "black-ice",
+          "black-ice",
+          "kill-session",
+          "kill-session",
+          "rotate",
+          "rotate",
+          "honeypot",
+          "trace",
+          "trace"
+        ],
+        "traits": 3,
+        "traitPool": [
+          "ids",
+          "backup-tapes",
+          "auto-patch",
+          "second-admin"
+        ],
+        "alarm": true
+      }
+    ],
+    "sysopTraits": [
+      {
+        "id": "ids",
+        "name": "IDS",
+        "op": "ids",
+        "amount": 1
+      },
+      {
+        "id": "backup-tapes",
+        "name": "BACKUP TAPES",
+        "op": "backupTapes",
+        "amount": 4
+      },
+      {
+        "id": "auto-patch",
+        "name": "AUTO-PATCH",
+        "op": "autoPatch",
+        "amount": 2,
+        "region": "SYSTEM"
+      },
+      {
+        "id": "second-admin",
+        "name": "SECOND ADMIN",
+        "op": "secondAdmin",
+        "amount": 2,
+        "turn": 4
+      },
+      {
+        "id": "lazy-admin",
+        "name": "LAZY ADMIN",
+        "op": "lazyAdmin"
+      }
+    ],
+    "intel": [
+      {
+        "region": "NETWORK",
+        "reveals": [
+          "deck"
+        ],
+        "traits": 0
+      },
+      {
+        "region": "ACCOUNTS",
+        "reveals": [
+          "hand"
+        ],
+        "traits": 1
+      },
+      {
+        "region": "SYSTEM",
+        "reveals": [
+          "energy"
+        ],
+        "traits": 1
       }
     ]
   }
