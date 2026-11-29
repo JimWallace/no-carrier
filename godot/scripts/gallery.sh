@@ -20,7 +20,7 @@ out="$(cd "$out" && pwd)"
 
 for sheet in "${sheets[@]}"; do
     case "$sheet" in
-        cards) size=1440x1320 ;;
+        cards | dialogs) size=1440x1320 ;;
         *) size=1440x900 ;;
     esac
     "$godot" --path "$here/project" --rendering-driver opengl3 --resolution "$size" \

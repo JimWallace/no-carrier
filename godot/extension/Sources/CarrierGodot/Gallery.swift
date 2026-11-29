@@ -149,6 +149,20 @@ enum Gallery {
             ("loot", Phosphor.panel(Overlay.reward(session, choices: Array(loot)) { _ in })),
             ("won", Phosphor.panel(Overlay.ended(session, outcome: .won) {})),
             ("traced", Phosphor.panel(Overlay.ended(session, outcome: .traced) {})),
+            (
+                "end of turn",
+                TurnBanner.make(
+                    ended: 1, lines: ["END: DISCARD 3", "SENTRY: TRACE +3", "-- TURN 2 -- 3 CYCLES"], took: 0)
+            ),
+            (
+                "end of turn, hurt",
+                TurnBanner.make(
+                    ended: 2,
+                    lines: [
+                        "END: DISCARD 5", "WATCHDOG: ATTACK 5", "PROXY -3 INTEGRITY -2 (38)", "-- TURN 3 -- 3 CYCLES",
+                    ],
+                    took: 2)
+            ),
         ]
     }
 }

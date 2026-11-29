@@ -20,6 +20,8 @@ final class NoCarrierGame: Control {
     private var content: ContentPack?
     private var session: ContractSession?
     private var screen: Control?
+    /// The END OF TURN banner while it shows, over the screen.
+    private var banner: Control?
     private var screenshotPath: String?
     private var framesUntilShot = 0
     private var clicks: [Vector2] = []
@@ -102,8 +104,67 @@ final class NoCarrierGame: Control {
     }
 
     private func send(_ action: ContractAction) {
+        let logCount = session?.log.count ?? 0
+        let fight = session?.state.fight
         session?.send(action)
         redraw()
+        // When the turn ends the fight, the overlay for the new phase says
+        // what happened, so the banner shows only while the fight goes on.
+        if case .fight(.endTurn) = action, let session, let fight, let integrity = session.state.fight?.integrity {
+            showBanner(
+                TurnBanner.make(
+                    ended: fight.turn, lines: Array(session.log.dropFirst(logCount)),
+                    took: max(fight.integrity - integrity, 0)),
+                hurt: integrity < fight.integrity)
+        }
+    }
+
+    /// Flashes the screen and shows `card` over it: it fades in, holds,
+    /// and fades out. While it holds it takes the clicks, so a double click
+    /// on END TURN does not end the next turn too.
+    private func showBanner(_ card: Control, hurt: Bool) {
+        if let banner {
+            removeChild(node: banner)
+            banner.queueFree()
+        }
+        let holder = Control()
+        holder.setAnchorsAndOffsetsPreset(.fullRect)
+        holder.mouseFilter = .stop
+        let flash = ColorRect()
+        var tint = hurt ? Phosphor.red : Phosphor.bright
+        tint.alpha = hurt ? 0.35 : 0.18
+        flash.color = tint
+        flash.setAnchorsAndOffsetsPreset(.fullRect)
+        flash.mouseFilter = .ignore
+        let veil = ColorRect()
+        veil.color = Color(r: 0, g: 0, b: 0, a: 0.45)
+        veil.setAnchorsAndOffsetsPreset(.fullRect)
+        veil.mouseFilter = .ignore
+        holder.addChild(node: veil)
+        holder.addChild(node: flash)
+        let center = CenterContainer()
+        center.setAnchorsAndOffsetsPreset(.fullRect)
+        center.mouseFilter = .ignore
+        center.addChild(node: card)
+        holder.addChild(node: center)
+        holder.modulate = Color(r: 1, g: 1, b: 1, a: 0)
+        addChild(node: holder)
+        banner = holder
+
+        let flashTween = flash.createTween()
+        let tween = holder.createTween()
+        _ = flashTween.tweenProperty(object: flash, property: "color:a", finalVal: Variant(0.0), duration: 0.45)
+        _ = tween.tweenProperty(object: holder, property: "modulate:a", finalVal: Variant(1.0), duration: 0.12)
+        _ = tween.tweenInterval(time: 1.1)
+        _ = tween.tweenCallback(Callable { [weak holder] in holder?.mouseFilter = .ignore })
+        _ = tween.tweenProperty(object: holder, property: "modulate:a", finalVal: Variant(0.0), duration: 0.45)
+        _ = tween.tweenCallback(
+            Callable { [weak self, weak holder] in
+                guard let self, let holder, self.banner === holder else { return }
+                self.removeChild(node: holder)
+                holder.queueFree()
+                self.banner = nil
+            })
     }
 
     private func redraw() {
