@@ -645,7 +645,8 @@ shows the machine, and adds three experiments that give cards something on
 it to change. Each is a first guess for the playtest.
 
 **Always on (presentation; no event or rule changes, so the golden
-transcripts do not change):**
+transcripts do not change). With every flag off, ports, accounts and files
+are only words derived from the state, so they need no event:**
 
 - **Each layer says what its HP stands for.** `FightState.readout(of:)`
   (CarrierCore, so every frontend says the same): FIREWALL shows
@@ -661,8 +662,9 @@ transcripts do not change):**
   terminal prints it under the card's own line.
 - **The hand previews each card**: `3 BRUTE.EXE 1 FW 10>4 ATK 6`.
   `Engine.preview(playing:in:)` plays the card on a copy of the state, so
-  the preview includes weakness, carry-over and every bonus, and can never
-  disagree with the rules. MCP shows it as `would_do`.
+  the preview includes carry-over and every bonus. Before PROBE the copy
+  has no weak or resist tags, so the preview gives nothing away; after it,
+  the preview matches the rules exactly. MCP shows it as `would_do`.
 - **Files come into view**: the system files when FIREWALL falls, a user's
   home when the player holds that account, everything when AUTH falls. The
   log names new ones (`NEW FILES:`), and a new `LS` command lists them.
@@ -691,9 +693,11 @@ transcripts do not change):**
 - **`services` (B.7).** A card with `needsOpenPort` (OVERFLOW, STACK
   SMASH, INJECT) is refused (`NO PORT`) while FIREWALL is the current layer
   and no service is open yet. A machine whose family lists no services has
-  no port to wait for. For now this is only a restriction; the playtest
-  should say whether it needs a reward too. Lives in
-  `FightResolver+Play.swift`.
+  no port to wait for. With the flag on, an open port is a rule, so a port
+  that damage opens or HARDEN closes is an event (`portOpened`,
+  `portClosed`); off, the log's derived line says it instead. For now this
+  is only a restriction; the playtest should say whether it needs a reward
+  too. Lives in `FightResolver+Play.swift` and `FightResolver+Damage.swift`.
 
 **Fixed on the way:** the interactive screen did not erase the rest of a
 row, so in the 80-column layout a shorter panel line left the end of the

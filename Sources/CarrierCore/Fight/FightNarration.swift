@@ -20,19 +20,17 @@ public enum FightNarration {
         from before: FightState, to after: FightState, content: ContentPack, flags: FlagSet
     ) -> [String] {
         var lines: [String] = []
-        let opened = after.openServices(content: content)
-        for service in opened.dropFirst(before.openServices(content: content).count) {
-            lines.append("PORT \(service) OPEN")
+        // With the `services` flag the ports are rules, and events say so.
+        if !flags[.services] {
+            let opened = after.openServices(content: content)
+            let wasOpen = before.openServices(content: content)
+            for service in opened.dropFirst(wasOpen.count) { lines.append("PORT \(service) OPEN") }
+            for service in wasOpen.dropFirst(opened.count) { lines.append("PORT \(service) CLOSED") }
         }
         for kind in [LayerKind.auth, .kernel] {
             let old = before.readout(of: kind, content: content, flags: flags)
             let new = after.readout(of: kind, content: content, flags: flags)
             if let new, new != old { lines.append("\(kind.label): \(new)") }
-        }
-        let wasOpen = before.openServices(content: content).count
-        if opened.count < wasOpen, let new = after.readout(of: .firewall, content: content, flags: flags) {
-            // HARDEN can close ports again.
-            lines.append("FIREWALL: \(new)")
         }
         let seen = before.visibleFiles(content: content, flags: flags)
         let fresh = after.visibleFiles(content: content, flags: flags).filter { !seen.contains($0) }

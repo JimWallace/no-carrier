@@ -89,11 +89,13 @@ extension FightResolver {
             changeTrace(by: amount)
         case .harden(let amount):
             guard let index = fight.currentLayerIndex else { return }
+            let open = fight.openServices(content: content)
             fight.machine.layers[index].hp += amount
             fight.machine.layers[index].maxHP = max(fight.machine.layers[index].maxHP, fight.machine.layers[index].hp)
             emit(
                 .layerHardened(
                     layer: fight.machine.layers[index].kind, amount: amount, hp: fight.machine.layers[index].hp))
+            reportPorts(since: open)
         case .purgeDaemon:
             purgeLargestDaemon()
         case .injectMalware(let cardID):

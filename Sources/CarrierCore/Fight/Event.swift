@@ -36,6 +36,8 @@ public enum Event: Codable, Sendable, Equatable {
     case statusSet(name: String)
     case statusExpired(name: String)
     case accountTaken(user: String)
+    case portOpened(service: String)
+    case portClosed(service: String)
     case transferStarted(totalMB: Int)
     case transferProgressed(by: Int, doneMB: Int, totalMB: Int)
     case transferComplete
@@ -119,6 +121,10 @@ public enum Event: Codable, Sendable, Equatable {
             return "\(name) CLEARED"
         case .accountTaken(let user):
             return "ACCOUNT TAKEN: \(user)"
+        case .portOpened(let service):
+            return "PORT \(service) OPEN"
+        case .portClosed(let service):
+            return "PORT \(service) CLOSED"
         case .transferStarted(let total):
             return "TRANSFER STARTED: \(total) MB"
         case .transferProgressed(let delta, let done, let total):

@@ -113,14 +113,29 @@ import Testing
         #expect(refused == start)
         #expect(events == [.actionRejected(reason: .noOpenPort(cardID: "overflow"))])
         // Two BRUTEs take 12 of 20: one of LINNET's three ports opens.
-        let (opened, _) = play([1, 1], from: start)
+        let (opened, played) = play([1, 1], from: start)
         #expect(opened.fight.openServices(content: content) == ["79 FINGER"])
+        #expect(played.contains(.portOpened(service: "79 FINGER")))
         #expect(engine.rejection(forPlaying: 0, in: opened.fight, rules: opened.rules) == nil)
     }
 
-    @Test func withoutTheFlagAPortCardRunsAtOnce() {
-        let start = linnet(["overflow"]).state(content: content)
+    @Test func hardenClosesAPortWithAnEvent() {
+        var fixture = linnet([], flags: [.services])
+        fixture.layers = [SecurityLayer(kind: .firewall, hp: 20), SecurityLayer(kind: .auth, hp: 20)]
+        fixture.ice = ["gatekeeper"]
+        var state = fixture.state(content: content)
+        // 8 of 20 down: one port open. GATEKEEPER opens with HARDEN 5.
+        state.fight.machine.layers[0].hp = 12
+        let (_, events) = engine.apply(.endTurn, to: state)
+        #expect(events.contains(.layerHardened(layer: .firewall, amount: 5, hp: 17)))
+        #expect(events.contains(.portClosed(service: "79 FINGER")))
+    }
+
+    @Test func withoutTheFlagAPortCardRunsAtOnceAndNoPortEventFires() {
+        let start = linnet(["overflow", "brute", "brute"]).state(content: content)
         #expect(engine.rejection(forPlaying: 0, in: start.fight, rules: start.rules) == nil)
+        let (_, events) = play([1, 1], from: start)
+        #expect(!events.contains(.portOpened(service: "79 FINGER")))
     }
 
     @Test func aMachineWithNoServicesHasNoPortToWaitFor() {
@@ -202,6 +217,20 @@ import Testing
         #expect(engine.preview(playing: 0, in: state)?.label == "FW 4>0 AUTH 20>18")
         #expect(engine.preview(playing: 1, in: state)?.label == nil)
         #expect(engine.preview(playing: 2, in: state) == nil)
+    }
+
+    @Test func thePreviewHidesTheWeaknessUntilProbe() {
+        var fixture = linnet(["brute"])
+        fixture.weak = [.privesc]
+        fixture.resist = [.overflow]
+        fixture.hand = ["sudo", "overflow"]
+        var state = fixture.state(content: content)
+        // SUDO is privesc: 4 dmg, x1.5 once the weakness is known.
+        #expect(engine.preview(playing: 0, in: state)?.label == "FW 20>16")
+        #expect(engine.preview(playing: 1, in: state)?.label == "FW 20>15")
+        state.fight.revealed = true
+        #expect(engine.preview(playing: 0, in: state)?.label == "FW 20>14")
+        #expect(engine.preview(playing: 1, in: state)?.label == "FW 20>18")
     }
 
     @Test func aCardShowsOnlyTheMechanicsThatAreOn() throws {
