@@ -16,6 +16,8 @@ enum BreachCardView {
         /// Whether noise counts here: without it, LOUD and QUIET mean
         /// nothing and are not shown.
         var showNoise = true
+        /// Region breach: the card's power, shown as a badge.
+        var power: Int?
     }
 
     static func make(_ model: Model, click: @escaping () -> Void) -> Control {
@@ -48,6 +50,11 @@ enum BreachCardView {
         top.mouseFilter = .pass
         top.addChild(node: badge("\(card.cost)", fill: usable ? Phosphor.bright : Phosphor.dim))
         top.addChild(node: Phosphor.spacer())
+        if let power = model.power {
+            let value = Phosphor.label("\(power)", color: Phosphor.bright, size: 26)
+            value.tooltipText = "POWER"
+            top.addChild(node: value)
+        }
         if !model.showNoise {
             // No noise on this server: nothing to say.
         } else if card.loud > 0 {

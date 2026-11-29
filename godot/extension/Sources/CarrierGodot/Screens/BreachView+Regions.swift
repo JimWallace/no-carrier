@@ -81,10 +81,10 @@ extension BreachView {
         box.addChild(node: slotRow(iceCards, slots: slots, refs: refs))
         let next = Phosphor.vbox(separation: 2)
         next.customMinimumSize = Vector2(x: 0, y: 40)
-        if region.trapped { next.addChild(node: plate("HONEYPOT: YOUR NEXT CARD HERE DIES", Phosphor.red)) }
+        if region.trapped { next.addChild(node: plate("HONEYPOT: YOUR NEXT CARD HERE IS DELETED", Phosphor.red)) }
         for move in state.board?.sysopNext ?? [] where move.region == index {
             guard let card = engine.content.regions?.sysopCard(move.card.cardID) else { continue }
-            next.addChild(node: plate("NEXT: \(card.name): \(card.text)", Phosphor.red))
+            next.addChild(node: plate("NEXT: " + card.telegraph, Phosphor.red))
         }
         box.addChild(node: next)
 
@@ -248,7 +248,10 @@ extension BreachView {
         let column = Phosphor.vbox(separation: 10)
         column.customMinimumSize = Vector2(x: 300, y: 0)
         let rig = Phosphor.vbox(separation: 4)
-        rig.addChild(node: Phosphor.label("SYSOP RIG", color: Phosphor.amber, size: 18))
+        let title = Phosphor.label("SYSOP RIG", color: Phosphor.amber, size: 18)
+        title.tooltipText = play.content.regions?.sysopRig(state.server.roleID)?.cpu ?? ""
+        title.mouseFilter = .pass
+        rig.addChild(node: title)
         for spec in play.engine.sysopSpecs(state) {
             let row = Phosphor.hbox(separation: 6)
             row.addChild(node: Phosphor.label(spec.label, color: Phosphor.dim, size: 13))
@@ -276,19 +279,17 @@ extension BreachView {
                     line.autowrapMode = .wordSmart
                     rig.addChild(node: line)
                 } else {
-                    rig.addChild(
-                        node: Phosphor.label("?? HIDDEN. HOLD REGIONS OR FINGERPRINT", color: Phosphor.dim, size: 12))
+                    let unknown = Phosphor.label(trait.name, color: Phosphor.dim, size: 12)
+                    unknown.tooltipText = "FOUND WHEN IT FIRES, BY HOLDING REGIONS, OR BY FINGERPRINT"
+                    unknown.mouseFilter = .pass
+                    rig.addChild(node: unknown)
                 }
             }
         }
-        rig.addChild(node: Phosphor.label("NEXT MOVES", color: Phosphor.amber, size: 15))
-        let next = state.board?.sysopNext ?? []
-        if next.isEmpty { rig.addChild(node: Phosphor.label("NOTHING", color: Phosphor.dim, size: 13)) }
-        for move in next {
+        // Moves aimed at a region show on that region; only the rest here.
+        for move in state.board?.sysopNext ?? [] where move.region == nil {
             guard let card = play.content.regions?.sysopCard(move.card.cardID) else { continue }
-            let place = move.region.flatMap { state.board?.regions[$0].name } ?? "THE LINE"
-            let line = Phosphor.label("\(card.name) > \(place)\n  \(card.text)", color: Phosphor.red, size: 13)
-            rig.addChild(node: line)
+            rig.addChild(node: Phosphor.label("NEXT: " + card.telegraph, color: Phosphor.red, size: 13))
         }
         let panel = Phosphor.panel(rig)
         panel.addThemeStyleboxOverride(

@@ -25,8 +25,8 @@ extension BreachEngine {
         let known = board.knownSpecs
         return [
             BreachSpec(
-                label: BreachIntel.Spec.energy.label, value: rig.cpu,
-                effect: known.contains(.energy) ? "ENERGY \(board.sysopEnergy) OF \(rig.maxEnergy)" : "ENERGY ??"),
+                label: BreachIntel.Spec.energy.label, value: "",
+                effect: known.contains(.energy) ? "\(board.sysopEnergy) OF \(rig.maxEnergy)" : "??"),
             BreachSpec(
                 label: BreachIntel.Spec.hand.label,
                 value: known.contains(.hand) ? "\(board.sysopHand.count) CARDS" : "??",
@@ -44,7 +44,7 @@ extension BreachEngine {
         guard let board = state.board else { return [] }
         return board.traits.map { id in
             guard board.knownTraits.contains(id), let trait = content.regions?.trait(id) else {
-                return ("?? UNKNOWN", nil)
+                return ("?? UNKNOWN TRAIT", nil)
             }
             return (trait.name, trait.text)
         }
@@ -55,7 +55,7 @@ extension BreachIntel.Spec {
     /// The sysop panel line it fills.
     public var label: String {
         switch self {
-        case .energy: "CPU"
+        case .energy: "ENERGY"
         case .hand: "HAND"
         case .deck: "DECK"
         }

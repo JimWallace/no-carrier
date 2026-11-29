@@ -94,13 +94,13 @@ public enum BreachEvent: Codable, Sendable, Equatable {
         case .specsLearned(let lines): "LEARNED: " + lines.joined(separator: ", ")
         case .pivoted: "PIVOT: HALF NOISE THIS TURN"
         case .ruleRevealed(let region, let rule, let text): "\(region) IS \(rule): \(text)"
-        case .programRun(_, let card, let region, let power): "\(card) INTO \(region): PWR \(power)"
+        case .programRun(_, let card, let region, let power): "\(card) \(power) INTO \(region)"
         case .trapSprung(let card, let region): "HONEYPOT IN \(region) DELETES \(card)"
         case .programDeleted(_, let name, let region): "\(name) IN \(region) DELETED"
-        case .sysopWillPlay(let plays):
-            "SYSOP WILL PLAY: " + (plays.isEmpty ? "NOTHING" : plays.joined(separator: ", "))
+        // The board shows the sysop's next moves; the log stays quiet.
+        case .sysopWillPlay: ""
         case .sysopPlays(let card, let region): "SYSOP PLAYS \(card)" + (region.map { " INTO \($0)" } ?? "")
-        case .iceUp(_, let card, let region, let power): "\(card) UP IN \(region): PWR \(power)"
+        case .iceUp(_, let card, let region, let power): "SYSOP: \(card) \(power) INTO \(region)"
         case .iceDeleted(_, let name, let region): "\(name) IN \(region) DELETED"
         case .iceStolen(_, let name, let region): "\(name) IN \(region) IS YOURS"
         case .weakened(let region, let amount): "YOUR PROGRAMS IN \(region) -\(amount)"
@@ -110,12 +110,13 @@ public enum BreachEvent: Codable, Sendable, Equatable {
         case .traitFired(let name): "SYSOP TRAIT: \(name)"
         case .rigLearned(let lines): "SYSOP RIG: " + lines.joined(separator: ", ")
         case .windowClosed(let held, let needed):
-            "WINDOW CLOSED. HELD \(held.count), NEEDED \(needed): "
+            "LAST TURN OVER. HELD \(held.count) OF \(needed): "
                 + (held.isEmpty ? "NONE" : held.joined(separator: ", "))
         case .aftermath(let lines): lines.joined(separator: ". ")
         case .ended(.rooted, let prize): "ROOT ACCESS. " + (prize ?? "")
         case .ended(.jackedOut, let prize): "JACKED OUT WITH " + (prize ?? "NOTHING")
         case .ended(.traced, let prize): "LINE TRACED. KEPT " + (prize ?? "NOTHING")
+        case .ended(.timeUp(let held), let prize): "TIME UP. HELD \(held). KEPT " + (prize ?? "NOTHING")
         case .rejected(let reason): "?" + reason.label
         }
     }

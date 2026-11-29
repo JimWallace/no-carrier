@@ -64,10 +64,10 @@ public struct BreachRegionRule: Codable, Sendable, Equatable {
     public var text: String {
         let value = amount ?? 0
         switch op {
-        case .bonus: return "YOUR PROGRAMS HERE +\(value)"
-        case .cap: return "ONLY \(value) PROGRAMS FIT HERE"
+        case .bonus: return "YOUR CARDS HERE +\(value)"
+        case .cap: return "ONLY \(value) OF YOUR CARDS FIT HERE"
         case .double: return "ON PLAY HAPPENS TWICE HERE"
-        case .loud: return "CARDS HERE MAKE \(value)% NOISE"
+        case .loud: return "LOUD X\(value / 100) HERE"
         case .quiet: return "ONLY QUIET CARDS HERE"
         case .iceBonus: return "SYSOP CARDS HERE +\(value)"
         }
@@ -79,7 +79,7 @@ public struct BreachAbility: Codable, Sendable, Equatable {
     public enum Operation: String, Codable, Sendable {
         /// ON PLAY: delete the sysop's weakest ICE here.
         case kill
-        /// ON PLAY: take a sysop ICE here with `amount` power or less.
+        /// ON PLAY: take a sysop cards here with `amount` power or less.
         case steal
         /// ONGOING: your other programs here +`amount`.
         case boost
@@ -104,10 +104,9 @@ public struct BreachAbility: Codable, Sendable, Equatable {
     public var keyword: String {
         switch op {
         case .kill, .steal: "ON PLAY"
-        case .boost, .protect: "ONGOING"
+        case .boost, .protect, .perCard: "ONGOING"
         case .grow: "EACH TURN"
         case .hidden: "HIDDEN"
-        case .perCard: "FINISHER"
         case .fingerprint, .sniff: "ON PLAY"
         }
     }
@@ -117,12 +116,12 @@ public struct BreachAbility: Codable, Sendable, Equatable {
         let value = amount ?? 0
         switch op {
         case .kill: return "DELETE THE SYSOP'S WEAKEST CARD HERE."
-        case .steal: return "STEAL ONE SYSOP CARD UP TO \(value) PWR."
-        case .boost: return "YOUR OTHER PROGRAMS HERE +\(value)."
-        case .protect: return "YOUR PROGRAMS HERE CANNOT BE DELETED."
-        case .grow: return "+\(value) PWR."
+        case .steal: return "STEAL ONE SYSOP CARD UP TO \(value) POWER."
+        case .boost: return "YOUR OTHER CARDS HERE +\(value)."
+        case .protect: return "YOUR CARDS HERE CANNOT BE DELETED."
+        case .grow: return "+\(value) POWER."
         case .hidden: return "THE SYSOP CANNOT SEE IT."
-        case .perCard: return "+\(value) PWR PER OTHER CARD HERE."
+        case .perCard: return "+\(value) POWER PER OTHER CARD HERE."
         case .fingerprint: return "REVEAL ONE SYSOP TRAIT."
         case .sniff: return "REVEAL THE SYSOP'S RIG."
         }
@@ -132,7 +131,7 @@ public struct BreachAbility: Codable, Sendable, Equatable {
 /// One of the sysop's cards.
 public struct BreachSysopCard: Codable, Sendable, Equatable {
     public enum Operation: String, Codable, Sendable {
-        /// ICE with `amount` power joins the region.
+        /// A sysop card with `amount` power joins the region.
         case ice
         /// Deletes your strongest program the sysop can see here.
         case kill
@@ -156,12 +155,18 @@ public struct BreachSysopCard: Codable, Sendable, Equatable {
     public var text: String {
         let value = amount ?? 0
         switch op {
-        case .ice: return "SYSOP +\(value)"
+        case .ice: return "\(value)"
         case .kill: return "DELETES YOUR STRONGEST"
-        case .weaken: return "YOUR PROGRAMS -\(value)"
-        case .trap: return "NEXT PROGRAM DELETED"
+        case .weaken: return "YOUR CARDS -\(value)"
+        case .trap: return "YOUR NEXT CARD IS DELETED"
         case .alarm: return "ALARM +\(value)"
         }
+    }
+
+    /// The card as its next-move plate reads: `FIREWALL 3`, or
+    /// `KILL SESSION: DELETES YOUR STRONGEST`.
+    public var telegraph: String {
+        op == .ice ? "\(name) \(amount ?? 0)" : "\(name): \(text)"
     }
 }
 
@@ -212,8 +217,8 @@ public struct BreachSysopTrait: Codable, Sendable, Equatable {
         let value = amount ?? 0
         switch op {
         case .ids: return "YOUR LOUD CARDS GIVE THE SYSOP +\(value) WHERE THEY LAND"
-        case .backupTapes: return "THE FIRST REGION YOU HOLD: SYSOP +\(value)"
-        case .autoPatch: return "EVERY \(value) TURNS, YOUR WEAKEST IN \(region ?? "?") DIES"
+        case .backupTapes: return "A SYSOP CARD (\(value)) LANDS IN THE FIRST REGION YOU HOLD"
+        case .autoPatch: return "EVERY \(value) TURNS, YOUR WEAKEST CARD IN \(region ?? "?") IS DELETED"
         case .secondAdmin: return "TURN \(turn ?? 0): IT HAS +\(value) ENERGY"
         case .lazyAdmin: return "IT SLEEPS THROUGH TURN 1"
         }

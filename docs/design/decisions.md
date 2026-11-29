@@ -1514,4 +1514,13 @@ several play styles ([addendum 05](addendum-05-region-breach.md)).
   LOUD, no TRACE, no noise rules or traits), on for corporate and root.
   On-screen text says SYSOP for the sysop's side; ICE stays only in the
   card name BLACK ICE.
+- **The region breach's words, after a review** (the maintainer: take all
+  the recommendations, keep PHISH). Power is a badge, not text; one word
+  per idea (CARD, SYSOP CARD, DELETED, POWER, LOUD); jargon renamed (KILL,
+  BACKDOOR, DIAL-IN, PROBE, LOCKDOWN, AUDIT LOG, HARDENED, WATCHED LINE,
+  ECHO, TRIPWIRE, ROOT SERVER); a new outcome, TIME UP (`BreachOutcome
+  .timeUp`), so losing on the clock is not called a trace; repeated
+  panels and log lines removed. The CPU name M486DX2/66, too close to a
+  real product, is used outside this mode too and is left to a separate
+  change.
 

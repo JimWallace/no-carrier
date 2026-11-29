@@ -180,7 +180,7 @@ import Testing
         var one = state.placing("r-brute", 0, engine)
         one.turn = contest.window
         one.board?.sysopNext = []
-        #expect(engine.apply(.endTurn, to: one).0.outcome == .traced)
+        #expect(engine.apply(.endTurn, to: one).0.outcome == .timeUp(held: 1))
     }
 
     @Test func theSysopRigStartsHidden() throws {
@@ -221,7 +221,7 @@ import Testing
         let watched = withTrait("ids", state)
         let loud = engine.apply(.playInto(handIndex: 0, region: 0), to: watched)
         #expect(engine.power(of: 0, player: false, in: loud.0) == 1)
-        #expect(loud.1.contains { if case .traitFound("IDS", _, "IT FIRED") = $0 { true } else { false } })
+        #expect(loud.1.contains { if case .traitFound("TRIPWIRE", _, "IT FIRED") = $0 { true } else { false } })
         let quiet = engine.apply(.playInto(handIndex: 1, region: 1), to: watched).0
         #expect(engine.power(of: 1, player: false, in: quiet) == 0)
     }
