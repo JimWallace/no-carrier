@@ -14,5 +14,11 @@
   { "name": "transfer", "category": "contract", "default": false, "requires": [],
     "description": "The objective's TARGET and its TRANSFER (M6). On when the objective has a target." },
   { "name": "objectiveLoot", "category": "contract", "default": false, "requires": [],
-    "description": "The objective's extraRewards in the loot pool (M6). On when the objective has extra rewards." }
+    "description": "The objective's extraRewards in the loot pool (M6). On when the objective has extra rewards." },
+  { "name": "machineStatus", "category": "experiment", "default": false, "requires": [],
+    "description": "Cards leave statuses on the machine, such as CORE DUMP from OVERFLOW. See decisions.md." },
+  { "name": "accounts", "category": "experiment", "default": false, "requires": [],
+    "description": "PHISH and DICTIONARY take a user account; each account held adds damage against AUTH. See decisions.md." },
+  { "name": "services", "category": "experiment", "default": false, "requires": [],
+    "description": "The FIREWALL guards network services. Cards that need an open port are refused until damage opens one. See decisions.md." }
 ]

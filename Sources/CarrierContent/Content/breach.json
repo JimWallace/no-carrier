@@ -1,0 +1,720 @@
+{
+  "handSize": 5,
+  "energy": 3,
+  "alarm": {
+    "max": 100
+  },
+  "tags": [
+    {
+      "id": "os:panes",
+      "label": "PANES"
+    },
+    {
+      "id": "os:linnet",
+      "label": "LINNET"
+    },
+    {
+      "id": "os:lunaris",
+      "label": "LUNARIS"
+    },
+    {
+      "id": "os:cortland",
+      "label": "CORTLAND"
+    },
+    {
+      "id": "svc:ftp",
+      "label": "FTP"
+    },
+    {
+      "id": "svc:smb",
+      "label": "SMB"
+    },
+    {
+      "id": "svc:telnet",
+      "label": "TELNET"
+    },
+    {
+      "id": "svc:http",
+      "label": "HTTP"
+    },
+    {
+      "id": "hash:lm",
+      "label": "LM HASH"
+    },
+    {
+      "id": "hash:salted",
+      "label": "SALTED HASH"
+    },
+    {
+      "id": "policy:weak",
+      "label": "WEAK POLICY",
+      "hidden": true
+    },
+    {
+      "id": "policy:strong",
+      "label": "STRONG POLICY",
+      "hidden": true
+    },
+    {
+      "id": "kernel:old",
+      "label": "OLD KERNEL",
+      "hidden": true
+    },
+    {
+      "id": "kernel:patched",
+      "label": "PATCHED KERNEL",
+      "hidden": true
+    }
+  ],
+  "osFamilies": [
+    {
+      "id": "panes",
+      "name": "PANES 95",
+      "tags": [
+        "os:panes",
+        "hash:lm"
+      ],
+      "services": [
+        "svc:ftp",
+        "svc:smb",
+        "svc:http"
+      ]
+    },
+    {
+      "id": "linnet",
+      "name": "LINNET 2.0",
+      "tags": [
+        "os:linnet",
+        "hash:salted"
+      ],
+      "services": [
+        "svc:ftp",
+        "svc:telnet",
+        "svc:http"
+      ]
+    },
+    {
+      "id": "lunaris",
+      "name": "LUNARIS 7",
+      "tags": [
+        "os:lunaris",
+        "hash:salted"
+      ],
+      "services": [
+        "svc:telnet",
+        "svc:ftp",
+        "svc:http"
+      ]
+    },
+    {
+      "id": "cortland",
+      "name": "CORTLAND 7.5",
+      "tags": [
+        "os:cortland",
+        "hash:salted"
+      ],
+      "services": [
+        "svc:telnet",
+        "svc:smb"
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "id": "kiosk",
+      "name": "KIOSK",
+      "osFamilies": [
+        "panes",
+        "linnet"
+      ],
+      "services": {
+        "min": 2,
+        "max": 3
+      },
+      "weakPolicyPercent": 80,
+      "oldKernelPercent": 80,
+      "sysopEvery": 2,
+      "ownedNeighbours": {
+        "min": 0,
+        "max": 1
+      }
+    },
+    {
+      "id": "corporate",
+      "name": "CORPORATE HOST",
+      "osFamilies": [
+        "panes",
+        "linnet",
+        "lunaris",
+        "cortland"
+      ],
+      "services": {
+        "min": 1,
+        "max": 2
+      },
+      "weakPolicyPercent": 50,
+      "oldKernelPercent": 50,
+      "sysopEvery": 1,
+      "ownedNeighbours": {
+        "min": 0,
+        "max": 2
+      }
+    },
+    {
+      "id": "root",
+      "name": "SYSOP ROOT",
+      "osFamilies": [
+        "lunaris",
+        "cortland"
+      ],
+      "services": {
+        "min": 1,
+        "max": 1
+      },
+      "weakPolicyPercent": 25,
+      "oldKernelPercent": 25,
+      "sysopEvery": 1,
+      "ownedNeighbours": {
+        "min": 1,
+        "max": 2
+      }
+    }
+  ],
+  "access": [
+    {
+      "id": "foothold",
+      "label": "FOOTHOLD",
+      "depth": 1
+    },
+    {
+      "id": "files",
+      "label": "FILES",
+      "depth": 1
+    },
+    {
+      "id": "hashes",
+      "label": "HASHES",
+      "depth": 1
+    },
+    {
+      "id": "login",
+      "label": "LOGIN",
+      "depth": 2
+    },
+    {
+      "id": "shell",
+      "label": "SHELL",
+      "depth": 3
+    },
+    {
+      "id": "root",
+      "label": "ROOT",
+      "depth": 4
+    }
+  ],
+  "prizes": [
+    {
+      "depth": 1,
+      "name": "RECON",
+      "text": "THIS SERVER AND ITS NEIGHBOURS, SCANNED.",
+      "banked": true
+    },
+    {
+      "depth": 2,
+      "name": "CREDENTIALS",
+      "text": "A PASSWORD THAT WORKS ACROSS THE ORG.",
+      "banked": false
+    },
+    {
+      "depth": 3,
+      "name": "DATA",
+      "text": "FILES TO SELL, OR A CARD.",
+      "banked": false
+    },
+    {
+      "depth": 4,
+      "name": "ROOT",
+      "text": "THE MACHINE IS YOURS.",
+      "banked": false
+    }
+  ],
+  "sysop": {
+    "intents": [
+      {
+        "id": "watch",
+        "label": "WATCHES",
+        "minDepth": 0,
+        "alarm": 2
+      },
+      {
+        "id": "trace",
+        "label": "TRACES THE LINE",
+        "minDepth": 1,
+        "alarm": 15
+      },
+      {
+        "id": "close",
+        "label": "CLOSES A PORT",
+        "minDepth": 1,
+        "removes": [
+          "foothold"
+        ]
+      },
+      {
+        "id": "rotate",
+        "label": "ROTATES PASSWORDS",
+        "minDepth": 2,
+        "removes": [
+          "login"
+        ],
+        "resetsPassword": true
+      },
+      {
+        "id": "kick",
+        "label": "KILLS YOUR SESSION",
+        "minDepth": 3,
+        "removes": [
+          "shell"
+        ]
+      },
+      {
+        "id": "patch",
+        "label": "PATCHES THE KERNEL",
+        "minDepth": 3,
+        "patches": "kernel:old",
+        "to": "kernel:patched"
+      }
+    ]
+  },
+  "cards": [
+    {
+      "id": "nmap",
+      "name": "NMAP",
+      "cost": 1,
+      "loud": 1,
+      "net": "scan",
+      "reveals": true
+    },
+    {
+      "id": "ftp-anon",
+      "name": "FTP ANON",
+      "cost": 1,
+      "loud": 1,
+      "net": "handshake",
+      "needsTags": [
+        "svc:ftp"
+      ],
+      "gives": [
+        "foothold",
+        "files"
+      ]
+    },
+    {
+      "id": "smb-null",
+      "name": "SMB NULL",
+      "cost": 1,
+      "loud": 2,
+      "net": "handshake",
+      "needsTags": [
+        "svc:smb"
+      ],
+      "gives": [
+        "foothold",
+        "hashes"
+      ]
+    },
+    {
+      "id": "telnet",
+      "name": "TELNET",
+      "cost": 1,
+      "loud": 0,
+      "net": "handshake",
+      "needsTags": [
+        "svc:telnet"
+      ],
+      "gives": [
+        "foothold"
+      ]
+    },
+    {
+      "id": "web-shell",
+      "name": "WEB SHELL",
+      "cost": 2,
+      "loud": 5,
+      "net": "handshake",
+      "needsTags": [
+        "svc:http"
+      ],
+      "gives": [
+        "foothold",
+        "shell"
+      ]
+    },
+    {
+      "id": "port-knock",
+      "name": "PORT KNOCK",
+      "cost": 2,
+      "loud": 2,
+      "net": "scan",
+      "gives": [
+        "foothold"
+      ]
+    },
+    {
+      "id": "brute-force",
+      "name": "BRUTE FORCE",
+      "cost": 1,
+      "loud": 2,
+      "net": "flood",
+      "needs": [
+        "foothold"
+      ],
+      "chip": 3
+    },
+    {
+      "id": "dictionary",
+      "name": "DICTIONARY",
+      "cost": 1,
+      "loud": 1,
+      "net": "flood",
+      "needs": [
+        "foothold"
+      ],
+      "needsTags": [
+        "policy:weak"
+      ],
+      "chip": 10
+    },
+    {
+      "id": "rainbow-table",
+      "name": "RAINBOW TABLE",
+      "cost": 1,
+      "loud": 1,
+      "net": "download",
+      "needs": [
+        "hashes"
+      ],
+      "needsTags": [
+        "hash:lm"
+      ],
+      "chip": 8
+    },
+    {
+      "id": "keylogger",
+      "name": "KEYLOGGER",
+      "cost": 2,
+      "loud": 0,
+      "net": "sniff",
+      "needs": [
+        "foothold"
+      ],
+      "daemon": {
+        "chipPerTurn": 2
+      }
+    },
+    {
+      "id": "botnet",
+      "name": "BOTNET",
+      "cost": 1,
+      "loud": 1,
+      "net": "flood",
+      "needs": [
+        "foothold"
+      ],
+      "needsOwned": 1,
+      "chipPerOwned": 3
+    },
+    {
+      "id": "phish",
+      "name": "PHISH",
+      "cost": 3,
+      "loud": 0,
+      "net": "quiet",
+      "needs": [
+        "foothold"
+      ],
+      "gives": [
+        "login"
+      ],
+      "social": true
+    },
+    {
+      "id": "password-reuse",
+      "name": "PASSWORD REUSE",
+      "cost": 1,
+      "loud": 0,
+      "net": "quiet",
+      "needs": [
+        "foothold"
+      ],
+      "needsOwned": 1,
+      "gives": [
+        "login"
+      ],
+      "social": true
+    },
+    {
+      "id": "overflow",
+      "name": "OVERFLOW",
+      "cost": 1,
+      "loud": 1,
+      "net": "inject",
+      "needs": [
+        "login"
+      ],
+      "primes": true
+    },
+    {
+      "id": "payload",
+      "name": "PAYLOAD",
+      "cost": 1,
+      "loud": 1,
+      "net": "inject",
+      "needs": [
+        "login"
+      ],
+      "needsPrimed": true,
+      "gives": [
+        "shell"
+      ]
+    },
+    {
+      "id": "pivot",
+      "name": "PIVOT",
+      "cost": 0,
+      "loud": 0,
+      "net": "pivot",
+      "needsOwned": 1,
+      "halvesLoud": true
+    },
+    {
+      "id": "sudo-misuse",
+      "name": "SUDO MISUSE",
+      "cost": 1,
+      "loud": 1,
+      "net": "quiet",
+      "needs": [
+        "shell"
+      ],
+      "anyTags": [
+        "os:linnet",
+        "os:lunaris"
+      ],
+      "gives": [
+        "root"
+      ]
+    },
+    {
+      "id": "kernel-exploit",
+      "name": "KERNEL EXPLOIT",
+      "cost": 2,
+      "loud": 6,
+      "net": "inject",
+      "needs": [
+        "shell"
+      ],
+      "needsTags": [
+        "kernel:old"
+      ],
+      "gives": [
+        "root"
+      ]
+    },
+    {
+      "id": "token-forge",
+      "name": "TOKEN FORGE",
+      "cost": 2,
+      "loud": 3,
+      "net": "quiet",
+      "needs": [
+        "shell"
+      ],
+      "anyTags": [
+        "os:cortland",
+        "os:panes"
+      ],
+      "gives": [
+        "root"
+      ]
+    },
+    {
+      "id": "trust-hop",
+      "name": "TRUST HOP",
+      "cost": 1,
+      "loud": 0,
+      "net": "pivot",
+      "needs": [
+        "shell"
+      ],
+      "needsOwned": 1,
+      "gives": [
+        "root"
+      ]
+    },
+    {
+      "id": "wait-for-admin",
+      "name": "WAIT FOR ADMIN",
+      "cost": 1,
+      "loud": 0,
+      "net": "quiet",
+      "needs": [
+        "shell"
+      ],
+      "daemon": {
+        "afterTurns": 3,
+        "gives": [
+          "root"
+        ]
+      }
+    }
+  ],
+  "starterDeck": [
+    "port-knock",
+    "port-knock",
+    "brute-force",
+    "brute-force",
+    "brute-force",
+    "overflow",
+    "overflow",
+    "payload",
+    "payload",
+    "wait-for-admin"
+  ],
+  "run": {
+    "servers": [
+      "kiosk",
+      "corporate",
+      "root"
+    ],
+    "offered": 3,
+    "pool": [
+      "nmap",
+      "ftp-anon",
+      "smb-null",
+      "telnet",
+      "web-shell",
+      "dictionary",
+      "rainbow-table",
+      "keylogger",
+      "botnet",
+      "phish",
+      "password-reuse",
+      "pivot",
+      "sudo-misuse",
+      "kernel-exploit",
+      "token-forge",
+      "trust-hop"
+    ]
+  },
+  "loudAlarm": 7,
+  "ram": 2,
+  "password": {
+    "weak": 6,
+    "strong": 18
+  },
+  "aftermath": {
+    "quietAlarm": 35,
+    "loudAlarm": 70
+  },
+  "rig": {
+    "parts": [
+      {
+        "slot": "CPU",
+        "name": "M486DX2/66",
+        "sets": "energy"
+      },
+      {
+        "slot": "RAM",
+        "name": "8 MB",
+        "sets": "ram"
+      },
+      {
+        "slot": "CACHE",
+        "name": "64K",
+        "sets": "handSize"
+      },
+      {
+        "slot": "MODEM",
+        "name": "2400 BAUD"
+      },
+      {
+        "slot": "DISK",
+        "name": "40 MB"
+      }
+    ],
+    "relicSlots": 2
+  },
+  "serverRig": {
+    "roles": [
+      {
+        "role": "kiosk",
+        "orgs": [
+          "university",
+          "isp"
+        ],
+        "ramMB": [
+          4,
+          8
+        ],
+        "lines": [
+          "2400 BAUD",
+          "9600 BAUD"
+        ]
+      },
+      {
+        "role": "corporate",
+        "orgs": [
+          "bank",
+          "corp",
+          "isp"
+        ],
+        "ramMB": [
+          8,
+          16,
+          24
+        ],
+        "lines": [
+          "9600 BAUD",
+          "14.4K BAUD"
+        ]
+      },
+      {
+        "role": "root",
+        "orgs": [
+          "bank",
+          "corp"
+        ],
+        "ramMB": [
+          24,
+          32
+        ],
+        "lines": [
+          "14.4K BAUD",
+          "28.8K BAUD"
+        ]
+      }
+    ],
+    "reveal": [
+      {
+        "spec": "host",
+        "depth": 0
+      },
+      {
+        "spec": "line",
+        "depth": 0
+      },
+      {
+        "spec": "cpu",
+        "depth": 1
+      },
+      {
+        "spec": "ram",
+        "depth": 2
+      },
+      {
+        "spec": "org",
+        "depth": 3
+      }
+    ]
+  }
+}

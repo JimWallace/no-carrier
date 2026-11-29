@@ -4,13 +4,13 @@ public import Foundation
 /// Reads the content JSON into a validated `ContentPack`.
 ///
 /// The bundled content is in `Content/` beside this file. A playtester can
-/// point `carrier fight --content <dir>` (or `gen`) at a copy of that folder to tune without
+/// point `carrier --content <dir>` (`gen`, `sim`) at a copy of that folder to tune without
 /// a rebuild.
 public enum ContentLoader {
     /// The file names a content directory holds.
     public static let fileNames = [
         "cards.json", "ice.json", "os_families.json", "hardware.json", "orgs.json", "tuning.json", "maps.json",
-        "objectives.json", "flags.json",
+        "objectives.json", "flags.json", "crack.json", "breach.json", "music.json",
     ]
 
     /// The content that ships with this build.
@@ -28,7 +28,8 @@ public enum ContentLoader {
         try load(source: directory.path) { name throws(ContentLoadError) in
             let url = directory.appendingPathComponent(name)
             guard FileManager.default.isReadableFile(atPath: url.path) else {
-                throw .missingFile(name: name, directory: directory.path)
+                // The callers turn nil into `missingFile` for a required file.
+                return nil
             }
             do {
                 return try Data(contentsOf: url)
@@ -49,6 +50,12 @@ public enum ContentLoader {
             guard let data = try read(name) else { throw .missingFile(name: name, directory: source) }
             return try decodeJSON(type, name, from: data)
         }
+        // The crack prototype is optional, so a content directory copied
+        // before it existed still loads.
+        func decodeOptional<T: Decodable>(_ type: T.Type, _ name: String) throws(ContentLoadError) -> T? {
+            guard let data = try read(name) else { return nil }
+            return try decodeJSON(type, name, from: data)
+        }
         let pack = ContentPack(
             cards: try decode([CardDefinition].self, "cards.json"),
             ice: try decode([ICEDefinition].self, "ice.json"),
@@ -58,7 +65,10 @@ public enum ContentLoader {
             tuning: try decode(Tuning.self, "tuning.json"),
             maps: try decode([MapTemplate].self, "maps.json"),
             objectives: try decode([ObjectiveDefinition].self, "objectives.json"),
-            flags: try decode([FlagDefinition].self, "flags.json")
+            flags: try decode([FlagDefinition].self, "flags.json"),
+            crack: try decodeOptional(CrackContent.self, "crack.json"),
+            breach: try decodeOptional(BreachContent.self, "breach.json"),
+            music: try decodeOptional(MusicContent.self, "music.json")
         )
         let errors = pack.validate()
         guard errors.isEmpty else { throw .invalidContent(errors) }

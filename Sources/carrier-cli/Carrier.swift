@@ -5,11 +5,11 @@ import CarrierCore
 struct Carrier: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "carrier",
-        abstract: "NO CARRIER: a hacking deckbuilder on a green-phosphor terminal.",
+        abstract: "NO CARRIER dev tools: generate, simulate, inspect rules, replay. The game is the Godot frontend.",
         version: CarrierVersion.current,
         subcommands: [
-            PlayCommand.self, FightCommand.self, GenCommand.self, SimCommand.self, RulesCommand.self,
-            ReplayCommand.self, MCPCommand.self,
+            GenCommand.self, SimCommand.self, RulesCommand.self, ReplayCommand.self, CrackCommand.self,
+            BreachCommand.self,
         ]
     )
 }

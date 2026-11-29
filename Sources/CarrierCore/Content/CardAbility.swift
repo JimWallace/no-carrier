@@ -43,6 +43,10 @@ extension CardDefinition {
                     short: "\(requiresLayer.label) ONLY",
                     long: "PLAYABLE ONLY WHILE \(requiresLayer.label) IS THE CURRENT LAYER"))
         }
+        if needsOpenPort {
+            result.append(
+                CardAbility(short: "PORT", long: "NEEDS AN OPEN PORT WHILE THE FIREWALL STANDS"))
+        }
         if consumed {
             result.append(CardAbility(short: "SPENT", long: "LEAVES YOUR DECK FOR GOOD WHEN PLAYED"))
         } else if exhaust {
@@ -119,6 +123,14 @@ extension CardAbility {
             self = CardAbility(short: "XFER +\(amount)", long: "COPY \(amount) MB MORE OF A RUNNING TRANSFER")
         case .traceShield(let amount):
             self = CardAbility(short: "MUTE \(amount)", long: "ICE TRACE INTENTS -\(amount) THIS TURN")
+        case .status(let status):
+            let inner = CardAbility(passive: status.passive)
+            self = CardAbility(
+                short: status.name,
+                long: "LEAVE \(status.name) ON THE MACHINE: \(inner.long), \(status.until.label)")
+        case .takeAccount:
+            self = CardAbility(
+                short: "+ACCOUNT", long: "TAKE A USER ACCOUNT: MORE DAMAGE AGAINST AUTH FOR EVERY ACCOUNT YOU HOLD")
         case .ifLayer(let layer, let then, let otherwise):
             if case .damage(let special, 1)? = then.first, then.count == 1,
                 case .damage(let normal, 1)? = otherwise.first, otherwise.count == 1

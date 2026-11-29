@@ -40,7 +40,7 @@ enum Gallery {
     }
 
     /// A title, then each item over its caption, wrapping across the page.
-    private static func sheet(_ title: String, _ items: [(String, Control)]) -> Control {
+    static func sheet(_ title: String, _ items: [(String, Control)]) -> Control {
         let page = Phosphor.vbox(separation: 16)
         page.addChild(node: Phosphor.label("GALLERY / " + title, color: Phosphor.bright, size: 22))
         let flow = HFlowContainer()
@@ -139,19 +139,26 @@ enum Gallery {
             ),
             ("cycles: 2 of 3", CyclePips.make(left: 2, total: 3)),
             ("cycles: 5 of 3 (bonus)", CyclePips.make(left: 5, total: 3)),
-            ("pile", PileView.make("DRAW", count: 12)),
+            ("pile", pile()),
         ]
     }
 
+    /// A draw pile of 12, as the hand layer draws it beside the hand.
+    private static func pile() -> Control {
+        let pile = PileCounter("DRAW", cardSize: BattleView.cardSize)
+        pile.actual = 12
+        let size = Vector2(x: 70, y: BattleView.cardSize.y + 10)
+        pile.place(in: Rect2(position: .zero, size: size), delta: 0)
+        pile.node.customMinimumSize = size
+        return pile.node
+    }
+
     private static func bars(_ session: ContractSession) -> [(String, Control)] {
-        let wide = StatusBar.make(session.state)
-        wide.customMinimumSize = Vector2(x: 1360, y: 0)
         let log = LogPanel.make(session.log + ["AUTH -6", "ACCESS GRANTED"], lines: 4)
         log.customMinimumSize = Vector2(x: 700, y: 0)
         let disabled = Phosphor.button("END TURN") {}
         disabled.disabled = true
         return [
-            ("status bar (map)", wide),
             ("log", log),
             ("button", Phosphor.button("WAIT") {}),
             ("button, disabled", disabled),
@@ -167,6 +174,20 @@ enum Gallery {
             ("loot", Phosphor.panel(Overlay.reward(session, choices: Array(loot)) { _ in })),
             ("won", Phosphor.panel(Overlay.ended(session, outcome: .won) {})),
             ("traced", Phosphor.panel(Overlay.ended(session, outcome: .traced) {})),
+            (
+                "end of turn",
+                TurnBanner.make(
+                    ended: 1, lines: ["END: DISCARD 3", "SENTRY: TRACE +3", "-- TURN 2 -- 3 CYCLES"], took: 0)
+            ),
+            (
+                "end of turn, hurt",
+                TurnBanner.make(
+                    ended: 2,
+                    lines: [
+                        "END: DISCARD 5", "WATCHDOG: ATTACK 5", "PROXY -3 INTEGRITY -2 (38)", "-- TURN 3 -- 3 CYCLES",
+                    ],
+                    took: 2)
+            ),
         ]
     }
 }

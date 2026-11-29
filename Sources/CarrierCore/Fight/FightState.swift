@@ -36,6 +36,11 @@ public struct FightState: Codable, Sendable, Equatable {
     public var transfer: TransferProgress?
     /// NULL ROUTE's cut to ICE TRACE intents, until the next turn.
     public var turnTraceShield: Int
+    /// Statuses cards left on the machine (the `machineStatus` flag), in
+    /// the order they were set.
+    public var statuses: [MachineStatus]
+    /// User accounts taken (the `accounts` flag), in the order taken.
+    public var accounts: [String]
 
     public init(
         machine: Machine,
@@ -82,6 +87,8 @@ public struct FightState: Codable, Sendable, Equatable {
         self.nextUID = nextUID
         self.transfer = transfer
         turnTraceShield = 0
+        statuses = []
+        accounts = []
     }
 
     /// The outermost layer that still has HP, or nil when every layer is

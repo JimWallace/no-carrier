@@ -33,6 +33,11 @@ public enum Event: Codable, Sendable, Equatable {
     case daemonPurged(cardID: String)
     case purgeFoundNothing
     case malwareInjected(cardID: String)
+    case statusSet(name: String)
+    case statusExpired(name: String)
+    case accountTaken(user: String)
+    case portOpened(service: String)
+    case portClosed(service: String)
     case transferStarted(totalMB: Int)
     case transferProgressed(by: Int, doneMB: Int, totalMB: Int)
     case transferComplete
@@ -110,6 +115,16 @@ public enum Event: Codable, Sendable, Equatable {
             return "NO DAEMON TO PURGE"
         case .malwareInjected(let id):
             return "\(card(id)) IN DISCARD"
+        case .statusSet(let name):
+            return "\(name) LEFT ON THE MACHINE"
+        case .statusExpired(let name):
+            return "\(name) CLEARED"
+        case .accountTaken(let user):
+            return "ACCOUNT TAKEN: \(user)"
+        case .portOpened(let service):
+            return "PORT \(service) OPEN"
+        case .portClosed(let service):
+            return "PORT \(service) CLOSED"
         case .transferStarted(let total):
             return "TRANSFER STARTED: \(total) MB"
         case .transferProgressed(let delta, let done, let total):
@@ -144,6 +159,7 @@ extension RejectReason {
         case .notEnoughRAM(let id, let needed, let free):
             return "?\(card(id)) NEEDS \(needed) RAM, \(free) FREE"
         case .wrongLayer(let id, let layer): return "?\(card(id)) ONLY WORKS ON \(layer.label)"
+        case .noOpenPort(let id): return "?\(card(id)) NEEDS AN OPEN PORT"
         case .unknownCard(let id): return "?UNKNOWN CARD \(id)"
         }
     }

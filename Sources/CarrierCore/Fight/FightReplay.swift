@@ -1,6 +1,6 @@
 /// A recorded sandbox fight: the seed, the machine role and every action.
 /// With the same content, it reproduces the fight exactly (kickoff §8,
-/// "Replays"). `carrier fight --record` writes one; `carrier replay` plays it.
+/// "Replays"). `carrier replay` plays it.
 public struct FightReplay: Codable, Sendable, Equatable {
     /// Bumped when the file layout changes.
     public static let currentFormat = 1

@@ -96,7 +96,7 @@ jobs:
           fi
           sudo xcode-select --switch "$best/Contents/Developer"
 
-      # Pinned by version and checksum, as in macos-binary.yml.
+      # Pinned by version and checksum, as in swift-tests.yml.
       - name: Install Swift
         run: |
           set -euo pipefail
