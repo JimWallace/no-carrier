@@ -19,7 +19,7 @@ package struct FightSession {
         self.recordURL = recordURL
         let (state, events) = engine.startFight(setup, rules: rules)
         self.state = state
-        append(events)
+        append(events, before: nil)
     }
 
     package var parser: CommandParser {
@@ -31,9 +31,10 @@ package struct FightSession {
 
     /// Sends an action to the engine and records it.
     package mutating func perform(_ action: Action) throws {
+        let previous = state.fight
         let (next, events) = engine.apply(action, to: state)
         state = next
-        append(events)
+        append(events, before: previous)
         if case .actionRejected = events.first, events.count == 1 { return }
         replay.actions.append(action)
         try saveReplay()
@@ -58,6 +59,9 @@ package struct FightSession {
         case .info(let index):
             note(">INFO \(index == 9 ? 0 : index + 1)")
             showInfo(index)
+        case .files:
+            note(">LS")
+            for line in FightLog.listing(fight, content: content, flags: state.rules.flags) { note(line) }
         case .notInHand(let name):
             note(">\(name)")
             note("?\(name) NOT IN HAND")
@@ -75,15 +79,32 @@ package struct FightSession {
         log += Columns.wrap(line, indent: " ")
     }
 
-    private mutating func append(_ events: [Event]) {
+    /// The events' lines, each card's flavor under it, and then what the
+    /// action changed on the machine. `before` is the fight before the
+    /// action (nil at the start).
+    private mutating func append(_ events: [Event], before: FightState?) {
+        let flags = state.rules.flags
         for event in events {
             note(event.line(content: content))
+            if let flavor = FightLog.flavor(after: event, before: before, content: content, flags: flags) {
+                note(flavor)
+            }
         }
+        guard let before, !(events.count == 1 && Self.isRejection(events[0])) else { return }
+        for line in FightNarration.changes(from: before, to: fight, content: content, flags: flags) {
+            note(line)
+        }
+    }
+
+    private static func isRejection(_ event: Event) -> Bool {
+        if case .actionRejected = event { return true }
+        return false
     }
 
     private mutating func showHelp() {
         note("1-9 OR NAME: RUN A CARD. TAB COMPLETES.")
         note("INFO N: WHAT CARD N DOES, IN FULL.")
+        note("LS: THE FILES IN VIEW ON THIS MACHINE.")
         note("END: END TURN. LOGOUT: LEAVE (TRACE +\(state.rules.tuning.trace.logout)).")
         for line in CardText.glossary() { note(line) }
     }
@@ -94,7 +115,7 @@ package struct FightSession {
             return
         }
         let lines = CardText.details(
-            card, numbers: [index], revealedWeak: fight.revealed ? fight.machine.weak : nil,
+            card.under(state.rules.flags), numbers: [index], revealedWeak: fight.revealed ? fight.machine.weak : nil,
             revealedResist: fight.revealed ? fight.machine.resist : nil)
         for line in lines { note(line) }
     }

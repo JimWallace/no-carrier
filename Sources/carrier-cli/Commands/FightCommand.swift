@@ -17,6 +17,7 @@ struct FightCommand: ParsableCommand {
 
     @OptionGroup var seedOption: SeedOption
     @OptionGroup var contentOptions: ContentOptions
+    @OptionGroup var ruleOptions: RuleOptions
 
     @Option(name: .long, help: "The machine: neutral, sysop or root.")
     var role = "neutral"
@@ -39,8 +40,8 @@ struct FightCommand: ParsableCommand {
         let content = try contentOptions.load()
         let seed = try seedOption.resolve()
         let setup = try SandboxFight.setup(seed: seed, role: machineRole, payload: payload, content: content)
-        // The sandbox has no contract, so it runs under the base rules.
-        let rules = RuleSet.defaults(content: content, objective: nil)
+        // The sandbox has no contract layer: the base rules and any --flag.
+        let rules = try ruleOptions.compose(content: content, objective: nil)
         let replay = FightReplay(
             carrierVersion: CarrierVersion.current, seed: seed, role: machineRole, payload: payload, rules: rules)
         var session = FightSession(

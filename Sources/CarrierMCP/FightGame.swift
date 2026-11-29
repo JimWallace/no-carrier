@@ -48,7 +48,7 @@ struct FightGame {
         }
         let lines = Array(session.log.dropFirst(before.log.count))
         if session.replay.actions.count > actions { return ActOutcome(status: .ok, lines: lines) }
-        if command == .help { return ActOutcome(status: .info, lines: lines) }
+        if command == .help || command == .files { return ActOutcome(status: .info, lines: lines) }
         session = before
         return ActOutcome(status: .rejected, lines: lines.filter { !$0.hasPrefix(">") })
     }

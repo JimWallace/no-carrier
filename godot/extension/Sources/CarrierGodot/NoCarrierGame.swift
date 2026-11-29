@@ -208,8 +208,19 @@ final class NoCarrierGame: Control {
     }
 
     private func send(_ action: ContractAction) {
+        let logCount = session?.log.count ?? 0
+        let fight = session?.state.fight
         session?.send(action)
         redraw()
+        // When the turn ends the fight, the overlay for the new phase says
+        // what happened, so the banner shows only while the fight goes on.
+        if case .fight(.endTurn) = action, let session, let fight, let integrity = session.state.fight?.integrity {
+            TurnBanner.present(
+                TurnBanner.make(
+                    ended: fight.turn, lines: Array(session.log.dropFirst(logCount)),
+                    took: max(fight.integrity - integrity, 0)),
+                hurt: integrity < fight.integrity, over: self)
+        }
     }
 
     private func newCrack(seed: UInt64?) {
@@ -340,12 +351,15 @@ final class NoCarrierGame: Control {
     private func handle(_ input: BreachView.Input) {
         guard !animating, let before = breach else { return }
         var clicked: Int?
+        var endedTurn: Int?
         switch input {
         case .card(let index):
             breach?.clickCard(index)
             clicked = index
         case .drop: breach?.dropping.toggle()
-        case .end: breach?.send(.endTurn)
+        case .end:
+            breach?.send(.endTurn)
+            endedTurn = before.state.turn
         case .jackOut: breach?.send(.jackOut)
         }
         guard let after = breach else { return }
@@ -358,7 +372,8 @@ final class NoCarrierGame: Control {
         let learned = Self.learned(before: before, after: after)
         redrawBreach(
             after, events: events,
-            before: BreachAnimator.Before(alarm: before.state.alarm, password: before.state.password, launch: launch),
+            before: BreachAnimator.Before(
+                alarm: before.state.alarm, password: before.state.password, launch: launch, endedTurn: endedTurn),
             learned: learned)
     }
 

@@ -14,6 +14,9 @@
   },
   "weakPercent": 150,
   "resistPercent": 50,
+  "accounts": {
+    "authBonus": 2
+  },
   "starterDeck": [
     "brute",
     "brute",

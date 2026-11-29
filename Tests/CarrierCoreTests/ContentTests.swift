@@ -57,6 +57,23 @@ import Testing
         #expect(broken.validate() == [.unknownCard(id: "zero-day", referencedBy: "starterDeck")])
     }
 
+    @Test func validationFindsAKernelWithoutThreeStates() throws {
+        let content = try BundledContent.load()
+        var families = content.osFamilies
+        families[0].terminal?.kernel = ["LOCKED"]
+        let broken = ContentPack(
+            cards: content.cards, ice: content.ice, osFamilies: families,
+            hardware: content.hardware, orgs: content.orgs, tuning: content.tuning, maps: content.maps,
+            objectives: content.objectives, flags: content.flags
+        )
+        #expect(
+            broken.validate() == [
+                .invalidValue(
+                    field: "OS family \(families[0].id) terminal.kernel",
+                    reason: "needs 3 entries (intact, damaged, breached), has 1")
+            ])
+    }
+
     @Test func validationFindsAMissingInjectedCard() throws {
         let content = try BundledContent.load()
         let ice =

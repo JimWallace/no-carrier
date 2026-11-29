@@ -18,6 +18,13 @@ public struct FightFixture {
     public var trace = 0
     public var proxy = 0
     public var transfer: TransferProgress?
+    /// An OS family id from the content, for its terminal words; `test`
+    /// has none.
+    public var osFamilyID = "test"
+    public var users: [String] = []
+    public var filesystem: [String] = []
+    /// Mechanic flags switched on over the sandbox's base rules.
+    public var flags: [MechanicFlag] = []
 
     public init() {}
 
@@ -28,7 +35,7 @@ public struct FightFixture {
             orgName: "TEST ORG",
             orgKind: "CORP",
             hostname: "test.example.com",
-            osFamilyID: "test",
+            osFamilyID: osFamilyID,
             osName: "TESTOS",
             osVersion: "1",
             cpu: CPUModel(name: "TEST CPU", tier: cpuTier),
@@ -38,8 +45,8 @@ public struct FightFixture {
             resist: resist,
             layers: layers,
             ice: ice,
-            users: [],
-            filesystem: []
+            users: users,
+            filesystem: filesystem
         )
     }
 
@@ -68,7 +75,9 @@ public struct FightFixture {
             nextUID: uid,
             transfer: transfer
         )
-        return GameState(seed: 0, fight: fight, rules: RuleSet.defaults(content: content, objective: nil))
+        var rules = RuleSet.defaults(content: content, objective: nil)
+        for flag in flags { rules.flags[flag] = true }
+        return GameState(seed: 0, fight: fight, rules: rules)
     }
 }
 

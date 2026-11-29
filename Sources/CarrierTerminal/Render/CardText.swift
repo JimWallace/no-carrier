@@ -8,13 +8,17 @@ package enum CardText {
     static let nameWidth = 14
 
     /// One hand line, in `width` columns. A card that cannot run now says
-    /// why first (`NO CYC: ATK 13`).
+    /// why first (`NO CYC: ATK 13`); one that would change a layer says how
+    /// first (`AUTH 18>8 ATK 6`).
     package static func handLine(
-        number: Int, card: CardDefinition, refusal: RejectReason?, width: Int = Columns.textWidth
+        number: Int, card: CardDefinition, refusal: RejectReason?, preview: String? = nil,
+        width: Int = Columns.textWidth
     ) -> String {
         let label = number == 9 ? "0" : "\(number + 1)"
         let lead = "\(label) \(pad(card.name, nameWidth)) \(card.cost.label) "
-        let what = refusal.map { "\(short($0)): \(card.headline)" } ?? card.headline
+        let what =
+            refusal.map { "\(short($0)): \(card.headline)" }
+            ?? preview.map { "\($0) \(card.headline)" } ?? card.headline
         return clip(lead + what, width)
     }
 

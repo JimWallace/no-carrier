@@ -6,6 +6,8 @@ public struct Tuning: Codable, Sendable, Equatable {
     public var weakPercent: Int
     /// The damage multiplier for a tag the OS resists, as a percent.
     public var resistPercent: Int
+    /// The `accounts` flag's numbers.
+    public var accounts: AccountTuning
     public var starterDeck: [String]
     public var roles: RoleTable
     public var ice: ICETuning
@@ -18,6 +20,12 @@ public struct Tuning: Codable, Sendable, Equatable {
     public func cpuTier(_ tier: Int) -> CPUTierTuning? {
         cpuTiers.first { $0.tier == tier }
     }
+}
+
+/// User accounts taken in a fight (the `accounts` flag).
+public struct AccountTuning: Codable, Sendable, Equatable {
+    /// Extra damage per account held, for each exploit hit on AUTH.
+    public var authBonus: Int
 }
 
 /// The player's starting cyberdeck (kickoff §5).

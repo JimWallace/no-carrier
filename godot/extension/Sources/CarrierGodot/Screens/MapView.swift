@@ -92,7 +92,7 @@ enum MapView {
         let deck = Phosphor.vbox(
             separation: 2, [Phosphor.label("DECK \(state.deck.count)/\(state.storage)", color: Phosphor.bright)])
         for (cardID, count) in grouped(state.deck) {
-            guard let card = session.content.card(cardID) else { continue }
+            guard let card = session.content.card(cardID)?.under(session.state.rules.flags) else { continue }
             deck.addChild(node: Phosphor.label("\(count)x \(card.name)  \(card.headline)", size: 13))
         }
         box.addChild(node: Phosphor.panel(deck))

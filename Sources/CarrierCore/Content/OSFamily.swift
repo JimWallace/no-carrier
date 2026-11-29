@@ -8,6 +8,9 @@ public struct OSFamily: Codable, Sendable, Equatable, Identifiable {
     /// The CPU names (from `HardwareCatalog.cpus`) this family runs on.
     public var cpus: [String]
     public var filesystem: FilesystemTemplate
+    /// What the fight screen shows for this family's layers. Optional, so
+    /// content without it still loads; then the layers show no words.
+    public var terminal: OSTerminal?
 }
 
 /// How an OS family lays out its disk. Paths may hold the tokens `{user}`,
