@@ -3,7 +3,7 @@ import CarrierGen
 
 /// One contract, for the Godot screens. It holds the state and the log, and
 /// changes the state only by sending actions to the engine: the rules stay
-/// in CarrierCore, as they do for `carrier play`.
+/// in CarrierCore.
 struct ContractSession {
     let content: ContentPack
     let engine: ContractEngine

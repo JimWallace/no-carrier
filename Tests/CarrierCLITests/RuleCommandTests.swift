@@ -2,7 +2,6 @@ import ArgumentParser
 import CarrierContent
 import CarrierCore
 import CarrierSim
-import CarrierTerminal
 import Testing
 
 @testable import carrier_cli
@@ -48,16 +47,16 @@ import Testing
         }
     }
 
-    @Test func theRulesReadoutFitsFortyColumns() throws {
+    @Test func theRulesReadoutFitsTheWidth() throws {
         let rules = RuleSet.defaults(content: content, objective: takeover)
         let lines = RulesReadout.lines(
             rules, layers: RuleSet.layers(content: content, objective: takeover), objective: takeover, ascension: 0,
             content: content)
-        #expect(lines.allSatisfy { $0.count <= Columns.textWidth })
+        #expect(lines.allSatisfy { $0.count <= Text.width })
         #expect(lines.contains { $0.hasPrefix("GHOST") && $0.contains("OFF") && $0.contains("CONTRACT") })
     }
 
-    @Test func theComparisonReadoutFitsFortyColumns() throws {
+    @Test func theComparisonReadoutFitsTheWidth() throws {
         let rules = RuleSet.defaults(content: content, objective: takeover)
         var off = rules
         off.flags[.alert] = false
@@ -66,7 +65,7 @@ import Testing
             off: Simulation(content: content, objective: takeover, rules: off), runs: 3, seed: 1,
             makeBot: { _ in GreedyBot() })
         let lines = ComparisonReadout.lines(comparison)
-        #expect(lines.allSatisfy { $0.count <= Columns.textWidth })
+        #expect(lines.allSatisfy { $0.count <= Text.width })
         #expect(lines.contains { $0.hasPrefix("FLATLINED") })
     }
 }

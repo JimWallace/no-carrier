@@ -1,25 +1,21 @@
 import ArgumentParser
 import CarrierCore
 import CarrierGen
-import CarrierTerminal
 import Foundation
 
-/// `carrier replay <file>`: plays a recorded fight or contract again and
-/// prints its log, so a playtest bug can be reproduced (kickoff §8,
-/// "Replays").
+/// `carrier replay <file>`: plays a recorded fight or contract again through
+/// the engines and prints its event log, so a bug can be reproduced (kickoff
+/// §8, "Replays").
 struct ReplayCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "replay",
         abstract: "Play a recorded fight or contract again and print its log."
     )
 
-    @Argument(help: "A replay file written by carrier fight --record or carrier play --record.")
+    @Argument(help: "A fight or contract replay file.")
     var file: String
 
     @OptionGroup var contentOptions: ContentOptions
-
-    @Flag(name: .long, help: "Print a whole frame after every action.")
-    var frames = false
 
     func run() throws {
         let data: Data
@@ -43,7 +39,6 @@ struct ReplayCommand: ParsableCommand {
                 "\(file): replay format \(replay.format); this build reads \(FightReplay.currentFormat)")
         }
         let content = try contentOptions.load()
-        let style = Phosphor.forStandardOutput()
         var notes: [String] = []
         if replay.carrierVersion != CarrierVersion.current {
             notes.append("RECORDED BY \(replay.carrierVersion), THIS IS \(CarrierVersion.current). IT MAY DIVERGE.")
@@ -53,30 +48,17 @@ struct ReplayCommand: ParsableCommand {
         // A replay from before rule sets ran under the base rules.
         let rules = replay.rules ?? RuleSet.defaults(content: content, objective: nil)
         notes += RulesReadout.replayNotes(rules, defaults: RuleSet.defaults(content: content, objective: nil))
-        var session = FightSession(
-            engine: Engine(content: content), setup: setup, rules: rules,
-            replay: FightReplay(
-                carrierVersion: CarrierVersion.current, seed: replay.seed, role: replay.role, payload: replay.payload,
-                rules: rules),
-            recordURL: nil
-        )
+        let engine = Engine(content: content)
+        var (state, events) = engine.startFight(setup, rules: rules)
         for action in replay.actions {
-            try session.perform(action)
-            if frames {
-                Output.write(
-                    style.screen(FightScreen(session: session, style: style).lines(prompt: nil, hint: "")) + "\n")
-            }
+            let (next, more) = engine.apply(action, to: state)
+            state = next
+            events += more
         }
-        if !frames {
-            let final = FightScreen(session: session, style: style).lines(prompt: nil, hint: "")
-            Output.write(style.screen(notes + session.log + [""] + final) + "\n")
-        } else if !notes.isEmpty {
-            Output.write(style.screen(notes) + "\n")
-        }
-        Output.write(
-            style.screen([
-                "\(replay.actions.count) ACTIONS. OUTCOME: \(session.fight.outcome?.rawValue.uppercased() ?? "NONE")"
-            ]) + "\n")
+        Output.lines(notes + events.map { $0.line(content: content) })
+        Output.lines([
+            "\(replay.actions.count) ACTIONS. OUTCOME: \(state.fight.outcome?.rawValue.uppercased() ?? "NONE")"
+        ])
     }
 
     private func replayContract(_ data: Data) throws {
@@ -91,31 +73,27 @@ struct ReplayCommand: ParsableCommand {
                 "\(file): replay format \(replay.format); this build reads \(ContractReplay.currentFormat)")
         }
         let content = try contentOptions.load()
-        let style = Phosphor.forStandardOutput()
         let network = try NetworkGenerator(content: content).generate(seed: replay.seed)
         let objective = try ObjectiveOption.find(replay.objective, in: content)
         // A replay from before rule sets ran under the objective's defaults.
         let defaults = RuleSet.defaults(content: content, objective: objective)
         let rules = replay.rules ?? defaults
-        var session = PlaySession(
-            engine: ContractEngine(content: content), seed: replay.seed, network: network, objective: objective,
-            rules: rules, recordURL: nil)
+        var notes: [String] = []
         if replay.carrierVersion != CarrierVersion.current {
-            session.note("RECORDED BY \(replay.carrierVersion), THIS IS \(CarrierVersion.current). IT MAY DIVERGE.")
+            notes.append("RECORDED BY \(replay.carrierVersion), THIS IS \(CarrierVersion.current). IT MAY DIVERGE.")
         }
-        for note in RulesReadout.replayNotes(rules, defaults: defaults) {
-            session.note(note)
-        }
+        notes += RulesReadout.replayNotes(rules, defaults: defaults)
+        let engine = ContractEngine(content: content)
+        var (state, events) = engine.start(seed: replay.seed, network: network, objective: objective, rules: rules)
         for action in replay.actions {
-            try session.perform(action)
-            if frames {
-                Output.write(style.screen(session.screen(style: style, rows: 24, prompt: nil, hint: "")) + "\n")
-            }
+            let (next, more) = engine.apply(action, to: state)
+            state = next
+            events += more
         }
-        if !frames {
-            Output.write(style.screen(session.log) + "\n")
-        }
-        Output.write(style.screen(session.banner + ["\(replay.actions.count) ACTIONS."]) + "\n")
+        Output.lines(notes + events.map { $0.line(content: content) })
+        Output.lines([
+            "\(replay.actions.count) ACTIONS. OUTCOME: \(state.outcome.map { String(describing: $0).uppercased() } ?? "NONE")"
+        ])
     }
 }
 

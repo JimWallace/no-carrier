@@ -5,8 +5,9 @@ The Godot frontend: a GDExtension written in Swift with
 code-cracking run (addendum 03): the board, the hand, the guesses, the
 reward between servers, with keywords in card text bold and explained on
 hover. `--mode contract` shows the network map and the battle instead. It
-drives the same pure engines as `carrier crack` and `carrier play`, and
-holds no rule.
+drives the pure engines in CarrierCore, and holds no rule. It is the only
+frontend: the terminal frontend and the MCP server were removed on
+2026-11-29.
 
 ## Playing a crack
 

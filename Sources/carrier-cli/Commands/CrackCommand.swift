@@ -1,19 +1,13 @@
 import ArgumentParser
 import CarrierCore
 import CarrierSim
-import CarrierTerminal
 
-/// `carrier crack`: the code-cracking prototype (addendum 03). One lock, no
-/// map, no rewards: is matching a hidden code with cards fun?
+/// `carrier crack --sim N`: bots play the code-cracking prototype
+/// (addendum 03) and report, for tuning. The crack is played in Godot.
 struct CrackCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "crack",
-        abstract: "Crack one hidden code with your cards (prototype).",
-        discussion: """
-            Put cards from your hand on the board, then GUESS. HIT: right symbol in the right slot. \
-            NEAR: right symbol in the wrong slot. 1 3 puts hand card 1 in slot 3; S 1 2 swaps slots; \
-            D 1 drops a card; HELP lists the rest.
-            """
+        abstract: "Simulate cracks with a bot (--sim N), or value the reward cards. Play it in Godot."
     )
 
     @OptionGroup var seedOption: SeedOption
@@ -33,12 +27,9 @@ struct CrackCommand: ParsableCommand {
     @Flag(name: .long, help: "With --sim: what each reward card is worth, per server.")
     var values = false
 
-    @Flag(name: .long, help: "Read whole lines and print plain frames, even on a terminal.")
-    var plain = false
-
     func run() throws {
         let content = try contentOptions.load()
-        guard var crack = content.crack else { throw ValidationError("content: crack.json is missing") }
+        guard let crack = content.crack else { throw ValidationError("content: crack.json is missing") }
         let seed = try seedOption.resolve()
         var servers = crack.run.servers.compactMap(crack.server)
         if let server {
@@ -64,22 +55,10 @@ struct CrackCommand: ParsableCommand {
                     let report = CrackSimulation(content: crack, server: server, deck: deck).run(runs: sim, seed: seed)
                     return Self.readout(report, server: server, seed: seed) + [""]
                 }
-            Output.write(Phosphor.forStandardOutput().screen(lines) + "\n")
+            Output.lines(lines)
             return
         }
-        // One server is a run of one.
-        crack.run.servers = servers.map(\.id)
-        var session = CrackSession(engine: CrackRunEngine(content: crack), seed: seed)
-
-        let style = Phosphor.forStandardOutput()
-        if let terminal = plain ? nil : RawTerminal() {
-            CrackLoop.interactive(&session, terminal: terminal)
-            let final = CrackScreen(session: session, style: style).lines(prompt: nil, hint: "")
-            Output.write(style.screen(final + [""] + CrackLoop.banner(for: session)) + "\n")
-        } else {
-            CrackLoop.lines(&session)
-            Output.write(style.screen([""] + CrackLoop.banner(for: session)) + "\n")
-        }
+        throw ValidationError("carrier crack only simulates now (--sim N). Play the crack in Godot.")
     }
 
     /// The bot report, one line a fact.

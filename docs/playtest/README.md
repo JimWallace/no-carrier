@@ -16,27 +16,10 @@ A note holds:
 
 ## Playing without building
 
-A Mac that cannot run the Swift 6.4 toolchain (macOS 13 or 14, for
-example) can still play. The `macOS binary` workflow builds a copy for
-macOS 13 and later, for Intel and Apple Silicon, on every push to `main`.
+The game is the Godot frontend. CI builds a ready-to-open Godot project for
+macOS 14 and later on every push to `main`; [godot/README.md](../../godot/README.md),
+"Play it on a Mac without building", has the steps.
 
-1. Open the newest green run of the `macOS binary` workflow on `main`, in
-   the repository's Actions tab.
-2. Download the artifact `no-carrier-macos` and unzip it.
-3. In Terminal, go to the unzipped folder. The browser marks a download as
-   quarantined, so clear that mark first, then make the program runnable
-   and play:
-
-```bash
-xattr -dr com.apple.quarantine .
-```
-
-```bash
-chmod +x carrier
-```
-
-```bash
-./carrier play
-```
-
-Keep the `.bundle` folder beside `carrier`: it holds the content.
+The terminal frontend that the older notes in this folder play (`carrier
+play`, `carrier fight`) was removed on 2026-11-29; see
+`docs/design/decisions.md`, "One frontend: Godot".

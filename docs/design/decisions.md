@@ -1184,3 +1184,27 @@ longer one behind it. `Phosphor.screen` now erases to the end of each line.
 **Not done:** C.8 (ICE intents in machine terms). The Godot battle screen
 does not show the readouts, the STATUS line or the preview yet; it only
 shows cards under the rules.
+
+## One frontend: Godot (2026-11-29, the maintainer's decision)
+
+Two frontends caused confusion: a session showed the maintainer the
+terminal game while every other session showed Godot. Godot is the only
+frontend now.
+
+- **Removed:** `CarrierTerminal` (the 40-column screens, the play, fight,
+  crack and breach sessions, the parsers, `Phosphor`), `CarrierMCP` and
+  `carrier mcp`, `carrier play` and `carrier fight`, the interactive halves
+  of `carrier crack` and `carrier breach`, `.mcp.json`, the `macOS binary`
+  workflow and the MCP playtest runbook. Their tests went with them.
+- **Kept as dev tools in `carrier`:** `gen`, `sim`, `rules`, `replay` (now
+  the event log from the engines, with no screen) and `crack --sim` /
+  `breach --sim`.
+- **Playtesting by Claude** uses the Godot frontend's own options instead
+  of MCP: `--actions` and `--screenshot` for a contract,
+  `--live` with `--write-movie` for a recording, under `xvfb-run` on
+  Linux (`godot/README.md`).
+- **The card-impact presentation** ("Making card impact visible") stays in
+  CarrierCore (`FightState.readout`, `Engine.preview`, `FightNarration`,
+  `CardDefinition.under`) for the Godot battle to use. Until it does, only
+  `under` reaches the screen.
+
