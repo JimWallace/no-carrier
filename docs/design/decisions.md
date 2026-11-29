@@ -1041,6 +1041,19 @@ rule, tuning number or event changed.
   the same seed and inputs is the same. Godot's `randf` and the system RNG
   are never used. It lives in `NoCarrierGame` across redraws and binds to
   each new screen's labels.
+- **Each program has its own traffic on the NET panel** (`NetScript`,
+  the maintainer's decision, 2026-11-29). A breach card names a `net`
+  pattern in `breach.json`: `scan` (probes go out one by one and the open
+  ports fill in), `flood` (the wire packed with login guesses), `handshake`
+  (SYN, SYN ACK, ACK, then a session on the card's port, lit), `download`
+  (a wave back and a percentage), `inject` (a NOP sled and a return
+  address), `sniff` (captured keystrokes, one at a time), `quiet` (one
+  packet, then a still wire) and `pivot` (the target moves to an owned
+  host). Louder cards play longer, busier scripts. A card that fails is cut
+  short by a red reset. It is flavour: no rule reads `net`, so it needs no
+  mechanic flag, and its lengths and timings stay in Swift with the rest of
+  the animation, and a new pattern is a new `BreachNetPattern` case and its
+  script. `--mode breach --gallery net` shows them all, live.
 - **Cards hit** (`CardFX`, `BreachTimeline`). Under the mouse a card lifts
   18 px and glows. Played, a copy of it winds up (0.07 s), snaps to what it
   hit (0.17 s): the access chip it gained, the password meter, RAM, the

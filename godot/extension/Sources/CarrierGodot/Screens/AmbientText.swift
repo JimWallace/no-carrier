@@ -45,14 +45,19 @@ enum AmbientText {
             let known = play.state.known
             os = play.content.os(play.state.server.osID)?.name ?? play.state.server.name
             hash = known.first { $0.hasPrefix("hash:") }.map { play.content.label(tag: $0) }
-            services = known.filter { $0.hasPrefix("svc:") }.map { tag in
-                switch tag {
-                case "svc:ftp": ("FTPD", 21)
-                case "svc:smb": ("SMBD", 139)
-                case "svc:telnet": ("TELNETD", 23)
-                case "svc:http": ("HTTPD", 80)
-                default: (play.content.label(tag: tag) + "D", 1024)
-                }
+            services = known.filter { $0.hasPrefix("svc:") }.map {
+                Self.service(for: $0, label: play.content.label(tag: $0))
+            }
+        }
+
+        /// The daemon and port a service tag stands for.
+        static func service(for tag: String, label: String) -> (daemon: String, port: Int) {
+            switch tag {
+            case "svc:ftp": ("FTPD", 21)
+            case "svc:smb": ("SMBD", 139)
+            case "svc:telnet": ("TELNETD", 23)
+            case "svc:http": ("HTTPD", 80)
+            default: (label + "D", 1024)
             }
         }
     }

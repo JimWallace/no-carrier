@@ -44,6 +44,10 @@ final class AmbientFeed {
     private var sent = 0
     private var received = 0
     private var view: AmbientView.Refs?
+    /// The played programs' traffic still to come (`NetScript`), and the
+    /// frame on the wire now.
+    private var script: [NetScript.Frame] = []
+    private var frame: NetScript.Frame?
 
     init(play: BreachPlay) {
         var rng = Xoshiro256StarStar(seed: Seed.derive(play.state.seed, "ambient"))
@@ -67,7 +71,6 @@ final class AmbientFeed {
         renderLines(tty, into: refs?.tty ?? [])
         renderLines(syslog, into: refs?.syslog ?? [])
         renderNet()
-        refs?.ports.text = "PORTS  " + context.services.map { "\($0.port)/\($0.daemon)" }.joined(separator: "  ")
     }
 
     /// The lines and traffic for these events, after `delay` seconds.
@@ -81,6 +84,10 @@ final class AmbientFeed {
                 case .syslog: pendingSyslog.append(said.line)
                 }
             }
+            if let program = Self.script(for: event, play: play, rng: &rng, context: context) {
+                script += program.frames
+                continue
+            }
             switch event {
             case .ran(_, let gained, _): burstOut += 12 + 6 * gained.count
             case .chipped(_, let amount, _): burstOut += 4 + amount
@@ -90,6 +97,28 @@ final class AmbientFeed {
             default: break
             }
         }
+    }
+
+    /// Whether a program's traffic is still on the wire or waiting to go.
+    var isPlaying: Bool { !script.isEmpty || frame != nil }
+
+    /// The traffic of the program an event ran, if its card names a
+    /// pattern.
+    private static func script(
+        for event: BreachEvent, play: BreachPlay, rng: inout Xoshiro256StarStar, context: AmbientText.Context
+    ) -> NetScript? {
+        let name: String
+        let failed: Bool
+        switch event {
+        case .ran(let card, _, _), .daemonFired(let card, _):
+            (name, failed) = (card, false)
+        case .fizzled(let card, _, _):
+            (name, failed) = (card, true)
+        default:
+            return nil
+        }
+        guard let card = play.content.cards.first(where: { $0.name == name }) else { return nil }
+        return NetScript(card, failed: failed, rng: &rng, context: context, content: play.content)
     }
 
     /// A scrap of code for a card's burst, from the feed's own PRNG.
@@ -153,9 +182,19 @@ final class AmbientFeed {
     /// Packets move one cell along each lane: out to the server on the
     /// top lane, back on the bottom one.
     private func stepNet() {
+        frame = hold == 0 && !script.isEmpty ? script.removeFirst() : nil
         let chance = 10 + Int(heat * 40)
-        let out = burstOut > 0 || rng.nextInt(below: 100) < chance
-        let back = burstIn > 0 || rng.nextInt(below: 100) < chance / 2
+        var out = burstOut > 0 || rng.nextInt(below: 100) < chance
+        var back = burstIn > 0 || rng.nextInt(below: 100) < chance / 2
+        if let frame {
+            // A program's script owns the wire while it plays.
+            out = frame.out
+            back = frame.back
+            if frame.cut {
+                outbound = outbound.map { _ in false }
+                inbound = inbound.map { _ in false }
+            }
+        }
         if burstOut > 0 { burstOut -= 1 }
         if burstIn > 0 { burstIn -= 1 }
         outbound.removeLast()
@@ -192,8 +231,13 @@ final class AmbientFeed {
         guard let view else { return }
         let wire = String(outbound.map { $0 ? ">" : "-" })
         let back = String(inbound.map { $0 ? "<" : "-" })
-        view.outbound.text = "TX  TTY0 [" + wire + "] " + context.address
-        view.inbound.text = "RX  TTY0 [" + back + "] " + context.host
+        let target = frame?.target
+        show(
+            view.outbound, "TX  TTY0 [" + wire + "] " + (target?.text ?? context.address), target?.tone, Phosphor.green)
+        let inbound = frame?.inbound
+        show(
+            view.inbound, inbound?.text ?? "RX  TTY0 [" + back + "] " + context.host, inbound?.tone,
+            AmbientView.color(.normal))
         let blocks: [Character] = [
             "_", "\u{2581}", "\u{2582}", "\u{2583}", "\u{2584}", "\u{2585}", "\u{2586}", "\u{2587}",
         ]
@@ -202,6 +246,17 @@ final class AmbientFeed {
         view.spark.text = "LOAD " + graph + "  \(rate / 10).\(rate % 10) KB/S"
         view.stats.text =
             "OUT \(String(sent / 1024).leftPadded(to: 6, with: "0"))K  IN \(String(received / 1024).leftPadded(to: 6, with: "0"))K"
-        view.hex.text = bytes.map { AmbientText.hex($0) }.joined(separator: " ")
+        let hex = frame?.hex
+        show(view.hex, hex?.text ?? bytes.map { AmbientText.hex($0) }.joined(separator: " "), hex?.tone, Phosphor.dim)
+        let ports = frame?.ports
+        let known = "PORTS  " + context.services.map { "\($0.port)/\($0.daemon)" }.joined(separator: "  ")
+        show(view.ports, ports?.text ?? known, ports?.tone, Phosphor.green)
+    }
+
+    /// Sets a wire line, in `tone` while a script holds it and in its own
+    /// color otherwise.
+    private func show(_ label: Label, _ text: String, _ tone: AmbientText.Tone?, _ normal: Color) {
+        label.text = text
+        label.addThemeColorOverride(name: "font_color", color: tone.map(AmbientView.color) ?? normal)
     }
 }
