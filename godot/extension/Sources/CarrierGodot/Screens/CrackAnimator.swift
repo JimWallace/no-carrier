@@ -12,9 +12,11 @@ import SwiftGodot
 enum CrackAnimator {
     /// The layers over the page: a flash for hits to the alarm, a banner
     /// for the server's moves and the verdict, a red vignette and a warning
-    /// for a nearly full alarm. `shaker` is what a shake moves.
+    /// for a nearly full alarm. `shaker` is what a shake moves; `layer`
+    /// holds what flies over the page (`CardFX`).
     struct Stage {
         let shaker: Control
+        let layer: Control
         let flash: ColorRect
         let vignette: Panel
         let banner: Label
@@ -60,7 +62,8 @@ enum CrackAnimator {
             warning.addThemeColorOverride(name: "font_outline_color", color: Phosphor.background)
             warning.visible = false
             holder.addChild(node: warning)
-            return Stage(shaker: shaker, flash: flash, vignette: vignette, banner: banner, warning: warning)
+            return Stage(
+                shaker: shaker, layer: holder, flash: flash, vignette: vignette, banner: banner, warning: warning)
         }
     }
 

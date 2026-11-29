@@ -25,10 +25,13 @@ enum BreachCardView {
         let border = model.dropping ? Phosphor.amber : (usable ? Phosphor.green : Phosphor.dim)
         button.addThemeStyleboxOverride(
             name: "normal", stylebox: Phosphor.box(fill: Phosphor.panel, border: border, width: 2))
-        button.addThemeStyleboxOverride(
-            name: "hover",
-            stylebox: Phosphor.box(
-                fill: Phosphor.panel, border: model.dropping ? Phosphor.amber : Phosphor.bright, width: 3))
+        // Under the mouse: a brighter border and a soft phosphor glow round it.
+        let glow = model.dropping ? Phosphor.amber : (usable ? Phosphor.bright : Phosphor.red)
+        let hover = Phosphor.box(
+            fill: Phosphor.panel, border: model.dropping ? Phosphor.amber : Phosphor.bright, width: 3)
+        hover.shadowColor = Color(r: glow.red, g: glow.green, b: glow.blue, a: usable ? 0.45 : 0.3)
+        hover.shadowSize = 14
+        button.addThemeStyleboxOverride(name: "hover", stylebox: hover)
         button.pressed.connect(click)
 
         let margin = MarginContainer()

@@ -24,10 +24,21 @@ enum BreachView {
         var sysop = Control()
         var jackOut = Button()
         var log = Control()
+        /// Each card's holder (which a draw fades in) and the card itself
+        /// (which lifts, flies and shakes).
         var hand: [Control] = []
+        var faces: [Control] = []
+        var discard = Control()
+        var ttyLines: [Label] = []
+        var syslogLines: [Label] = []
+        var wireLines: [Label] = []
         var password = ProgressBar()
         var passwordLabel = Label()
         var running = Control()
+
+        var ambient: AmbientView.Refs? {
+            AmbientView.refs(tty: ttyLines, syslog: syslogLines, wire: wireLines)
+        }
     }
 
     static func make(_ play: BreachPlay, input: @escaping (Input) -> Void) -> (view: Control, refs: Refs) {
@@ -39,6 +50,7 @@ enum BreachView {
         middle.sizeFlagsVertical = .expandFill
         middle.addChild(node: side(play, refs: refs))
         middle.addChild(node: chain(play, refs: refs, input: input))
+        middle.addChild(node: serverSide(refs: refs))
         root.addChild(node: middle)
         let log = LogPanel.make(play.log, lines: 4)
         refs.log = log
@@ -128,7 +140,9 @@ enum BreachView {
         let runningPanel = Phosphor.panel(running)
         refs.running = runningPanel
         column.addChild(node: runningPanel)
-        column.addChild(node: Phosphor.spacer())
+        let tty = AmbientView.feed(title: "TTY0  YOUR TERMINAL", lines: 16, minimumLines: 3)
+        refs.ttyLines = tty.labels
+        column.addChild(node: tty.panel)
         let note = Phosphor.label("DEEPER ACCESS WAKES THE SYSOP.", color: Phosphor.dim, size: 12)
         note.autowrapMode = .wordSmart
         column.addChild(node: note)
@@ -144,6 +158,7 @@ enum BreachView {
         let column = Phosphor.vbox(separation: 16)
         column.sizeFlagsHorizontal = .expandFill
         column.alignment = .center
+        column.addChild(node: Phosphor.spacer())
 
         let chips = Phosphor.hbox(separation: 8)
         chips.alignment = .center
@@ -211,7 +226,32 @@ enum BreachView {
         jack.sizeFlagsHorizontal = .shrinkCenter
         refs.jackOut = jack
         column.addChild(node: jack)
+        column.addChild(node: Phosphor.spacer())
+        column.addChild(node: AmbientView.wire(&refs.wireLines))
         return column
+    }
+
+    /// The server's side: its log, under the corner kept free for a rig
+    /// panel.
+    private static func serverSide(refs: Refs) -> Control {
+        let column = Phosphor.vbox(separation: 8)
+        column.customMinimumSize = Vector2(x: 270, y: 0)
+        let corner = Control()
+        corner.customMinimumSize = Vector2(x: 0, y: 96)
+        column.addChild(node: corner)
+        let log = AmbientView.feed(title: "SYSLOG  THE SERVER", lines: 32, minimumLines: 4)
+        refs.syslogLines = log.labels
+        column.addChild(node: log.panel)
+        return column
+    }
+
+    /// A hand card as the hand shows it.
+    static func model(_ play: BreachPlay, card: BreachCard) -> BreachCardView.Model {
+        let state = play.state
+        return BreachCardView.Model(
+            card: card, rules: play.engine.rules(card),
+            refusal: state.isOver ? nil : play.engine.refusal(card, in: state)?.label,
+            gamble: play.engine.gamble(card, in: state), dropping: play.dropping)
     }
 
     private static func hand(
@@ -224,16 +264,16 @@ enum BreachView {
         cards.alignment = .center
         for (index, instance) in state.hand.enumerated() {
             guard let card = play.content.card(instance.cardID) else { continue }
-            let model = BreachCardView.Model(
-                card: card, rules: play.engine.rules(card),
-                refusal: state.isOver ? nil : play.engine.refusal(card, in: state)?.label,
-                gamble: play.engine.gamble(card, in: state), dropping: play.dropping)
-            let view = BreachCardView.make(model) { input(.card(index)) }
-            refs.hand.append(view)
-            cards.addChild(node: view)
+            let face = BreachCardView.make(model(play, card: card)) { input(.card(index)) }
+            let slot = CardFX.hoverSlot(face)
+            refs.hand.append(slot)
+            refs.faces.append(face)
+            cards.addChild(node: slot)
         }
         row.addChild(node: cards)
-        row.addChild(node: PileView.make("DISCARD", count: state.discardPile.count))
+        let discard = PileView.make("DISCARD", count: state.discardPile.count)
+        refs.discard = discard
+        row.addChild(node: discard)
         let buttons = Phosphor.vbox(separation: 6)
         let end = Phosphor.button("END TURN") { input(.end) }
         end.customMinimumSize = Vector2(x: 170, y: 56)
@@ -276,5 +316,21 @@ enum BreachView {
         refs.password = bar
         refs.passwordLabel = label
         return row
+    }
+}
+
+extension BreachView {
+    /// The card clicked at `index` on the screen `refs` drew from `play`,
+    /// ready to fly (`CardFX.strike`), with what it did (`events`).
+    static func launch(
+        _ index: Int, play: BreachPlay, refs: Refs?, events: [BreachEvent], feed: AmbientFeed?
+    ) -> CardFX.Launch? {
+        guard let face = refs?.faces[safe: index], let instance = play.state.hand[safe: index],
+            let card = play.content.card(instance.cardID)
+        else { return nil }
+        let power = CardFX.power(of: card, events: events)
+        let tokens = (0..<(6 + power)).map { _ in feed?.token() ?? "NOP" }
+        return CardFX.Launch(
+            index: index, model: model(play, card: card), rect: face.getGlobalRect(), power: power, tokens: tokens)
     }
 }
