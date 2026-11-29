@@ -8,7 +8,6 @@ import SwiftGodot
 enum BreachView {
     enum Input {
         case card(Int)
-        case drop
         case end
         case jackOut
     }
@@ -25,10 +24,11 @@ enum BreachView {
         var jackOut = Button()
         var endTurn = Button()
         var log = Control()
-        /// Each card's holder (which a draw fades in) and the card itself
-        /// (which lifts, flies and shakes).
-        var hand: [Control] = []
-        var faces: [Control] = []
+        /// The empty places that `HandLayer` draws the hand and the piles
+        /// over; it moves the cards (draws, lifts, flies and shakes them).
+        var anchors: HandLayer.Anchors?
+        /// The hand drawn over them, once the screen is up.
+        var hand: HandLayer?
         var discard = Control()
         var ttyLines: [Label] = []
         var syslogLines: [Label] = []
@@ -53,13 +53,14 @@ enum BreachView {
         let middle = Phosphor.hbox(separation: 16)
         middle.sizeFlagsVertical = .expandFill
         middle.addChild(node: side(play, refs: refs))
-        middle.addChild(node: chain(play, refs: refs, input: input))
+        let chain = chain(play, refs: refs, input: input)
+        middle.addChild(node: chain)
         middle.addChild(node: serverSide(play, refs: refs))
         root.addChild(node: middle)
         let log = LogPanel.make(play.log, lines: 4)
         refs.log = log
         root.addChild(node: log)
-        root.addChild(node: hand(play, state: state, refs: refs, input: input))
+        root.addChild(node: hand(play, state: state, refs: refs, stage: chain, input: input))
         return (root, refs)
     }
 
@@ -228,43 +229,61 @@ enum BreachView {
         return BreachCardView.Model(
             card: card, rules: play.engine.rules(card),
             refusal: state.isOver ? nil : play.engine.refusal(card, in: state)?.label,
-            gamble: play.engine.gamble(card, in: state), dropping: play.dropping)
+            gamble: play.engine.gamble(card, in: state))
     }
 
+    /// The hand as `HandLayer` shows it: each card's face, and the piles.
+    static func deck(_ play: BreachPlay) -> HandLayer.Deck {
+        let state = play.state
+        let cards: [HandLayer.Deck.Card] = state.hand.compactMap { instance in
+            guard let card = play.content.card(instance.cardID) else { return nil }
+            let model = model(play, card: card)
+            let look = [model.refusal ?? "", model.rules, model.gamble.joined(separator: ",")]
+            return HandLayer.Deck.Card(uid: instance.uid, look: look.joined(separator: "|")) {
+                BreachCardView.make(model) {}
+            }
+        }
+        let running = state.daemons.map(\.card.uid)
+        let piles = state.drawPile + state.discardPile
+        return HandLayer.Deck(
+            hand: cards, drawPile: state.drawPile.map(\.uid), discardPile: state.discardPile.map(\.uid),
+            running: running, all: (state.hand + piles).map(\.uid) + running)
+    }
+
+    /// The draw pile, the hand and the discard pile, as empty places that
+    /// `HandLayer` draws over, and the buttons.
     private static func hand(
-        _ play: BreachPlay, state: BreachState, refs: Refs, input: @escaping (Input) -> Void
+        _ play: BreachPlay, state: BreachState, refs: Refs, stage: Control, input: @escaping (Input) -> Void
     ) -> Control {
         let row = Phosphor.hbox(separation: 10)
-        row.addChild(node: PileView.make("DRAW", count: state.drawPile.count))
-        let cards = Phosphor.hbox(separation: 10)
+        let height = BreachCardView.size.y + 10
+        let draw = place(width: 70, height: height)
+        row.addChild(node: draw)
+        let cards = place(width: 0, height: height)
         cards.sizeFlagsHorizontal = .expandFill
-        cards.alignment = .center
-        for (index, instance) in state.hand.enumerated() {
-            guard let card = play.content.card(instance.cardID) else { continue }
-            let face = BreachCardView.make(model(play, card: card)) { input(.card(index)) }
-            let slot = CardFX.hoverSlot(face)
-            refs.hand.append(slot)
-            refs.faces.append(face)
-            cards.addChild(node: slot)
-        }
         row.addChild(node: cards)
-        let discard = PileView.make("DISCARD", count: state.discardPile.count)
+        let discard = place(width: 70, height: height)
         refs.discard = discard
         row.addChild(node: discard)
+        refs.anchors = HandLayer.Anchors(hand: cards, draw: draw, discard: discard, stage: stage, running: refs.running)
         let buttons = Phosphor.vbox(separation: 6)
+        buttons.sizeFlagsVertical = .shrinkCenter
         let end = Phosphor.button("END TURN") { input(.end) }
         end.customMinimumSize = Vector2(x: 170, y: 56)
         end.addThemeFontSizeOverride(name: "font_size", fontSize: 20)
-        end.tooltipText = "THE SYSOP'S CLOCK MOVES. DRAW BACK UP."
+        end.tooltipText = "DISCARD THE HAND. THE SYSOP'S CLOCK MOVES. DRAW A NEW HAND."
         refs.endTurn = end
         buttons.addChild(node: end)
-        let drop = Phosphor.button(play.dropping ? "CANCEL DROP" : "DROP A CARD  \(play.content.dropCost)") {
-            input(.drop)
-        }
-        drop.tooltipText = "THEN CLICK A CARD TO DROP IT."
-        buttons.addChild(node: drop)
         row.addChild(node: buttons)
         return row
+    }
+
+    /// An empty control that holds a place in the row.
+    private static func place(width: Float, height: Float) -> Control {
+        let place = Control()
+        place.customMinimumSize = Vector2(x: width, y: height)
+        place.mouseFilter = .ignore
+        return place
     }
 
     /// The CREDENTIALS stage's lock: the password meter, shown in full once
@@ -298,17 +317,17 @@ enum BreachView {
 }
 
 extension BreachView {
-    /// The card clicked at `index` on the screen `refs` drew from `play`,
-    /// ready to fly (`CardFX.strike`), with what it did (`events`).
+    /// The card clicked at `index` in the hand drawn from `play`, ready to
+    /// fly (`CardFX.strike`), with what it did (`events`).
     static func launch(
-        _ index: Int, play: BreachPlay, refs: Refs?, events: [BreachEvent], feed: AmbientFeed?
+        _ index: Int, play: BreachPlay, hand: HandLayer?, events: [BreachEvent], feed: AmbientFeed?
     ) -> CardFX.Launch? {
-        guard let face = refs?.faces[safe: index], let instance = play.state.hand[safe: index],
+        guard let rect = hand?.globalRect(index), let instance = play.state.hand[safe: index],
             let card = play.content.card(instance.cardID)
         else { return nil }
         let power = CardFX.power(of: card, events: events)
         let tokens = (0..<(6 + power)).map { _ in feed?.token() ?? "NOP" }
         return CardFX.Launch(
-            index: index, model: model(play, card: card), rect: face.getGlobalRect(), power: power, tokens: tokens)
+            index: index, model: model(play, card: card), rect: rect, power: power, tokens: tokens)
     }
 }

@@ -14,6 +14,8 @@ final class BreachTimeline {
     private var password: Int
     private var struck = false
     private var endingTurn = false
+    /// The hand, which draws the cards and flies the one played.
+    private var hand: HandLayer? { refs.hand }
 
     init(refs: BreachView.Refs, play: BreachPlay, stage: CrackAnimator.Stage, before: BreachAnimator.Before) {
         self.refs = refs
@@ -26,9 +28,9 @@ final class BreachTimeline {
     /// The clicked card flies to what it hits; the rest waits for the hit.
     func strike(_ launch: CardFX.Launch, events: [BreachEvent]) {
         let (target, tone) = BreachAnimator.target(of: events, refs: refs, play: play)
-        let impact = CardFX.strike(launch, target: target, tone: tone, stage: stage, at: 0.02)
-        struck = tone != .drop
-        time = impact + (struck ? CardFX.hitStop : 0)
+        let impact = CardFX.strike(launch, target: target, tone: tone, stage: stage, at: 0.02, hand: hand)
+        struck = true
+        time = impact + CardFX.hitStop
     }
 
     /// END TURN lights up, and the turn's end takes the screen before the
@@ -121,10 +123,10 @@ final class BreachTimeline {
                 banner(line, line.hasPrefix("LOUD") ? Phosphor.red : Phosphor.amber, size: 40, hold: 0.6)
             }
         case .drew:
-            for (index, card) in refs.hand.enumerated() {
-                CrackAnimator.fadeIn(card, at: time + Double(index) * 0.06, scale: 0.85)
-            }
-            time += 0.2
+            // The cards fly in from the draw pile; the next beat starts as
+            // the last one leaves it.
+            let landed = hand?.deal(at: time) ?? 0
+            time = Swift.max(time + 0.2, time + landed - HandLayer.Timing.draw)
         default:
             break
         }

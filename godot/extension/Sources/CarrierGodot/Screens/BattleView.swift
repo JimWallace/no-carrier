@@ -2,27 +2,33 @@ import CarrierCore
 import SwiftGodot
 
 /// A node fight: you on the left, the machine and its ICE on the right,
-/// your hand along the bottom. Click a card to run it; END TURN lets the
-/// ICE act.
+/// your hand along the bottom. Click a card (or drag it up) to run it; END
+/// TURN lets the ICE act.
+///
+/// The screen leaves the hand and the two piles empty: `HandLayer` draws
+/// them over the places in `HandLayer.Anchors`, and moves the cards between them.
 enum BattleView {
     static var cardSize: Vector2 { Vector2(x: 176, y: 230) }
 
     static func make(
         _ session: ContractSession, node: Int, fight: FightState, send: @escaping (ContractAction) -> Void
-    ) -> Control {
+    ) -> (page: Control, anchors: HandLayer.Anchors) {
         let root = Phosphor.vbox(separation: 10)
         root.addChild(node: header(session, node: node, fight: fight))
 
         let arena = Phosphor.hbox(separation: 24)
         arena.sizeFlagsVertical = .expandFill
-        arena.addChild(node: player(session, fight: fight))
-        arena.addChild(node: ice(session))
+        let rig = player(session, fight: fight)
+        arena.addChild(node: rig)
+        let stage = ice(session)
+        arena.addChild(node: stage)
         arena.addChild(node: machine(fight))
         root.addChild(node: arena)
 
         root.addChild(node: LogPanel.make(session.log, lines: 4))
-        root.addChild(node: hand(session, fight: fight, send: send))
-        return root
+        let (row, anchors) = handRow(stage: stage, rig: rig, send: send)
+        root.addChild(node: row)
+        return (root, anchors)
     }
 
     private static func header(_ session: ContractSession, node: Int, fight: FightState) -> Control {
@@ -73,30 +79,34 @@ enum BattleView {
             weak: fight.revealed ? fight.machine.weak : nil, resist: fight.revealed ? fight.machine.resist : nil)
     }
 
-    /// The draw pile, the hand as cards, the discard pile and the turn
-    /// buttons.
-    private static func hand(
-        _ session: ContractSession, fight: FightState, send: @escaping (ContractAction) -> Void
-    ) -> Control {
+    /// The places for the draw pile, the hand and the discard pile, and
+    /// the turn buttons.
+    private static func handRow(
+        stage: Control, rig: Control, send: @escaping (ContractAction) -> Void
+    ) -> (row: Control, anchors: HandLayer.Anchors) {
         let row = Phosphor.hbox(separation: 10)
-        row.addChild(node: PileView.make("DRAW", count: fight.drawPile.count))
-        let cards = Phosphor.hbox(separation: 10)
-        cards.sizeFlagsHorizontal = .expandFill
-        cards.alignment = .center
-        for (index, instance) in fight.hand.enumerated() {
-            guard let card = session.content.card(instance.cardID)?.under(session.state.rules.flags) else { continue }
-            let refusal = session.refusal(forPlaying: index)
-            cards.addChild(node: CardView.make(card, refusal: refusal) { send(.fight(.play(handIndex: index))) })
-        }
-        if fight.hand.isEmpty { cards.addChild(node: Phosphor.label("NO CARDS IN HAND")) }
-        row.addChild(node: cards)
-        row.addChild(node: PileView.make("DISCARD", count: fight.discardPile.count))
+        let draw = place(width: 70)
+        row.addChild(node: draw)
+        let hand = place(width: 0)
+        hand.sizeFlagsHorizontal = .expandFill
+        row.addChild(node: hand)
+        let discard = place(width: 70)
+        row.addChild(node: discard)
         let buttons = Phosphor.vbox(separation: 8)
+        buttons.sizeFlagsVertical = .shrinkCenter
         let end = Phosphor.button("END TURN") { send(.fight(.endTurn)) }
         end.customMinimumSize = Vector2(x: 140, y: 64)
         buttons.addChild(node: end)
         buttons.addChild(node: Phosphor.button("LOGOUT") { send(.fight(.logout)) })
         row.addChild(node: buttons)
-        return row
+        return (row, HandLayer.Anchors(hand: hand, draw: draw, discard: discard, stage: stage, running: rig))
+    }
+
+    /// An empty control that holds a place in the row.
+    private static func place(width: Float) -> Control {
+        let place = Control()
+        place.customMinimumSize = Vector2(x: width, y: cardSize.y + 10)
+        place.mouseFilter = .ignore
+        return place
     }
 }

@@ -41,9 +41,6 @@ enum BreachAnimator {
         for stage in refs.stages where depths.contains(stage.depth) {
             stage.view.modulate = CrackAnimator.clear
         }
-        if events.contains(where: { if case .drew = $0 { true } else { false } }) {
-            for card in refs.hand { card.modulate = CrackAnimator.clear }
-        }
         if noisy {
             let max = play.content.alarm.max
             refs.alarmBar.value = Double(min(before.alarm, max))
@@ -72,8 +69,7 @@ enum BreachAnimator {
     }
 
     /// What a played card flies at, read from what it did: the access it
-    /// gained, the password meter, RAM, what it found out; the discard for
-    /// a drop.
+    /// gained, the password meter, RAM, what it found out.
     static func target(of events: [BreachEvent], refs: BreachView.Refs, play: BreachPlay) -> (Control?, CardFX.Tone) {
         for event in events {
             switch event {
@@ -85,7 +81,6 @@ enum BreachAnimator {
             case .installed: return (refs.running, .install)
             case .revealed: return (refs.properties, .hit)
             case .pivoted: return (refs.alarmBar, .hit)
-            case .dropped: return (refs.discard, .drop)
             default: continue
             }
         }

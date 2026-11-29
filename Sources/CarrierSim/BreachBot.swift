@@ -65,31 +65,8 @@ public struct BreachBot: Sendable {
             score(state.hand[left], in: state) < score(state.hand[right], in: state)
         }
         if let best { return .play(handIndex: best) }
-        // A program that can never work here only clogs the hand.
-        let dead = state.hand.indices.first { index in
-            guard let card = content.card(state.hand[index].cardID) else { return false }
-            return engine.refusal(card, in: state) == .wrongSystem
-                || (card.isReveal && engine.refusal(card, in: state) == .nothingToGain)
-        }
-        if let dead, engine.rejection(of: .drop(handIndex: dead), in: state) == nil {
-            return .drop(handIndex: dead)
-        }
-        // Nothing worth running: cycle the program whose access is furthest
-        // off, so the next turn draws something that can.
-        let waiting = state.hand.indices.max { left, right in
-            reach(state.hand[left]) < reach(state.hand[right])
-        }
-        if best == nil, let waiting, engine.rejection(of: .drop(handIndex: waiting), in: state) == nil {
-            return .drop(handIndex: waiting)
-        }
+        // Nothing worth running: the end of the turn discards the hand.
         return .endTurn
-    }
-
-    /// How deep the access is that a program needs: the further off, the
-    /// sooner it is dropped when nothing runs.
-    private func reach(_ instance: CardInstance) -> Int {
-        guard let card = engine.content.card(instance.cardID) else { return 0 }
-        return card.needed.compactMap { engine.content.accessDefinition($0)?.depth }.max() ?? 0
     }
 
     /// What running a program is worth now: deeper access first; a chip by

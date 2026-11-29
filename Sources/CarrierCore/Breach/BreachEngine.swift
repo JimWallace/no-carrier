@@ -78,11 +78,6 @@ public struct BreachEngine: Sendable {
         switch action {
         case .play(let index):
             play(index, &next, &events)
-        case .drop(let index):
-            next.energy -= content.dropCost
-            let card = next.hand.remove(at: index)
-            next.discardPile.append(card)
-            events.append(.dropped(card: name(card)))
         case .endTurn:
             endTurn(&next, &events)
         case .jackOut:
@@ -94,6 +89,16 @@ public struct BreachEngine: Sendable {
         return (next, events)
     }
 
+    /// The programs offered after a breach of `seed` that was not traced:
+    /// `run.offered` different ones from the pool. They draw from
+    /// their own seed, so the breach's draws do not move.
+    public func rewardOffer(seed: UInt64) -> [String] {
+        var rng = Xoshiro256StarStar(seed: Seed.derive(seed, "reward"))
+        var pool = content.run.pool
+        rng.shuffle(&pool)
+        return Array(pool.prefix(content.run.offered))
+    }
+
     /// Why `action` cannot run in `state`, or nil when it can.
     public func rejection(of action: BreachAction, in state: BreachState) -> BreachRejectReason? {
         guard !state.isOver else { return .over }
@@ -103,9 +108,6 @@ public struct BreachEngine: Sendable {
                 return .noSuchCard
             }
             return refusal(card, in: state)
-        case .drop(let index):
-            guard state.hand.indices.contains(index) else { return .noSuchCard }
-            return state.energy >= content.dropCost ? nil : .noEnergy
         case .endTurn, .jackOut:
             return nil
         }
@@ -382,6 +384,11 @@ public struct BreachEngine: Sendable {
     }
 
     private func endTurn(_ state: inout BreachState, _ events: inout [BreachEvent]) {
+        // The whole hand goes, so the deck cycles every turn or two.
+        let count = state.hand.count
+        state.discardPile += state.hand
+        state.hand = []
+        events.append(.handDiscarded(count: count))
         runDaemons(&state, &events)
         guard !state.isOver else { return }
         state.primed = false

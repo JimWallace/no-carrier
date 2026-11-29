@@ -8,8 +8,9 @@ import SwiftGodot
 /// kick of the screen in proportion to the card, and a beat of hit-stop. A
 /// refused card shakes and says why at once.
 ///
-/// The screen is rebuilt after the click, so the flying card is a copy,
-/// drawn where the clicked card was, on the stage's top layer.
+/// The card itself flies (`HandLayer.strike`), from the hand, and goes on
+/// to its pile after the hit. Without a hand to fly it, a copy flies from
+/// where the clicked card was, on the stage's top layer.
 enum CardFX {
     /// The card that was clicked: how it looked, where it was, how hard it
     /// hits (0 to 10), and the scraps of code it throws.
@@ -22,7 +23,7 @@ enum CardFX {
     }
 
     enum Tone {
-        case hit, chip, fail, install, drop
+        case hit, chip, fail, install
 
         var color: Color {
             switch self {
@@ -30,7 +31,6 @@ enum CardFX {
             case .chip: Phosphor.amber
             case .fail: Phosphor.red
             case .install: Phosphor.green
-            case .drop: Phosphor.dim
             }
         }
     }
@@ -59,56 +59,39 @@ enum CardFX {
         return Swift.min(10, power)
     }
 
-    // MARK: - Hover
-
-    /// The card in a holder of its size, so it can lift out of the row
-    /// under the mouse without moving its neighbours.
-    static func hoverSlot(_ face: Control) -> Control {
-        let slot = Control()
-        slot.customMinimumSize = BreachCardView.size
-        slot.mouseFilter = .pass
-        slot.addChild(node: face)
-        face.setSize(BreachCardView.size)
-        face.pivotOffsetRatio = Vector2(x: 0.5, y: 1)
-        // The holder hears the mouse, not the card: a lifted card leaves
-        // the holder under the mouse, so it never drops and lifts again.
-        slot.mouseEntered.connect { lift(face, up: true) }
-        slot.mouseExited.connect { lift(face, up: false) }
-        return slot
-    }
-
-    static func lift(_ face: Control, up: Bool) {
-        face.zIndex = up ? 2 : 0
-        let tween = face.createTween().setParallel(true)
-        _ = tween.tweenProperty(
-            object: face, property: "position", finalVal: Vector2(x: 0, y: up ? -18 : 0).toVariant(), duration: 0.12
-        ).setTrans(.back).setEase(.out)
-        let scale: Float = up ? 1.05 : 1
-        _ = tween.tweenProperty(
-            object: face, property: "scale", finalVal: Vector2(x: scale, y: scale).toVariant(), duration: 0.12)
-        let glow = up ? Color(r: 1.2, g: 1.25, b: 1.2, a: 1) : CrackAnimator.normal
-        _ = tween.tweenProperty(object: face, property: "modulate", finalVal: glow.toVariant(), duration: 0.1)
-    }
-
     // MARK: - The hit
 
     /// Flies a copy of the card from where it was to `target`, starting at
     /// `start`, and lands the hit there. Returns when it hits.
     static func strike(
-        _ launch: Launch, target: Control?, tone: Tone, stage: CrackAnimator.Stage, at start: Double
+        _ launch: Launch, target: Control?, tone: Tone, stage: CrackAnimator.Stage, at start: Double,
+        hand: HandLayer? = nil
     ) -> Double {
         let layer = stage.layer
+        let screenCentre = layer.getGlobalRect().getCenter()
+        let point = target?.getGlobalRect().getCenter() ?? screenCentre
+        let impact = start + windUp + flight
+        let flown = hand?.strike(at: point, start: start, windUp: windUp, flight: flight, hold: hitStop) ?? false
+        if !flown { ghost(launch, to: point, at: start, layer: layer) }
+
+        let power = Double(launch.power)
+        let hit = impact + hitStop
+        shockwave(at: point, color: tone.color, layer: layer, at: hit, power: power)
+        burst(launch.tokens, at: point, color: tone.color, layer: layer, at: hit)
+        flash(tone.color, layer: layer, at: hit, strength: 0.06 + 0.012 * power)
+        CrackAnimator.shake(stage, amplitude: 3 + 1.5 * power, at: hit, duration: 0.24)
+        return impact
+    }
+
+    /// A copy of the card flies from where it was to `point` and fades there.
+    private static func ghost(_ launch: Launch, to point: Vector2, at start: Double, layer: Control) {
         let ghost = BreachCardView.make(launch.model) {}
         ignoreMouse(ghost)
         layer.addChild(node: ghost)
         ghost.setSize(launch.rect.size)
         ghost.setGlobalPosition(launch.rect.position)
         ghost.pivotOffsetRatio = Vector2(x: 0.5, y: 0.5)
-        let screenCentre = layer.getGlobalRect().getCenter()
-        let point = target?.getGlobalRect().getCenter() ?? screenCentre
         let destination = point - launch.rect.size / 2
-        let impact = start + windUp + flight
-        let drop = tone == .drop
 
         let tween = ghost.createTween()
         _ = tween.tweenInterval(time: start)
@@ -120,32 +103,17 @@ enum CardFX {
         _ = tween.tweenProperty(
             object: ghost, property: "position", finalVal: destination.toVariant(), duration: flight
         ).setTrans(.expo).setEase(.in)
-        let small: Float = drop ? 0.45 : 0.25
         _ = tween.parallel().tweenProperty(
-            object: ghost, property: "scale", finalVal: Vector2(x: small, y: small).toVariant(), duration: flight
+            object: ghost, property: "scale", finalVal: Vector2(x: 0.25, y: 0.25).toVariant(), duration: flight
         ).setTrans(.expo).setEase(.in)
-        let tilt = point.x < launch.rect.getCenter().x ? -0.25 : 0.25
-        _ = tween.parallel().tweenProperty(
-            object: ghost, property: "rotation", finalVal: tilt.toVariant(), duration: flight)
-        if !drop {
-            // Hit-stop: the card hangs on its target, white-hot, for a beat
-            // before the hit goes off.
-            _ = tween.tweenProperty(
-                object: ghost, property: "modulate", finalVal: Color(r: 3, g: 3, b: 3, a: 1).toVariant(),
-                duration: hitStop)
-        }
+        // Hit-stop: the card hangs on its target, white-hot, for a beat
+        // before the hit goes off.
+        _ = tween.tweenProperty(
+            object: ghost, property: "modulate", finalVal: Color(r: 3, g: 3, b: 3, a: 1).toVariant(),
+            duration: hitStop)
         _ = tween.tweenProperty(
             object: ghost, property: "modulate", finalVal: CrackAnimator.clear.toVariant(), duration: 0.06)
         _ = tween.tweenCallback(Callable({ () in ghost.queueFree() }))
-        guard !drop else { return impact }
-
-        let power = Double(launch.power)
-        let hit = impact + hitStop
-        shockwave(at: point, color: tone.color, layer: layer, at: hit, power: power)
-        burst(launch.tokens, at: point, color: tone.color, layer: layer, at: hit)
-        flash(tone.color, layer: layer, at: hit, strength: 0.06 + 0.012 * power)
-        CrackAnimator.shake(stage, amplitude: 3 + 1.5 * power, at: hit, duration: 0.24)
-        return impact
     }
 
     /// A ring that rings out from the point of impact, and a second, fainter.
@@ -257,22 +225,11 @@ enum CardFX {
 
     // MARK: - Refused
 
-    /// A card that cannot run: it shakes its head, flushes red, and says
-    /// why above itself, at once.
-    static func refuse(_ face: Control, reason: String, layer: Control) {
-        let tween = face.createTween()
-        for offset in [12.0, -10, 8, -6, 3, 0] {
-            _ = tween.tweenProperty(
-                object: face, property: "position:x", finalVal: offset.toVariant(), duration: 0.035)
-        }
-        let red = face.createTween()
-        _ = red.tweenProperty(
-            object: face, property: "modulate", finalVal: CrackAnimator.normal.toVariant(), duration: 0.35
-        ).from(value: Color(r: 2.2, g: 0.6, b: 0.55, a: 1).toVariant())
-        let rect = face.getGlobalRect()
-        pop(
-            reason, at: Vector2(x: rect.getCenter().x, y: rect.position.y - 18), color: Phosphor.red, size: 18,
-            layer: layer, at: 0)
+    /// A card that cannot run: it shakes its head, flushes red
+    /// (`HandLayer.refuse`), and says why above itself, at once.
+    static func refuse(_ index: Int, hand: HandLayer?, reason: String, layer: Control) {
+        guard let top = hand?.refuse(index) else { return }
+        pop(reason, at: top - Vector2(x: 0, y: 18), color: Phosphor.red, size: 18, layer: layer, at: 0)
     }
 
     private static func ignoreMouse(_ node: Node) {

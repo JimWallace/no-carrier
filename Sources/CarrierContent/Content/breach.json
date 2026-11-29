@@ -1,7 +1,6 @@
 {
   "handSize": 5,
   "energy": 3,
-  "dropCost": 1,
   "alarm": {
     "max": 100
   },
@@ -352,6 +351,16 @@
       ]
     },
     {
+      "id": "port-knock",
+      "name": "PORT KNOCK",
+      "cost": 2,
+      "loud": 2,
+      "net": "scan",
+      "gives": [
+        "foothold"
+      ]
+    },
+    {
       "id": "brute-force",
       "name": "BRUTE FORCE",
       "cost": 1,
@@ -560,30 +569,43 @@
     }
   ],
   "starterDeck": [
-    "nmap",
-    "ftp-anon",
-    "smb-null",
-    "telnet",
-    "web-shell",
+    "port-knock",
+    "port-knock",
     "brute-force",
     "brute-force",
-    "dictionary",
-    "rainbow-table",
-    "phish",
-    "password-reuse",
+    "brute-force",
     "overflow",
     "overflow",
     "payload",
     "payload",
-    "sudo-misuse",
-    "kernel-exploit",
-    "token-forge",
-    "trust-hop",
-    "wait-for-admin",
-    "keylogger",
-    "botnet",
-    "pivot"
+    "wait-for-admin"
   ],
+  "run": {
+    "servers": [
+      "kiosk",
+      "corporate",
+      "root"
+    ],
+    "offered": 3,
+    "pool": [
+      "nmap",
+      "ftp-anon",
+      "smb-null",
+      "telnet",
+      "web-shell",
+      "dictionary",
+      "rainbow-table",
+      "keylogger",
+      "botnet",
+      "phish",
+      "password-reuse",
+      "pivot",
+      "sudo-misuse",
+      "kernel-exploit",
+      "token-forge",
+      "trust-hop"
+    ]
+  },
   "loudAlarm": 7,
   "ram": 2,
   "password": {
@@ -617,8 +639,7 @@
       },
       {
         "slot": "DISK",
-        "name": "40 MB",
-        "sets": "dropCost"
+        "name": "40 MB"
       }
     ],
     "relicSlots": 2

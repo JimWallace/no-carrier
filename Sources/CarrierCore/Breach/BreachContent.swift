@@ -4,8 +4,6 @@
 public struct BreachContent: Codable, Sendable, Equatable {
     public var handSize: Int
     public var energy: Int
-    /// What dropping a card from the hand costs.
-    public var dropCost: Int
     public var alarm: BreachAlarm
     /// Alarm per point of a program's LOUD.
     public var loudAlarm: Int
@@ -19,6 +17,9 @@ public struct BreachContent: Codable, Sendable, Equatable {
     public var sysop: BreachSysop
     public var cards: [BreachCard]
     public var starterDeck: [String]
+    /// A run of breaches: the servers in order, and the programs offered
+    /// between them.
+    public var run: BreachRunPlan
     /// How many programs can run at once.
     public var ram: Int
     /// The password's strength, by policy.
@@ -48,6 +49,16 @@ public struct BreachContent: Codable, Sendable, Equatable {
 
     /// The deepest depth the chain has: reaching it ends the breach.
     public var maxDepth: Int { access.map(\.depth).max() ?? 0 }
+}
+
+/// A run: one breach of each role in `servers`, in order, from the starter
+/// deck. After a breach that was not traced, the player picks one of
+/// `offered` programs from `pool` to add to the deck for the next. A trace
+/// ends the run.
+public struct BreachRunPlan: Codable, Sendable, Equatable {
+    public var servers: [String]
+    public var offered: Int
+    public var pool: [String]
 }
 
 public struct BreachAlarm: Codable, Sendable, Equatable {

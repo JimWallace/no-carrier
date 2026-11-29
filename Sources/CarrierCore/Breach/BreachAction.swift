@@ -2,9 +2,8 @@
 public enum BreachAction: Codable, Sendable, Equatable {
     /// Runs a program from the hand.
     case play(handIndex: Int)
-    /// Drops a card from the hand to the discard pile.
-    case drop(handIndex: Int)
-    /// Ends the turn: the sysop's clock moves, the hand is drawn back up.
+    /// Ends the turn: the hand goes to the discard pile, the sysop's clock
+    /// moves, and a new hand is drawn.
     case endTurn
     /// Leaves now with the prize for the depth held.
     case jackOut

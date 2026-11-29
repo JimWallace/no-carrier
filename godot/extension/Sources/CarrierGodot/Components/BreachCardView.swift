@@ -13,7 +13,6 @@ enum BreachCardView {
         var refusal: String?
         /// Properties it depends on that are not yet known.
         var gamble: [String] = []
-        var dropping = false
     }
 
     static func make(_ model: Model, click: @escaping () -> Void) -> Control {
@@ -22,13 +21,13 @@ enum BreachCardView {
         let button = Button()
         button.customMinimumSize = size
         button.mouseDefaultCursorShape = .pointingHand
-        let border = model.dropping ? Phosphor.amber : (usable ? Phosphor.green : Phosphor.dim)
+        let border = usable ? Phosphor.green : Phosphor.dim
         button.addThemeStyleboxOverride(
             name: "normal", stylebox: Phosphor.box(fill: Phosphor.panel, border: border, width: 2))
         // Under the mouse: a brighter border and a soft phosphor glow round it.
-        let glow = model.dropping ? Phosphor.amber : (usable ? Phosphor.bright : Phosphor.red)
+        let glow = usable ? Phosphor.bright : Phosphor.red
         let hover = Phosphor.box(
-            fill: Phosphor.panel, border: model.dropping ? Phosphor.amber : Phosphor.bright, width: 3)
+            fill: Phosphor.panel, border: Phosphor.bright, width: 3)
         hover.shadowColor = Color(r: glow.red, g: glow.green, b: glow.blue, a: usable ? 0.45 : 0.3)
         hover.shadowSize = 14
         button.addThemeStyleboxOverride(name: "hover", stylebox: hover)
@@ -61,9 +60,7 @@ enum BreachCardView {
         let spacer = Phosphor.spacer()
         spacer.mouseFilter = .pass
         face.addChild(node: spacer)
-        if model.dropping {
-            face.addChild(node: Phosphor.label("CLICK TO DROP", color: Phosphor.amber, size: 12))
-        } else if let refusal = model.refusal {
+        if let refusal = model.refusal {
             let line = Phosphor.label(refusal, color: Phosphor.red, size: 12)
             line.autowrapMode = .wordSmart
             face.addChild(node: line)

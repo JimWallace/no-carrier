@@ -7,7 +7,11 @@
 > when to stop. It follows addendum 03's code puzzle, which stays as
 > `carrier crack`. **v2** (2026-11-29): each stage of the chain wants its
 > own tools, the approach decides the aftermath, and owned neighbours open
-> routes (§5 to §7).
+> routes (§5 to §7). **Changed** (2026-11-29): the hand is discarded at
+> the end of every turn, DROP is gone, the starter deck is 10 generic
+> cards, and the Godot frontend plays a run with a pick after each breach.
+> See "The breach: a whole new hand each turn, and a run" in
+> `docs/design/decisions.md`, which wins where this addendum differs.
 
 ## 1. The idea
 
