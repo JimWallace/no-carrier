@@ -32,6 +32,8 @@ enum BreachAnimator {
             case .reachedDepth(let depth, _): depths.append(depth)
             case .fizzled, .sysopActs: noisy = true
             case .chipped: refs.password.value = Double(before.password)
+            case .programRun(let uid, _, _, _), .iceUp(let uid, _, _, _):
+                for unit in refs.units where unit.uid == uid { unit.view.modulate = CrackAnimator.clear }
             default: break
             }
         }
@@ -78,6 +80,8 @@ enum BreachAnimator {
                 let chip = refs.chips.first { gained.contains(play.content.label(access: $0.id)) }
                 return (chip?.view, .hit)
             case .chipped, .primed: return (refs.password, .chip)
+            case .programRun(_, _, let region, _), .trapSprung(_, let region):
+                return (refs.regions.first { $0.name == region }?.panel, .hit)
             case .installed: return (refs.running, .install)
             case .revealed: return (refs.properties, .hit)
             case .pivoted: return (refs.alarmBar, .hit)

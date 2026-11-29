@@ -34,6 +34,10 @@ public struct BreachCard: Codable, Sendable, Equatable {
     public var social: Bool?
     /// It keeps running in RAM after it is played.
     public var daemon: BreachDaemonSpec?
+    /// Its power in the region breach (addendum 05). The chain ignores it.
+    public var power: Int?
+    /// Its one ability in the region breach.
+    public var ability: BreachAbility?
     /// How it looks on the wire in a frontend. No rule reads it.
     public var net: BreachNetPattern?
 

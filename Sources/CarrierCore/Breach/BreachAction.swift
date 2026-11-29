@@ -2,6 +2,8 @@
 public enum BreachAction: Codable, Sendable, Equatable {
     /// Runs a program from the hand.
     case play(handIndex: Int)
+    /// Region breach: runs a program from the hand in a region.
+    case playInto(handIndex: Int, region: Int)
     /// Ends the turn: the hand goes to the discard pile, the sysop's clock
     /// moves, and a new hand is drawn.
     case endTurn
@@ -30,6 +32,9 @@ public enum BreachRejectReason: String, Codable, Sendable, Equatable {
     case needsOwned
     case needsSetup
     case ramFull
+    case needsRegion
+    case regionFull
+    case tooLoud
 
     public var label: String {
         switch self {
@@ -42,6 +47,9 @@ public enum BreachRejectReason: String, Codable, Sendable, Equatable {
         case .needsOwned: "NEEDS AN OWNED NEIGHBOUR"
         case .needsSetup: "NEEDS A SETUP THIS TURN"
         case .ramFull: "RAM FULL"
+        case .needsRegion: "DROP IT ON A REGION"
+        case .regionFull: "REGION FULL"
+        case .tooLoud: "ONLY QUIET CARDS HERE"
         }
     }
 }

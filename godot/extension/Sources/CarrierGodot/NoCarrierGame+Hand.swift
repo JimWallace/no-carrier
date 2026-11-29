@@ -137,7 +137,8 @@ extension NoCarrierGame {
         let sync = HandSync(
             deck: BreachView.deck(play),
             change: HandLayer.Change(played: played, turnEnded: turnEnded, reshuffled: reshuffled),
-            anchors: refs.anchors, cardSize: BreachCardView.size, node: nil, schedule: animates ? .onCue : .now,
+            anchors: refs.anchors, cardSize: BreachCardView.size(compact: play.state.board != nil), node: nil,
+            schedule: animates ? .onCue : .now,
             interactive: !play.state.isOver)
         let board = withHand(view, sync, play: click)
         refs.hand = hand

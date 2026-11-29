@@ -248,6 +248,7 @@ questions.
 | Addendum 02 §1: rule sets and mechanic flags | done |
 | Addendum 03: the code-cracking prototype, `carrier crack` | done; waiting for a playtest |
 | Addendum 04: the breach prototype, `carrier breach` | done; waiting for a playtest and the card-design talk |
+| Addendum 05: the region breach, `--mode regions` in Godot (spike) | done; waiting for a playtest |
 | M7 Sabotage, Backdoor, modifier framework | not started |
 | M8 Runs: BBS board, cash/Rep, logs and Heat | not started |
 | M9 Recon, Partition, Cleanup | not started |

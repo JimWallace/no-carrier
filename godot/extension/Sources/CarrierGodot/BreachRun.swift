@@ -12,8 +12,12 @@ struct BreachRun {
     /// `--role`: every breach is this role instead of the run's ladder.
     let fixedRole: String?
 
-    init(content: BreachContent, fixedRole: String?) {
-        deck = content.starterDeck
+    /// The deck the run starts and restarts with.
+    let startDeck: [String]
+
+    init(content: BreachContent, fixedRole: String?, deck: [String]? = nil) {
+        startDeck = deck ?? content.starterDeck
+        self.deck = startDeck
         self.fixedRole = fixedRole
     }
 
@@ -37,7 +41,7 @@ struct BreachRun {
 
     /// Back to the starter deck and the first server.
     mutating func restart(_ content: BreachContent) {
-        deck = content.starterDeck
+        deck = startDeck
         rung = 0
     }
 }

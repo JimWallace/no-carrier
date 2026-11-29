@@ -46,7 +46,7 @@ extension ContentPack {
             check(card.neededTags + card.oneOfTags, in: tags, field: field)
             let acts =
                 !card.given.isEmpty || card.isReveal || card.chips || card.isPrimer || card.isPivot
-                || card.daemon != nil
+                || card.daemon != nil || card.power != nil
             if !acts {
                 errors.append(.invalidValue(field: field, reason: "a program must do something"))
             }
@@ -63,6 +63,7 @@ extension ContentPack {
             errors.append(.unknownCard(id: id, referencedBy: "breach.starterDeck"))
         }
         errors += validateBreachRun(breach)
+        errors += validateBreachContest(breach)
         if breach.prizes.isEmpty { errors.append(.emptyList(field: "breach.prizes")) }
         if breach.starterDeck.isEmpty { errors.append(.emptyList(field: "breach.starterDeck")) }
         if breach.energy < 1 || breach.handSize < 1 || breach.ram < 1 || breach.loudAlarm < 0
@@ -144,6 +145,92 @@ extension ContentPack {
         }
         for reveal in breach.serverRig.reveal where !(0...breach.maxDepth).contains(reveal.depth) {
             errors.append(.invalidValue(field: "breach.serverRig.reveal", reason: "a depth of the chain"))
+        }
+        return errors
+    }
+
+    /// The region breach (addendum 05): its decks name cards that exist and
+    /// have power, each sysop rig names a role and real sysop cards, and the
+    /// numbers can be played.
+    func validateBreachContest(_ breach: BreachContent) -> [ContentError] {
+        guard let contest = breach.regions else { return [] }
+        var errors: [ContentError] = []
+        let field = "breach.regions"
+        errors += duplicates(contest.rules.map(\.id), kind: "region rule")
+        errors += duplicates(contest.sysopCards.map(\.id), kind: "sysop card")
+        for id in contest.starterDeck + contest.pool where breach.card(id)?.power == nil {
+            errors.append(.invalidValue(field: field, reason: "\"\(id)\" is not a card with power"))
+        }
+        for rig in contest.sysopRigs {
+            if breach.role(rig.role) == nil {
+                errors.append(.invalidValue(field: field, reason: "sysop rig role \"\(rig.role)\" does not exist"))
+            }
+            for id in rig.deck where contest.sysopCard(id) == nil {
+                errors.append(.invalidValue(field: field, reason: "sysop card \"\(id)\" does not exist"))
+            }
+            if rig.startEnergy < 0 || rig.maxEnergy < rig.startEnergy {
+                errors.append(.invalidValue(field: field, reason: "sysop rig \(rig.role): energy must ramp up"))
+            }
+        }
+        errors += duplicates(contest.sysopTraits.map(\.id), kind: "sysop trait")
+        for rig in contest.sysopRigs {
+            for id in rig.traitPool where contest.trait(id) == nil {
+                errors.append(.invalidValue(field: field, reason: "sysop trait \"\(id)\" does not exist"))
+            }
+            if rig.traits < 0 || rig.traits > rig.traitPool.count {
+                errors.append(.invalidValue(field: field, reason: "sysop rig \(rig.role): more traits than its pool"))
+            }
+        }
+        errors += validateSysopTraits(contest, breach: breach)
+        for intel in contest.intel where intel.traits < 0 {
+            errors.append(.invalidValue(field: field, reason: "intel for \(intel.region) reveals fewer than 0 traits"))
+        }
+        for intel in contest.intel where !contest.regions.contains(intel.region) {
+            errors.append(.invalidValue(field: field, reason: "intel for unknown region \(intel.region)"))
+        }
+        for role in breach.roles where contest.sysopRig(role.id) == nil {
+            errors.append(.invalidValue(field: field, reason: "no sysop rig for role \"\(role.id)\""))
+        }
+        let engine = BreachEngine(content: breach)
+        for card in breach.cards where card.power != nil {
+            if engine.regionRules(card).split(separator: " ").count > 12 {
+                errors.append(.invalidValue(field: "breach.cards.\(card.id)", reason: "its text is over twelve words"))
+            }
+        }
+        if contest.window < 1 || contest.hold < 1 || contest.hold > contest.regions.count
+            || contest.rules.count < contest.regions.count || contest.openingHand < 0 || contest.drawPerTurn < 0
+            || contest.maxHand < contest.openingHand + contest.drawPerTurn || contest.startEnergy < 1
+            || contest.maxEnergy < contest.startEnergy
+        {
+            errors.append(.invalidValue(field: field, reason: "the window, hand and energy numbers must be playable"))
+        }
+        if contest.pool.isEmpty { errors.append(.emptyList(field: "breach.regions.pool")) }
+        return errors
+    }
+
+    /// Each trait has what its rule needs, appears once per pool, and has
+    /// an id no card uses.
+    func validateSysopTraits(_ contest: BreachContest, breach: BreachContent) -> [ContentError] {
+        var errors: [ContentError] = []
+        let field = "breach.regions"
+        for rig in contest.sysopRigs where Set(rig.traitPool).count != rig.traitPool.count {
+            errors.append(.invalidValue(field: field, reason: "sysop rig \(rig.role): a trait twice in its pool"))
+        }
+        for trait in contest.sysopTraits {
+            let amount = trait.amount ?? 0
+            let complete: Bool
+            switch trait.op {
+            case .ids, .backupTapes: complete = amount > 0
+            case .autoPatch: complete = amount > 0 && trait.region.map(contest.regions.contains) == true
+            case .secondAdmin: complete = amount > 0 && (trait.turn ?? 0) > 0
+            case .lazyAdmin: complete = true
+            }
+            if !complete {
+                errors.append(.invalidValue(field: field, reason: "trait \(trait.id) is missing what its rule needs"))
+            }
+            if contest.sysopCard(trait.id) != nil || breach.card(trait.id) != nil {
+                errors.append(.invalidValue(field: field, reason: "trait \(trait.id) shares an id with a card"))
+            }
         }
         return errors
     }

@@ -35,6 +35,8 @@ public struct BreachState: Codable, Sendable, Equatable {
     /// The deepest depth reached: what the player has learned of the
     /// server stays learned when access is lost.
     public internal(set) var deepest = 0
+    /// The region breach's board (addendum 05). Nil in the chain.
+    public internal(set) var board: BreachBoard?
     var rng: Xoshiro256StarStar
 
     public var isOver: Bool { outcome != nil }

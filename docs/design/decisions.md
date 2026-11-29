@@ -1472,8 +1472,14 @@ chose the first two together as beta art.
 - **The beta pictures are small 3D scenes**, one per card, written as
   signed-distance functions and baked to PNGs by `Tools/card-art/bake.cjs`
   (`Tools/card-art/README.md`). The game never renders them live.
-- **Contract and breach cards.** The art is on `CardView.face` and
-  `BreachCardView`. The crack deck has no pictures yet.
+- **Contract, breach and region breach cards.** The art is on
+  `CardView.face` and `BreachCardView`. The region breach is the main
+  design going forward (the maintainer, 2026-11-29): its hand cards are
+  compact (168 by 214, a 152 by 56 picture) so that the hand fits under
+  the region board, and each of your programs on the board shows a small
+  picture under its power. The sysop's ICE has no picture. Region cards
+  (`r-` ids) have their own pictures in `art/breach/`; five reuse a scene
+  from another deck. The crack deck has no pictures yet.
 - **Cards grew.** Contract cards went from 176 by 230 to 200 by 330, for a
   184 by 110 art window. Breach cards went from 168 by 196 to 168 by 262,
   for a 152 by 80 window that crops the picture top and bottom, so that
@@ -1491,3 +1497,72 @@ chose the first two together as beta art.
   while playing.
 - **Not yet:** pictures for the crack deck, art on the loot
   dialog (it lists cards as buttons), art for ICE.
+
+## The region breach, a spike (2026-11-29, the maintainer's direction)
+
+The maintainer likes the breach's visuals and the idea of hacking the
+server, not how the cards play, and asked for three regions with a win in
+two of them, small hands of impactful cards, emergent complexity and
+several play styles ([addendum 05](addendum-05-region-breach.md)).
+
+- **Beside the chain, not instead of it.** `--mode regions` in Godot
+  starts the same breach screen and run with `regions: true`
+  (`BreachEngine.start`); the chain breach is unchanged, and no existing
+  test or transcript moved. The region rules are in
+  `BreachEngine+Regions.swift`; the numbers are `regions` and each card's
+  `hits` in `breach.json`.
+- **No mechanic flag.** The breach has no `RuleSet` (addendum 04, §13); the
+  mode is a start parameter, as `owned` is.
+- **The choices, from the kickoff talk:** the sysop is telegraphed, not
+  hidden; regions are the server's attack surfaces (NETWORK, ACCOUNTS,
+  SYSTEM), with the server's properties as each region's rule; no stakes
+  button; the alarm stays the budget and the window is the clock.
+- **First tuning:** PORT KNOCK hits NETWORK 4 and PAYLOAD SYSTEM 6, so one
+  good card or combo breaks a weak lock. With 3 and 5, a careful bot rooted
+  1 kiosk in 24 breaches.
+- **The deck is seen about once** (the maintainer, the same day: "if we
+  make this more like snap we would only draw the whole deck once"). In
+  the region breach: 3 cards to start, 1 a turn, the hand kept, no
+  reshuffle, energy 1 rising to 6 (`regions` in `breach.json`). With the
+  chain's draw (5 a turn, discard, reshuffle) six turns saw a 10-card deck
+  three times, so no card was scarce. The bot over 200 seeds: kiosk 51%,
+  corporate 3%, sysop root 1% (the chain's starter: 60%, 4%, 2%).
+- **Cards built for regions** (the maintainer: "we want cards to feel
+  unique and powerful"). WORM (every unheld lock -2 a turn), ROOTKIT (the
+  sysop cannot take regions back), PRIV ESC (+3 per region held), ZERO DAY
+  (every lock -10), offered only in a region run (`regions.pool`). The
+  YOUR RIG panel and the pick overlay now speak the region breach's words.
+  Godot's `--deck` starts a run with a chosen deck, for testing and
+  recording. The four are too strong (a corporate host goes from 3% to
+  75% with them); tuning comes next.
+- **The region breach becomes a contest** (the maintainer, after the
+  second video: the regions' rules were not obvious, the sysop felt like
+  background, and all cards felt the same). Locks are gone: each region is
+  a fight between your programs and the sysop's ICE, and the higher power
+  holds it. The sysop is a second player with its own deck, hand, energy
+  and rig (`sysopRigs`, per role, to scale difficulty), and shows its next
+  moves before you commit. Cards carry a power and one ability (ON PLAY,
+  ONGOING, EACH TURN, HIDDEN, FINISHER). One rule per region, revealed a
+  turn at a time, with a preview on every region when a card is picked
+  up. Ambient feeds dim; words that mean nothing to the player go. The
+  rules are in `BreachEngine+Contest.swift` and `+Sysop.swift`; the chain
+  breach's code is back to what it was.
+- **The sysop's rig is hidden at first** (the maintainer: the sysop's
+  rig obscured at the start, its characteristics found while hacking in,
+  affecting later turns). Its next moves stay visible; its energy, hand
+  and deck start as `??`, and its traits (IDS, BACKUP TAPES, AUTO-PATCH,
+  SECOND ADMIN, LAZY ADMIN) are hidden: one, two or three by role. They
+  are found by firing, by holding a region (`intel`), or by FINGERPRINT
+  and SNIFFER. The rules are in `BreachEngine+Traits.swift`.
+- **The board talks, cards look like cards, the first fight is easy**
+  (the maintainer, after the third video). No banners or pop-up text in
+  the region breach; each region side is 4 fixed card slots (`slots`),
+  enforced by the rules; the kiosk's sysop is softened (energy 1 to 2,
+  PACKET FILTER, a gentler trait pool) so a careful player wins about 82%
+  of kiosks and a careless one about 63%.
+- **Noise is a difficulty layer; "ICE" leaves the screen** (the
+  maintainer). `alarm` on a sysop rig: off on a kiosk (no alarm bar, no
+  LOUD, no TRACE, no noise rules or traits), on for corporate and root.
+  On-screen text says SYSOP for the sysop's side; ICE stays only in the
+  card name BLACK ICE.
+

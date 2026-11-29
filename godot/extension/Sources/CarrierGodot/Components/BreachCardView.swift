@@ -5,10 +5,13 @@ import SwiftGodot
 /// needs and gives, and why it cannot run now. A program that depends on something not yet
 /// known says so: it is a gamble.
 enum BreachCardView {
-    static var size: Vector2 { Vector2(x: 168, y: 262) }
+    static var size: Vector2 { size(compact: false) }
+    /// A region breach card is compact: its rules are a line or two, and
+    /// the region board leaves less room for the hand.
+    static func size(compact: Bool) -> Vector2 { Vector2(x: 168, y: compact ? 214 : 262) }
     /// The picture's size: the card's width less its margins, and a little
     /// wider than the pictures, which are cropped top and bottom to fit.
-    static var artSize: Vector2 { Vector2(x: 152, y: 80) }
+    static func artSize(compact: Bool) -> Vector2 { Vector2(x: 152, y: compact ? 56 : 80) }
 
     struct Model {
         var card: BreachCard
@@ -16,6 +19,11 @@ enum BreachCardView {
         var refusal: String?
         /// Properties it depends on that are not yet known.
         var gamble: [String] = []
+        /// Whether noise counts here: without it, LOUD and QUIET mean
+        /// nothing and are not shown.
+        var showNoise = true
+        /// A region breach card: smaller, with a shorter picture.
+        var compact = false
     }
 
     /// An `arriving` card decrypts its picture with glyph rain; `seed`
@@ -26,7 +34,7 @@ enum BreachCardView {
         let card = model.card
         let usable = model.refusal == nil
         let button = Button()
-        button.customMinimumSize = size
+        button.customMinimumSize = size(compact: model.compact)
         button.mouseDefaultCursorShape = .pointingHand
         let border = usable ? Phosphor.green : Phosphor.dim
         button.addThemeStyleboxOverride(
@@ -52,7 +60,9 @@ enum BreachCardView {
         top.mouseFilter = .pass
         top.addChild(node: badge("\(card.cost)", fill: usable ? Phosphor.bright : Phosphor.dim))
         top.addChild(node: Phosphor.spacer())
-        if card.loud > 0 {
+        if !model.showNoise {
+            // No noise on this server: nothing to say.
+        } else if card.loud > 0 {
             top.addChild(node: badge("LOUD \(card.loud)", fill: Phosphor.red))
         } else {
             top.addChild(node: Phosphor.label("QUIET", color: Phosphor.green, size: 12))
@@ -63,7 +73,8 @@ enum BreachCardView {
         face.addChild(node: name)
         face.addChild(
             node: CardArtView.make(
-                cardID: card.id, deck: .breach, size: artSize, arriving: arriving, dimmed: !usable, seed: seed))
+                cardID: card.id, deck: .breach, size: artSize(compact: model.compact), arriving: arriving,
+                dimmed: !usable, seed: seed))
         let rules = Phosphor.label(model.rules, size: 13)
         rules.autowrapMode = .wordSmart
         face.addChild(node: rules)

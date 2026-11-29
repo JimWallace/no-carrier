@@ -27,9 +27,12 @@ public struct BreachEngine: Sendable {
     /// (`BreachRigGenerator`); it draws from its own seed, so no draw here
     /// moves.
     public func start(
-        seed: UInt64, roleID: String, deck: [String]? = nil, owned: Int? = nil,
+        seed: UInt64, roleID: String, deck: [String]? = nil, owned: Int? = nil, regions: Bool = false,
         rig: (BreachServer) -> BreachServerRig? = { _ in nil }
     ) -> (BreachState, [BreachEvent]) {
+        if regions, content.regions != nil {
+            return startContest(seed: seed, roleID: roleID, deck: deck, owned: owned, rig: rig)
+        }
         var rng = Xoshiro256StarStar(seed: Seed.derive(seed, "breach"))
         var server = generate(roleID: roleID, owned: owned, rng: &rng)
         server.rig = rig(server)
@@ -48,7 +51,7 @@ public struct BreachEngine: Sendable {
 
     /// The server's OS from the role, some of its services, a roll for its
     /// password policy and kernel, and its owned neighbours.
-    private func generate(roleID: String, owned: Int?, rng: inout Xoshiro256StarStar) -> BreachServer {
+    func generate(roleID: String, owned: Int?, rng: inout Xoshiro256StarStar) -> BreachServer {
         guard let role = content.role(roleID), let osID = rng.pick(role.osFamilies), let os = content.os(osID) else {
             return BreachServer(roleID: roleID, name: "UNKNOWN", osID: "", tags: [])
         }
@@ -70,6 +73,7 @@ public struct BreachEngine: Sendable {
     // MARK: - Actions
 
     public func apply(_ action: BreachAction, to state: BreachState) -> (BreachState, [BreachEvent]) {
+        if state.board != nil { return applyContest(action, to: state) }
         if let reason = rejection(of: action, in: state) {
             return (state, [.rejected(reason)])
         }
@@ -85,6 +89,8 @@ public struct BreachEngine: Sendable {
             next.outcome = .jackedOut(depth: depth)
             events.append(.ended(.jackedOut(depth: depth), prize: prize(of: next)?.name))
             finish(&next, &events)
+        case .playInto:
+            break
         }
         return (next, events)
     }
@@ -92,9 +98,9 @@ public struct BreachEngine: Sendable {
     /// The programs offered after a breach of `seed` that was not traced:
     /// `run.offered` different ones from the pool. They draw from
     /// their own seed, so the breach's draws do not move.
-    public func rewardOffer(seed: UInt64) -> [String] {
+    public func rewardOffer(seed: UInt64, regions: Bool = false) -> [String] {
         var rng = Xoshiro256StarStar(seed: Seed.derive(seed, "reward"))
-        var pool = content.run.pool
+        var pool = regions ? (content.regions?.pool ?? content.run.pool) : content.run.pool
         rng.shuffle(&pool)
         return Array(pool.prefix(content.run.offered))
     }
@@ -102,6 +108,7 @@ public struct BreachEngine: Sendable {
     /// Why `action` cannot run in `state`, or nil when it can.
     public func rejection(of action: BreachAction, in state: BreachState) -> BreachRejectReason? {
         guard !state.isOver else { return .over }
+        if state.board != nil { return contestRejection(of: action, in: state) }
         switch action {
         case .play(let index):
             guard state.hand.indices.contains(index), let card = content.card(state.hand[index].cardID) else {
@@ -110,6 +117,8 @@ public struct BreachEngine: Sendable {
             return refusal(card, in: state)
         case .endTurn, .jackOut:
             return nil
+        case .playInto:
+            return .noSuchCard
         }
     }
 
@@ -143,7 +152,8 @@ public struct BreachEngine: Sendable {
 
     /// The deepest access held: 0 before a foothold.
     public func depth(_ state: BreachState) -> Int {
-        state.access.compactMap { content.accessDefinition($0)?.depth }.max() ?? 0
+        if state.board != nil { return heldRegions(state).count }
+        return state.access.compactMap { content.accessDefinition($0)?.depth }.max() ?? 0
     }
 
     public func status(_ tag: String, in state: BreachState) -> TagStatus {
@@ -371,14 +381,14 @@ public struct BreachEngine: Sendable {
         events.append(.sysopPlans(intent.label, inTurns: state.sysopIn))
     }
 
-    private func checkAlarm(_ state: inout BreachState, _ events: inout [BreachEvent]) {
+    func checkAlarm(_ state: inout BreachState, _ events: inout [BreachEvent]) {
         guard !state.isOver, state.alarm >= content.alarm.max else { return }
         state.outcome = .traced
         events.append(.ended(.traced, prize: prize(of: state)?.name))
     }
 
     /// The aftermath of a breach that ended with something.
-    private func finish(_ state: inout BreachState, _ events: inout [BreachEvent]) {
+    func finish(_ state: inout BreachState, _ events: inout [BreachEvent]) {
         let lines = aftermath(of: state)
         if !lines.isEmpty { events.append(.aftermath(lines)) }
     }

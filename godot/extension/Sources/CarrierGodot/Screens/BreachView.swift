@@ -8,6 +8,8 @@ import SwiftGodot
 enum BreachView {
     enum Input {
         case card(Int)
+        /// Region breach: a click on a region.
+        case region(Int)
         case end
         case jackOut
     }
@@ -39,6 +41,12 @@ enum BreachView {
         /// The rig panels' lines, for the console to type out.
         var rigRows: [BreachRigPanels.Row] = []
         var serverRows: [BreachRigPanels.Row] = []
+        /// Region breach: each region's panel, each card on the board by
+        /// uid, the window row and the sysop's rig.
+        var regions: [(name: String, panel: Control)] = []
+        var units: [(uid: Int, view: Control)] = []
+        var window = Control()
+        var sysopRig = Control()
 
         var ambient: AmbientView.Refs? {
             AmbientView.refs(tty: ttyLines, syslog: syslogLines, wire: wireLines)
@@ -57,7 +65,7 @@ enum BreachView {
         middle.addChild(node: chain)
         middle.addChild(node: serverSide(play, refs: refs))
         root.addChild(node: middle)
-        let log = LogPanel.make(play.log, lines: 4)
+        let log = LogPanel.make(play.log, lines: play.state.board != nil ? 3 : 4)
         refs.log = log
         root.addChild(node: log)
         root.addChild(node: hand(play, state: state, refs: refs, stage: chain, input: input))
@@ -73,7 +81,9 @@ enum BreachView {
         row.addChild(node: Phosphor.spacer())
         let max = play.content.alarm.max
         let title = Phosphor.label("ALARM", color: Phosphor.green)
-        row.addChild(node: title)
+        // A server without noise shows no alarm at all.
+        let noisy = play.engine.alarmCounts(state)
+        if noisy { row.addChild(node: title) }
         let bar = ProgressBar()
         bar.maxValue = Double(Swift.max(max, 1))
         bar.value = Double(min(state.alarm, max))
@@ -81,9 +91,11 @@ enum BreachView {
         bar.customMinimumSize = Vector2(x: 240, y: 18)
         bar.sizeFlagsVertical = .shrinkCenter
         bar.addThemeStyleboxOverride(name: "fill", stylebox: Phosphor.box(fill: Phosphor.red, border: Phosphor.red))
-        row.addChild(node: bar)
         let value = Phosphor.label("\(min(state.alarm, max))/\(max)", color: Phosphor.green)
-        row.addChild(node: value)
+        if noisy {
+            row.addChild(node: bar)
+            row.addChild(node: value)
+        }
         refs.alarmBar = bar
         refs.alarmValue = value
         refs.alarmTitle = title
@@ -107,6 +119,7 @@ enum BreachView {
         column.addChild(node: BreachRigPanels.player(play, refs: refs))
         let tty = AmbientView.feed(title: "TTY0  YOUR TERMINAL", lines: 16, minimumLines: 3)
         refs.ttyLines = tty.labels
+        if play.state.board != nil { tty.panel.modulate = ambientDim }
         column.addChild(node: tty.panel)
         return column
     }
@@ -114,6 +127,7 @@ enum BreachView {
     /// The access held as chips, the depths as stages with their prizes,
     /// and JACK OUT with what it would keep.
     private static func chain(_ play: BreachPlay, refs: Refs, input: @escaping (Input) -> Void) -> Control {
+        if play.state.board != nil { return regions(play, refs: refs, input: input) }
         let state = play.state
         let content = play.content
         let depth = play.engine.depth(state)
@@ -175,7 +189,15 @@ enum BreachView {
         column.addChild(node: stages)
         column.addChild(node: passwordMeter(play, refs: refs))
 
-        let prize = play.engine.prize(of: state)
+        column.addChild(node: jackOutButton(play, refs: refs, input: input))
+        column.addChild(node: Phosphor.spacer())
+        column.addChild(node: AmbientView.wire(&refs.wireLines))
+        return column
+    }
+
+    /// JACK OUT, with what it would keep.
+    static func jackOutButton(_ play: BreachPlay, refs: Refs, input: @escaping (Input) -> Void) -> Control {
+        let prize = play.engine.prize(of: play.state)
         let jack = Phosphor.button(prize.map { "JACK OUT WITH \($0.name)" } ?? "JACK OUT EMPTY-HANDED") {
             input(.jackOut)
         }
@@ -187,14 +209,12 @@ enum BreachView {
         jack.tooltipText = "LEAVE NOW AND KEEP THIS. A TRACE KEEPS ONLY WHAT IS BANKED."
         jack.sizeFlagsHorizontal = .shrinkCenter
         refs.jackOut = jack
-        column.addChild(node: jack)
-        column.addChild(node: Phosphor.spacer())
-        column.addChild(node: AmbientView.wire(&refs.wireLines))
-        return column
+        return jack
     }
 
     /// The server's side: its rig, the sysop's next move, and its log.
     private static func serverSide(_ play: BreachPlay, refs: Refs) -> Control {
+        if play.state.board != nil { return sysopSide(play, refs: refs) }
         let state = play.state
         let column = Phosphor.vbox(separation: 10)
         column.customMinimumSize = Vector2(x: 320, y: 0)
@@ -224,12 +244,19 @@ enum BreachView {
     }
 
     /// A hand card as the hand shows it.
-    static func model(_ play: BreachPlay, card: BreachCard) -> BreachCardView.Model {
+    static func model(_ play: BreachPlay, card: BreachCard, selected: Bool = false) -> BreachCardView.Model {
         let state = play.state
+        guard state.board != nil else {
+            return BreachCardView.Model(
+                card: card, rules: play.engine.rules(card),
+                refusal: state.isOver ? nil : play.engine.refusal(card, in: state)?.label,
+                gamble: play.engine.gamble(card, in: state))
+        }
+        let rules = play.engine.regionRules(card)
         return BreachCardView.Model(
-            card: card, rules: play.engine.rules(card),
-            refusal: state.isOver ? nil : play.engine.refusal(card, in: state)?.label,
-            gamble: play.engine.gamble(card, in: state))
+            card: card, rules: selected ? "PICKED UP: CLICK A REGION. " + rules : rules,
+            refusal: state.isOver ? nil : play.engine.contestRefusal(card, in: state)?.label,
+            showNoise: play.engine.alarmCounts(state), compact: true)
     }
 
     /// The hand as `HandLayer` shows it: each card's face, and the piles.
@@ -237,7 +264,8 @@ enum BreachView {
         let state = play.state
         let cards: [HandLayer.Deck.Card] = state.hand.compactMap { instance in
             guard let card = play.content.card(instance.cardID) else { return nil }
-            let model = model(play, card: card)
+            let selected = play.selectedCard.map { state.hand[safe: $0]?.uid == instance.uid } ?? false
+            let model = model(play, card: card, selected: selected)
             let look = [model.refusal ?? "", model.rules, model.gamble.joined(separator: ",")]
             return HandLayer.Deck.Card(uid: instance.uid, look: look.joined(separator: "|")) { arriving in
                 BreachCardView.make(model, arriving: arriving, seed: instance.uid) {}
@@ -256,7 +284,7 @@ enum BreachView {
         _ play: BreachPlay, state: BreachState, refs: Refs, stage: Control, input: @escaping (Input) -> Void
     ) -> Control {
         let row = Phosphor.hbox(separation: 10)
-        let height = BreachCardView.size.y + 10
+        let height = BreachCardView.size(compact: state.board != nil).y + 10
         let draw = place(width: 70, height: height)
         row.addChild(node: draw)
         let cards = place(width: 0, height: height)
@@ -271,7 +299,10 @@ enum BreachView {
         let end = Phosphor.button("END TURN") { input(.end) }
         end.customMinimumSize = Vector2(x: 170, y: 56)
         end.addThemeFontSizeOverride(name: "font_size", fontSize: 20)
-        end.tooltipText = "DISCARD THE HAND. THE SYSOP'S CLOCK MOVES. DRAW A NEW HAND."
+        end.tooltipText =
+            state.board != nil
+            ? "THE SYSOP PLAYS WHAT IT SHOWED. YOU KEEP YOUR HAND AND DRAW ONE."
+            : "DISCARD THE HAND. THE SYSOP'S CLOCK MOVES. DRAW A NEW HAND."
         refs.endTurn = end
         buttons.addChild(node: end)
         row.addChild(node: buttons)

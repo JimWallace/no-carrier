@@ -46,7 +46,8 @@ at them with the gallery (`godot/scripts/gallery.sh`, sheets `cards`,
    nearest surface and a material number (the list is at the top of the
    file). Keep the subject near the origin; the frame is about 3.5 units
    wide and 2.1 high there.
-2. Map the card id to it in `CONTRACT` or `BREACH` in `bake.cjs`.
+2. Map the card id to it in `CONTRACT`, `BREACH` or `REGIONS` in
+   `bake.cjs`.
 3. Bake that card.
 
 A card with no picture still plays: its art window shows rain that never

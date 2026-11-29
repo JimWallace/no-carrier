@@ -35,7 +35,12 @@ extension NoCarrierGame {
             show(message: "CONTENT ERROR\nBREACH.JSON IS MISSING")
             return
         }
-        let run = breachRun ?? BreachRun(content: content, fixedRole: breachRole)
+        if let unknown = breachDeck?.first(where: { content.card($0) == nil }) {
+            show(message: "CONTENT ERROR\nNO CARD \(unknown.uppercased()) FOR --DECK")
+            return
+        }
+        let startDeck = breachDeck ?? (breachRegions ? content.regions?.starterDeck : nil)
+        let run = breachRun ?? BreachRun(content: content, fixedRole: breachRole, deck: startDeck)
         breachRun = run
         let role = run.role(content)
         guard content.role(role) != nil else {
@@ -44,12 +49,25 @@ extension NoCarrierGame {
         }
         let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
         let generator = BreachRigGenerator(content: pack)
-        let play = BreachPlay(content: content, seed: seed, roleID: role, deck: run.deck, owned: breachOwned) {
+        let play = BreachPlay(
+            content: content, seed: seed, roleID: role, deck: run.deck, owned: breachOwned, regions: breachRegions
+        ) {
             generator.generate(seed: seed, server: $0)
         }
         consoleBooted = false
         breach = play
         ambient = AmbientFeed(play: play)
         dropHand()
+    }
+
+    /// The server panel's lines whose value the action just showed.
+    static func learned(before: BreachPlay, after: BreachPlay) -> [String] {
+        let old = before.engine.serverPanel(before.state)
+        return after.engine.serverPanel(after.state).compactMap { spec in
+            guard spec.value != nil, old.first(where: { $0.label == spec.label })?.value != spec.value else {
+                return nil
+            }
+            return spec.label
+        }
     }
 }
