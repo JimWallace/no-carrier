@@ -27,7 +27,8 @@ final class MusicPlayer {
         guard let score = MusicComposer.score(seed: seed, content: music) else { return nil }
         moods = music.moods
         let rate = Float(AudioServer.getMixRate())
-        synth = MusicSynth(score: score, arrangement: music.arrangement, tempo: music.tempo, rate: rate)
+        synth = MusicSynth(
+            score: score, arrangement: music.arrangement, phrasing: music.phrasing, tempo: music.tempo, rate: rate)
         buses = MusicBuses()
         dry = Self.player(bus: MusicBuses.dryName, rate: rate)
         space = Self.player(bus: MusicBuses.spaceName, rate: rate)
