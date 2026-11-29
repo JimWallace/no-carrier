@@ -39,7 +39,11 @@ extension BreachEngine {
         state.board = board
         let labels = new.map(\.label)
         let lines = sysopSpecs(state).filter { labels.contains($0.label) }
-        events.append(.rigLearned(lines.map { "\($0.label) \($0.value ?? "") \($0.effect)" }))
+        events.append(
+            .rigLearned(
+                lines.map { line in
+                    ([line.label] + [line.value ?? "", line.effect].filter { !$0.isEmpty }).joined(separator: " ")
+                }))
     }
 
     /// Each region held for the first time gives its intel.

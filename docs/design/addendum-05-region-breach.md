@@ -158,8 +158,10 @@ A review of every word in this mode (2026-11-29) set these rules:
   folds into ONGOING. PHISH stays.
 - **Losing on time says so:** the outcome is TIME UP (not a trace), and
   JACK OUT reads `JACK OUT NOW: KEEP CREDENTIALS (2 HELD)`.
-- **Nothing repeated:** YOUR RIG and the header's TURN are not shown in
-  this mode; the sysop panel lists only moves with no region (TRACE);
+- **Two rigs, mirrored:** YOUR RIG on the left shows ENERGY, HAND and
+  DECK, line for line like the SYSOP RIG on the right (the maintainer
+  kept it: the two rigs mirror each other), with the expansion slots.
+- **Nothing repeated:** the header's TURN is not shown in this mode; the sysop panel lists only moves with no region (TRACE);
   the log does not repeat the sysop's plan or print a sysop card twice.
 - **Telegraph:** `NEXT: FIREWALL 3`, `NEXT: KILL SESSION: DELETES YOUR
   STRONGEST`. Unknown traits read `?? UNKNOWN TRAIT` (how to find them is a

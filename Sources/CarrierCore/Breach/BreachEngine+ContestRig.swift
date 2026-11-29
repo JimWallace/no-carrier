@@ -1,21 +1,18 @@
 /// The two rig panels in the region breach: yours on the left, the
 /// sysop's on the right, mirroring it. Words only: no rule reads them.
 extension BreachEngine {
-    /// Your rig as the region breach plays it: the parts that set a number,
-    /// with the numbers this mode uses.
+    /// Your rig as the region breach plays it, line for line the mirror of
+    /// the sysop's: energy, hand and deck.
     public func rigSpecs(for state: BreachState) -> [BreachSpec] {
         guard state.board != nil, let contest = content.regions else { return rigSpecs() }
-        return content.rig.parts.compactMap { part in
-            switch part.sets {
-            case .energy:
-                return BreachSpec(
-                    label: part.slot, value: part.name, effect: "ENERGY \(state.energy) OF \(contest.maxEnergy)")
-            case .handSize:
-                return BreachSpec(label: part.slot, value: part.name, effect: "DRAW \(contest.drawPerTurn)")
-            case .ram, nil:
-                return nil
-            }
-        }
+        return [
+            BreachSpec(
+                label: BreachIntel.Spec.energy.label, value: "", effect: "\(state.energy) OF \(contest.maxEnergy)"),
+            BreachSpec(
+                label: BreachIntel.Spec.hand.label, value: "\(state.hand.count) CARDS",
+                effect: "DRAWS \(contest.drawPerTurn) A TURN"),
+            BreachSpec(label: BreachIntel.Spec.deck.label, value: "\(state.drawPile.count) LEFT"),
+        ]
     }
 
     /// The sysop's rig, mirroring yours: its machine and energy, its hand

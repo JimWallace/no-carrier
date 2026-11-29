@@ -117,8 +117,7 @@ enum BreachView {
     private static func side(_ play: BreachPlay, refs: Refs) -> Control {
         let column = Phosphor.vbox(separation: 10)
         column.customMinimumSize = Vector2(x: 300, y: 0)
-        // In the region breach nothing on YOUR RIG changes a decision yet.
-        if play.state.board == nil { column.addChild(node: BreachRigPanels.player(play, refs: refs)) }
+        column.addChild(node: BreachRigPanels.player(play, refs: refs))
         let tty = AmbientView.feed(title: "TTY0  YOUR TERMINAL", lines: 16, minimumLines: 3)
         refs.ttyLines = tty.labels
         if play.state.board != nil { tty.panel.modulate = ambientDim }
