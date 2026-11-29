@@ -127,7 +127,7 @@ final class NoCarrierGame: Control {
                 // One line for the CI smoke test, as for a contract below.
                 let server = crack.crack?.server.name ?? "-"
                 GD.print(
-                    "NO CARRIER: CRACK \(server) TURN \(crack.crack?.turn ?? 0) PHASE \(Self.phaseName(crack.state.phase))"
+                    "NO CARRIER: CRACK \(server) TURN \(crack.crack?.turn ?? 0) PHASE \(crack.state.phase.screenName)"
                 )
             }
             return
@@ -145,7 +145,7 @@ final class NoCarrierGame: Control {
         if let session {
             // One line for the CI smoke test: the extension loaded, the
             // content validated and the actions reached the engine.
-            GD.print("NO CARRIER: \(session.state.network.orgName) PHASE \(Self.phaseName(session.state.phase))")
+            GD.print("NO CARRIER: \(session.state.network.orgName) PHASE \(session.state.phase.screenName)")
         }
     }
 
@@ -217,10 +217,10 @@ final class NoCarrierGame: Control {
     private func send(_ action: ContractAction) {
         let logCount = session?.log.count ?? 0
         let fight = session?.state.fight
-        let wasFighting = session.map { Self.isFighting($0.state.phase) } ?? false
+        let wasFighting = session.map(\.state.phase.showsBattle) ?? false
         session?.send(action)
         if let session, let screen {
-            let fighting = Self.isFighting(session.state.phase)
+            let fighting = session.state.phase.showsBattle
             if !wasFighting, fighting, case .fight(let node, _, _) = session.state.phase {
                 dialIn(node: node, session: session, screen: screen)
                 return
@@ -517,14 +517,6 @@ final class NoCarrierGame: Control {
         replace(with: page, margin: onDesk ? 0 : 16)
     }
 
-    /// The battle is on screen in these phases; the desk in the others.
-    static func isFighting(_ phase: ContractPhase) -> Bool {
-        switch phase {
-        case .fight, .accessChoice: true
-        default: false
-        }
-    }
-
     /// Desk to battle: the zoom, the modem, the CRT warming up.
     private func dialIn(node: Int, session: ContractSession, screen: Control) {
         animating = true
@@ -552,26 +544,6 @@ final class NoCarrierGame: Control {
                 return self?.screen
             },
             done: { [weak self] in self?.animating = false })
-    }
-
-    static func phaseName(_ phase: CrackRunPhase) -> String {
-        switch phase {
-        case .cracking: "CRACKING"
-        case .reward: "REWARD"
-        case .won: "WON"
-        case .lost: "LOST"
-        }
-    }
-
-    static func phaseName(_ phase: ContractPhase) -> String {
-        switch phase {
-        case .map: "MAP"
-        case .fight: "FIGHT"
-        case .accessChoice: "ACCESS CHOICE"
-        case .reward: "REWARD"
-        case .upgrade: "UPGRADE"
-        case .over(let outcome): "OVER \(outcome.rawValue.uppercased())"
-        }
     }
 
     private func show(message: String) {
