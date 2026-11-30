@@ -135,40 +135,39 @@ enum Overlay {
             button.customMinimumSize = Vector2(x: 0, y: 40)
             box.addChild(node: button)
         }
-        box.addChild(node: Phosphor.label("HANGING UP ABANDONS THIS CONTRACT.", color: Phosphor.dim, size: 12))
+        box.addChild(node: Phosphor.label("HANGING UP ABANDONS THIS GAME.", color: Phosphor.dim, size: 12))
         return box
     }
 
-    /// The rules in brief, for a first-time player.
+    /// The game in brief, for a first-time player: each mode, the
+    /// controls, and the contract's rules. It names no tuning number, so a
+    /// balance change cannot make it wrong.
     static func howToPlay(close: @escaping () -> Void) -> Control {
-        let box = Phosphor.vbox(separation: 10)
+        let box = Phosphor.vbox(separation: 8)
+        box.customMinimumSize = Vector2(x: 860, y: 0)
         box.addChild(node: Phosphor.label("HOW TO PLAY", color: Phosphor.bright, size: 28))
+        box.addChild(node: Phosphor.label("THE MODES", color: Phosphor.amber))
+        for mode in MenuView.Mode.allCases {
+            box.addChild(
+                node: Phosphor.label("  \(mode.title): " + mode.briefing.joined(separator: " "), size: 14))
+        }
         let sections: [(String, [String])] = [
             (
-                "THE NETWORK",
+                "CONTROLS",
                 [
-                    "YOU START ON ENTRY. CLICK A NODE WITH A BRIGHT BORDER TO ATTACK IT.",
-                    "EACH NODE YOU OWN WORKS FOR YOU EVERY TICK. SEE THE MAP KEY.",
-                    "THE SYSOP TAKES NODES BACK. AMBER NODES ARE THE SYSOP'S.",
-                    "WAIT PASSES A TICK. JACK OUT ENDS THE CONTRACT WHERE YOU STAND.",
+                    "CLICK A CARD TO RUN IT. HOVER A CARD OR A NODE FOR ITS FULL RULES.",
+                    "ESC PAUSES: RESUME, THIS PAGE, OR HANG UP TO THE MENU. M MUTES THE MUSIC.",
                 ]
             ),
             (
-                "A NODE FIGHT",
+                "A CONTRACT",
                 [
-                    "BREAK THE MACHINE'S LAYERS FROM THE TOP DOWN TO TAKE IT.",
-                    "CARDS COST CYCLES (THE PIPS). CLICK A CARD TO RUN IT.",
+                    "YOU START ON ENTRY. CLICK A NODE ON THE MAP: DIAL IN, SCAN IT (?) OR HOLD IT (!).",
+                    "EACH NODE YOU OWN WORKS FOR YOU EVERY TICK. THE SYSOP TAKES NODES BACK.",
+                    "IN A FIGHT, BREAK THE MACHINE'S LAYERS FROM THE TOP DOWN. CARDS COST CYCLES.",
                     "THE ICE ACTS WHEN YOU END THE TURN. ITS NEXT MOVE IS SHOWN OVER IT.",
-                    "DEF SOAKS DAMAGE BEFORE INTEGRITY. INTEGRITY 0 ENDS THE RUN.",
-                    "ICE RAISES TRACE. A FULL TRACE BAR: NO CARRIER.",
-                    "LOGOUT LEAVES THE FIGHT FOR A TRACE COST.",
-                ]
-            ),
-            (
-                "AFTER A FIGHT",
-                [
-                    "TAKE ONE LOOT CARD, OR SKIP TO KEEP THE DECK LEAN.",
-                    "HOVER A CARD OR A NODE FOR ITS FULL RULES.",
+                    "INTEGRITY 0 ENDS THE RUN. A FULL TRACE BAR: NO CARRIER.",
+                    "AFTER A FIGHT, TAKE ONE LOOT CARD OR SKIP TO KEEP THE DECK LEAN.",
                 ]
             ),
         ]

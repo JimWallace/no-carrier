@@ -87,7 +87,7 @@ public struct MachineGenerator: Sendable {
 
     /// `host.domain.tld`, where the domain is the first part of the org's
     /// name with everything but letters removed: `vault02.meridian.com`.
-    private func makeHostname(
+    func makeHostname(
         org: OrgTemplate, firstName: String, rng: inout Xoshiro256StarStar
     ) throws(GenerationError) -> String {
         let host = try rng.choose(org.hosts, "\(org.id).hosts")

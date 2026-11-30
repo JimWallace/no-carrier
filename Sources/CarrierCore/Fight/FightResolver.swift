@@ -5,7 +5,12 @@ struct FightResolver {
     let content: ContentPack
     /// The tuning of the fight's RuleSet.
     let tuning: Tuning
+    /// The mechanic flags of the fight's RuleSet.
+    let flags: FlagSet
     private(set) var events: [Event] = []
+    /// CORE DUMP and the like: `nextExploit` statuses the exploit being
+    /// played will use up, unless it sets them again.
+    var expiringStatuses: [String] = []
     /// CLOAK's reduction as it stood when the ICE phase began, so a WATCHDOG
     /// that purges CLOAK mid-phase cannot raise a TRACE past what the
     /// telegraph showed.
@@ -15,6 +20,7 @@ struct FightResolver {
         self.fight = fight
         self.content = content
         tuning = rules.tuning
+        flags = rules.flags
     }
 
     mutating func emit(_ event: Event) {
@@ -26,7 +32,8 @@ struct FightResolver {
     }
 
     var passives: [Passive] {
-        fight.daemons.flatMap { content.card($0.cardID)?.daemon?.passives ?? [] }
+        let running = fight.daemons.flatMap { content.card($0.cardID)?.daemon?.passives ?? [] }
+        return running + (flags[.machineStatus] ? fight.statuses.map(\.passive) : [])
     }
 
     var exploitBonus: Int {

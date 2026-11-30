@@ -19,7 +19,7 @@
 .env
 .env.*
 
-# Playtest replays recorded locally (carrier fight --record). Commit one on
+# Playtest replays recorded locally. Commit one on
 # purpose, under docs/playtest/, when it reproduces a bug.
 *.replay.json
 

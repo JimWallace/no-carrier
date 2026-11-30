@@ -5,20 +5,27 @@ import SwiftGodot
 /// designing the components one at a time from screenshots. Start Godot
 /// with `-- --gallery NAME`; `godot/scripts/gallery.sh` saves them all.
 enum Gallery {
-    static let sheets = ["menu", "cards", "card-states", "nodes", "ice", "fight-panels", "bars", "dialogs"]
+    static let sheets = [
+        "menu", "help", "cards", "card-states", "card-art", "nodes", "ice", "fight-panels", "bars", "dialogs",
+    ]
 
     static func make(_ name: String, session: ContractSession) -> Control {
         let content = session.content
         switch name {
         case "menu":
-            let actions = MenuView.Actions(pick: { _ in }, seedChanged: { _ in }, dial: {}, help: {}, quit: {})
-            return MenuView.make(content, choice: MenuView.Choice(objectiveID: "exfiltration"), actions: actions)
+            let actions = MenuView.Actions(
+                mode: { _ in }, objective: { _ in }, seedChanged: { _ in }, dial: {}, help: {}, quit: {})
+            return MenuView.make(content, choice: MenuView.Choice(mode: .contract), actions: actions)
+        case "help":
+            return Overlay.howToPlay {}
         case "cards":
             return sheet(
                 "CARD: EVERY CARD IN THE CONTENT",
                 content.cards.map { ($0.id, CardView.make($0, refusal: nil) {}) })
         case "card-states":
             return sheet("CARD: PLAYABLE, AND EACH REFUSAL", cardStates(content))
+        case "card-art":
+            return sheet("CARD ART: A CARD ARRIVING, FRAME BY FRAME", cardArt())
         case "nodes":
             return sheet("NODE: EVERY STATE ON THE MAP", nodes())
         case "ice":
@@ -41,7 +48,7 @@ enum Gallery {
     }
 
     /// A title, then each item over its caption, wrapping across the page.
-    private static func sheet(_ title: String, _ items: [(String, Control)]) -> Control {
+    static func sheet(_ title: String, _ items: [(String, Control)]) -> Control {
         let page = Phosphor.vbox(separation: 16)
         page.addChild(node: Phosphor.label("GALLERY / " + title, color: Phosphor.bright, size: 22))
         let flow = HFlowContainer()
@@ -71,6 +78,24 @@ enum Gallery {
             guard let card = content.card(id) else { continue }
             items.append((caption, CardView.make(card, refusal: refusal) {}))
         }
+        return items
+    }
+
+    /// The glyph rain decrypting a picture, held at moments in its first
+    /// three seconds, then a card with no picture.
+    private static func cardArt() -> [(String, Control)] {
+        var items: [(String, Control)] = ([0.2, 0.6, 1.0, 1.6, 2.2, 2.5] as [Double]).map { seconds in
+            (
+                "brute at \(seconds)s",
+                CardArtView.make(
+                    cardID: "brute", size: CardView.artSize, arriving: true, dimmed: false, seed: 7, frozenAt: seconds)
+            )
+        }
+        let resting = CardArtView.make(cardID: "brute", size: CardView.artSize, arriving: false, dimmed: false, seed: 7)
+        let missing = CardArtView.make(
+            cardID: "missing", size: CardView.artSize, arriving: false, dimmed: false, seed: 7)
+        items.append(("brute at rest", resting))
+        items.append(("no picture", missing))
         return items
     }
 
@@ -124,19 +149,26 @@ enum Gallery {
             ),
             ("cycles: 2 of 3", CyclePips.make(left: 2, total: 3)),
             ("cycles: 5 of 3 (bonus)", CyclePips.make(left: 5, total: 3)),
-            ("pile", PileView.make("DRAW", count: 12)),
+            ("pile", pile()),
         ]
     }
 
+    /// A draw pile of 12, as the hand layer draws it beside the hand.
+    private static func pile() -> Control {
+        let pile = PileCounter("DRAW", cardSize: BattleView.cardSize)
+        pile.actual = 12
+        let size = Vector2(x: 70, y: BattleView.cardSize.y + 10)
+        pile.place(in: Rect2(position: .zero, size: size), delta: 0)
+        pile.node.customMinimumSize = size
+        return pile.node
+    }
+
     private static func bars(_ session: ContractSession) -> [(String, Control)] {
-        let wide = StatusBar.make(session.state)
-        wide.customMinimumSize = Vector2(x: 1360, y: 0)
         let log = LogPanel.make(session.log + ["AUTH -6", "ACCESS GRANTED"], lines: 4)
         log.customMinimumSize = Vector2(x: 700, y: 0)
         let disabled = Phosphor.button("END TURN") {}
         disabled.disabled = true
         return [
-            ("status bar (map)", wide),
             ("log", log),
             ("button", Phosphor.button("WAIT") {}),
             ("button, disabled", disabled),
@@ -154,10 +186,23 @@ enum Gallery {
             ("won", Phosphor.panel(Overlay.ended(session, outcome: .won, actions: ends))),
             ("traced", Phosphor.panel(Overlay.ended(session, outcome: .traced, actions: ends))),
             ("paused", Phosphor.panel(Overlay.paused(resume: {}, help: {}, menu: {}))),
-            ("how to play", Phosphor.panel(Overlay.howToPlay {})),
             (
                 "storage full",
                 Phosphor.panel(Overlay.replace(session, taking: loot.first ?? "", delete: { _ in }, cancel: {}))
+            ),
+            (
+                "end of turn",
+                TurnBanner.make(
+                    ended: 1, lines: ["END: DISCARD 3", "SENTRY: TRACE +3", "-- TURN 2 -- 3 CYCLES"], took: 0)
+            ),
+            (
+                "end of turn, hurt",
+                TurnBanner.make(
+                    ended: 2,
+                    lines: [
+                        "END: DISCARD 5", "WATCHDOG: ATTACK 5", "PROXY -3 INTEGRITY -2 (38)", "-- TURN 3 -- 3 CYCLES",
+                    ],
+                    took: 2)
             ),
         ]
     }

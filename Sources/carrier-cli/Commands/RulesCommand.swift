@@ -1,6 +1,5 @@
 import ArgumentParser
 import CarrierCore
-import CarrierTerminal
 import Foundation
 
 /// `carrier rules`: prints the composed RuleSet for an objective (addendum
@@ -31,11 +30,8 @@ struct RulesCommand: ParsableCommand {
         let layers = RuleSet.layers(
             content: content, objective: objective, ascension: ruleOptions.ascension,
             overrides: try ruleOptions.overrides())
-        let style = Phosphor.forStandardOutput()
-        Output.write(
-            style.screen(
-                RulesReadout.lines(
-                    rules, layers: layers, objective: objective, ascension: ruleOptions.ascension, content: content))
-                + "\n")
+        Output.lines(
+            RulesReadout.lines(
+                rules, layers: layers, objective: objective, ascension: ruleOptions.ascension, content: content))
     }
 }

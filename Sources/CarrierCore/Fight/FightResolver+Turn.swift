@@ -10,6 +10,7 @@ extension FightResolver {
         fight.cycles = fight.rig.cycles + fight.bonusCyclesNextTurn
         fight.bonusCyclesNextTurn = 0
         emit(.turnStarted(turn: fight.turn, cycles: fight.cycles))
+        expireStatuses { $0.until == .turn }
         if var transfer = fight.transfer, transfer.started, !transfer.isComplete {
             transfer.turnsRunning += 1
             fight.transfer = transfer

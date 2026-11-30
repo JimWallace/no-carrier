@@ -1,0 +1,1073 @@
+{
+  "handSize": 5,
+  "energy": 3,
+  "alarm": {
+    "max": 100
+  },
+  "tags": [
+    {
+      "id": "os:panes",
+      "label": "PANES"
+    },
+    {
+      "id": "os:linnet",
+      "label": "LINNET"
+    },
+    {
+      "id": "os:lunaris",
+      "label": "LUNARIS"
+    },
+    {
+      "id": "os:cortland",
+      "label": "CORTLAND"
+    },
+    {
+      "id": "svc:ftp",
+      "label": "FTP"
+    },
+    {
+      "id": "svc:smb",
+      "label": "SMB"
+    },
+    {
+      "id": "svc:telnet",
+      "label": "TELNET"
+    },
+    {
+      "id": "svc:http",
+      "label": "HTTP"
+    },
+    {
+      "id": "hash:lm",
+      "label": "LM HASH"
+    },
+    {
+      "id": "hash:salted",
+      "label": "SALTED HASH"
+    },
+    {
+      "id": "policy:weak",
+      "label": "WEAK POLICY",
+      "hidden": true
+    },
+    {
+      "id": "policy:strong",
+      "label": "STRONG POLICY",
+      "hidden": true
+    },
+    {
+      "id": "kernel:old",
+      "label": "OLD KERNEL",
+      "hidden": true
+    },
+    {
+      "id": "kernel:patched",
+      "label": "PATCHED KERNEL",
+      "hidden": true
+    }
+  ],
+  "osFamilies": [
+    {
+      "id": "panes",
+      "name": "PANES 95",
+      "tags": [
+        "os:panes",
+        "hash:lm"
+      ],
+      "services": [
+        "svc:ftp",
+        "svc:smb",
+        "svc:http"
+      ]
+    },
+    {
+      "id": "linnet",
+      "name": "LINNET 2.0",
+      "tags": [
+        "os:linnet",
+        "hash:salted"
+      ],
+      "services": [
+        "svc:ftp",
+        "svc:telnet",
+        "svc:http"
+      ]
+    },
+    {
+      "id": "lunaris",
+      "name": "LUNARIS 7",
+      "tags": [
+        "os:lunaris",
+        "hash:salted"
+      ],
+      "services": [
+        "svc:telnet",
+        "svc:ftp",
+        "svc:http"
+      ]
+    },
+    {
+      "id": "cortland",
+      "name": "CORTLAND 7.5",
+      "tags": [
+        "os:cortland",
+        "hash:salted"
+      ],
+      "services": [
+        "svc:telnet",
+        "svc:smb"
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "id": "kiosk",
+      "name": "KIOSK",
+      "osFamilies": [
+        "panes",
+        "linnet"
+      ],
+      "services": {
+        "min": 2,
+        "max": 3
+      },
+      "weakPolicyPercent": 80,
+      "oldKernelPercent": 80,
+      "sysopEvery": 2,
+      "ownedNeighbours": {
+        "min": 0,
+        "max": 1
+      }
+    },
+    {
+      "id": "corporate",
+      "name": "CORPORATE HOST",
+      "osFamilies": [
+        "panes",
+        "linnet",
+        "lunaris",
+        "cortland"
+      ],
+      "services": {
+        "min": 1,
+        "max": 2
+      },
+      "weakPolicyPercent": 50,
+      "oldKernelPercent": 50,
+      "sysopEvery": 1,
+      "ownedNeighbours": {
+        "min": 0,
+        "max": 2
+      }
+    },
+    {
+      "id": "root",
+      "name": "ROOT SERVER",
+      "osFamilies": [
+        "lunaris",
+        "cortland"
+      ],
+      "services": {
+        "min": 1,
+        "max": 1
+      },
+      "weakPolicyPercent": 25,
+      "oldKernelPercent": 25,
+      "sysopEvery": 1,
+      "ownedNeighbours": {
+        "min": 1,
+        "max": 2
+      }
+    }
+  ],
+  "access": [
+    {
+      "id": "foothold",
+      "label": "FOOTHOLD",
+      "depth": 1
+    },
+    {
+      "id": "files",
+      "label": "FILES",
+      "depth": 1
+    },
+    {
+      "id": "hashes",
+      "label": "HASHES",
+      "depth": 1
+    },
+    {
+      "id": "login",
+      "label": "LOGIN",
+      "depth": 2
+    },
+    {
+      "id": "shell",
+      "label": "SHELL",
+      "depth": 3
+    },
+    {
+      "id": "root",
+      "label": "ROOT",
+      "depth": 4
+    }
+  ],
+  "prizes": [
+    {
+      "depth": 1,
+      "name": "RECON",
+      "text": "THIS SERVER AND ITS NEIGHBOURS, SCANNED.",
+      "banked": true
+    },
+    {
+      "depth": 2,
+      "name": "CREDENTIALS",
+      "text": "A PASSWORD THAT WORKS ACROSS THE ORG.",
+      "banked": false
+    },
+    {
+      "depth": 3,
+      "name": "DATA",
+      "text": "FILES TO SELL, OR A CARD.",
+      "banked": false
+    },
+    {
+      "depth": 4,
+      "name": "ROOT",
+      "text": "THE MACHINE IS YOURS.",
+      "banked": false
+    }
+  ],
+  "sysop": {
+    "intents": [
+      {
+        "id": "watch",
+        "label": "WATCHES",
+        "minDepth": 0,
+        "alarm": 2
+      },
+      {
+        "id": "trace",
+        "label": "TRACES THE LINE",
+        "minDepth": 1,
+        "alarm": 15
+      },
+      {
+        "id": "close",
+        "label": "CLOSES A PORT",
+        "minDepth": 1,
+        "removes": [
+          "foothold"
+        ]
+      },
+      {
+        "id": "rotate",
+        "label": "ROTATES PASSWORDS",
+        "minDepth": 2,
+        "removes": [
+          "login"
+        ],
+        "resetsPassword": true
+      },
+      {
+        "id": "kick",
+        "label": "KILLS YOUR SESSION",
+        "minDepth": 3,
+        "removes": [
+          "shell"
+        ]
+      },
+      {
+        "id": "patch",
+        "label": "PATCHES THE KERNEL",
+        "minDepth": 3,
+        "patches": "kernel:old",
+        "to": "kernel:patched"
+      }
+    ]
+  },
+  "cards": [
+    {"id": "r-brute", "name": "BRUTE FORCE", "cost": 1, "loud": 2, "net": "flood", "power": 2},
+    {"id": "r-tunnel", "name": "DIAL-IN", "cost": 1, "loud": 0, "net": "quiet", "power": 1},
+    {"id": "r-exploit", "name": "EXPLOIT", "cost": 3, "loud": 2, "net": "inject", "power": 5},
+    {"id": "r-kill", "name": "KILL", "cost": 2, "loud": 1, "net": "inject", "power": 1, "ability": {"op": "kill"}},
+    {"id": "r-phish", "name": "PHISH", "cost": 3, "loud": 0, "net": "handshake", "power": 0, "ability": {"op": "steal", "amount": 3}},
+    {"id": "r-keylogger", "name": "BACKDOOR", "cost": 2, "loud": 0, "net": "sniff", "power": 1, "ability": {"op": "boost", "amount": 1}},
+    {"id": "r-rootkit", "name": "ROOTKIT", "cost": 3, "loud": 0, "net": "quiet", "power": 2, "ability": {"op": "protect"}},
+    {"id": "r-worm", "name": "WORM", "cost": 1, "loud": 1, "net": "flood", "power": 1, "ability": {"op": "grow", "amount": 1}},
+    {"id": "r-ghost", "name": "GHOST", "cost": 3, "loud": 0, "net": "pivot", "power": 4, "ability": {"op": "hidden"}},
+    {"id": "r-zero-day", "name": "ZERO DAY", "cost": 5, "loud": 0, "net": "inject", "power": 2, "ability": {"op": "perCard", "amount": 2}},
+    {"id": "r-fingerprint", "name": "FINGERPRINT", "cost": 1, "loud": 0, "net": "scan", "power": 0, "ability": {"op": "fingerprint"}},
+    {"id": "r-sniffer", "name": "PROBE", "cost": 1, "loud": 0, "net": "sniff", "power": 1, "ability": {"op": "sniff"}},
+    {
+      "id": "nmap",
+      "name": "NMAP",
+      "cost": 1,
+      "loud": 1,
+      "net": "scan",
+      "reveals": true
+    },
+    {
+      "id": "ftp-anon",
+      "name": "FTP ANON",
+      "cost": 1,
+      "loud": 1,
+      "net": "handshake",
+      "needsTags": [
+        "svc:ftp"
+      ],
+      "gives": [
+        "foothold",
+        "files"
+      ]
+    },
+    {
+      "id": "smb-null",
+      "name": "SMB NULL",
+      "cost": 1,
+      "loud": 2,
+      "net": "handshake",
+      "needsTags": [
+        "svc:smb"
+      ],
+      "gives": [
+        "foothold",
+        "hashes"
+      ]
+    },
+    {
+      "id": "telnet",
+      "name": "TELNET",
+      "cost": 1,
+      "loud": 0,
+      "net": "handshake",
+      "needsTags": [
+        "svc:telnet"
+      ],
+      "gives": [
+        "foothold"
+      ]
+    },
+    {
+      "id": "web-shell",
+      "name": "WEB SHELL",
+      "cost": 2,
+      "loud": 5,
+      "net": "handshake",
+      "needsTags": [
+        "svc:http"
+      ],
+      "gives": [
+        "foothold",
+        "shell"
+      ]
+    },
+    {
+      "id": "port-knock",
+      "name": "PORT KNOCK",
+      "cost": 2,
+      "loud": 2,
+      "net": "scan",
+      "gives": [
+        "foothold"
+      ]
+    },
+    {
+      "id": "brute-force",
+      "name": "BRUTE FORCE",
+      "cost": 1,
+      "loud": 2,
+      "net": "flood",
+      "needs": [
+        "foothold"
+      ],
+      "chip": 3
+    },
+    {
+      "id": "dictionary",
+      "name": "DICTIONARY",
+      "cost": 1,
+      "loud": 1,
+      "net": "flood",
+      "needs": [
+        "foothold"
+      ],
+      "needsTags": [
+        "policy:weak"
+      ],
+      "chip": 10
+    },
+    {
+      "id": "rainbow-table",
+      "name": "RAINBOW TABLE",
+      "cost": 1,
+      "loud": 1,
+      "net": "download",
+      "needs": [
+        "hashes"
+      ],
+      "needsTags": [
+        "hash:lm"
+      ],
+      "chip": 8
+    },
+    {
+      "id": "keylogger",
+      "name": "KEYLOGGER",
+      "cost": 2,
+      "loud": 0,
+      "net": "sniff",
+      "needs": [
+        "foothold"
+      ],
+      "daemon": {
+        "chipPerTurn": 2
+      }
+    },
+    {
+      "id": "botnet",
+      "name": "BOTNET",
+      "cost": 1,
+      "loud": 1,
+      "net": "flood",
+      "needs": [
+        "foothold"
+      ],
+      "needsOwned": 1,
+      "chipPerOwned": 3
+    },
+    {
+      "id": "phish",
+      "name": "PHISH",
+      "cost": 3,
+      "loud": 0,
+      "net": "quiet",
+      "needs": [
+        "foothold"
+      ],
+      "gives": [
+        "login"
+      ],
+      "social": true
+    },
+    {
+      "id": "password-reuse",
+      "name": "PASSWORD REUSE",
+      "cost": 1,
+      "loud": 0,
+      "net": "quiet",
+      "needs": [
+        "foothold"
+      ],
+      "needsOwned": 1,
+      "gives": [
+        "login"
+      ],
+      "social": true
+    },
+    {
+      "id": "overflow",
+      "name": "OVERFLOW",
+      "cost": 1,
+      "loud": 1,
+      "net": "inject",
+      "needs": [
+        "login"
+      ],
+      "primes": true
+    },
+    {
+      "id": "payload",
+      "name": "PAYLOAD",
+      "cost": 1,
+      "loud": 1,
+      "net": "inject",
+      "needs": [
+        "login"
+      ],
+      "needsPrimed": true,
+      "gives": [
+        "shell"
+      ]
+    },
+    {
+      "id": "pivot",
+      "name": "PIVOT",
+      "cost": 0,
+      "loud": 0,
+      "net": "pivot",
+      "needsOwned": 1,
+      "halvesLoud": true
+    },
+    {
+      "id": "sudo-misuse",
+      "name": "SUDO MISUSE",
+      "cost": 1,
+      "loud": 1,
+      "net": "quiet",
+      "needs": [
+        "shell"
+      ],
+      "anyTags": [
+        "os:linnet",
+        "os:lunaris"
+      ],
+      "gives": [
+        "root"
+      ]
+    },
+    {
+      "id": "kernel-exploit",
+      "name": "KERNEL EXPLOIT",
+      "cost": 2,
+      "loud": 6,
+      "net": "inject",
+      "needs": [
+        "shell"
+      ],
+      "needsTags": [
+        "kernel:old"
+      ],
+      "gives": [
+        "root"
+      ]
+    },
+    {
+      "id": "token-forge",
+      "name": "TOKEN FORGE",
+      "cost": 2,
+      "loud": 3,
+      "net": "quiet",
+      "needs": [
+        "shell"
+      ],
+      "anyTags": [
+        "os:cortland",
+        "os:panes"
+      ],
+      "gives": [
+        "root"
+      ]
+    },
+    {
+      "id": "trust-hop",
+      "name": "TRUST HOP",
+      "cost": 1,
+      "loud": 0,
+      "net": "pivot",
+      "needs": [
+        "shell"
+      ],
+      "needsOwned": 1,
+      "gives": [
+        "root"
+      ]
+    },
+    {
+      "id": "wait-for-admin",
+      "name": "WAIT FOR ADMIN",
+      "cost": 1,
+      "loud": 0,
+      "net": "quiet",
+      "needs": [
+        "shell"
+      ],
+      "daemon": {
+        "afterTurns": 3,
+        "gives": [
+          "root"
+        ]
+      }
+    }
+  ],
+  "starterDeck": [
+    "port-knock",
+    "port-knock",
+    "brute-force",
+    "brute-force",
+    "brute-force",
+    "overflow",
+    "overflow",
+    "payload",
+    "payload",
+    "wait-for-admin"
+  ],
+  "run": {
+    "servers": [
+      "kiosk",
+      "corporate",
+      "root"
+    ],
+    "offered": 3,
+    "pool": [
+      "nmap",
+      "ftp-anon",
+      "smb-null",
+      "telnet",
+      "web-shell",
+      "dictionary",
+      "rainbow-table",
+      "keylogger",
+      "botnet",
+      "phish",
+      "password-reuse",
+      "pivot",
+      "sudo-misuse",
+      "kernel-exploit",
+      "token-forge",
+      "trust-hop"
+    ]
+  },
+  "loudAlarm": 7,
+  "ram": 2,
+  "password": {
+    "weak": 6,
+    "strong": 18
+  },
+  "aftermath": {
+    "quietAlarm": 35,
+    "loudAlarm": 70
+  },
+  "rig": {
+    "parts": [
+      {
+        "slot": "CPU",
+        "name": "M486DX2/66",
+        "sets": "energy"
+      },
+      {
+        "slot": "RAM",
+        "name": "8 MB",
+        "sets": "ram"
+      },
+      {
+        "slot": "CACHE",
+        "name": "64K",
+        "sets": "handSize"
+      },
+      {
+        "slot": "MODEM",
+        "name": "2400 BAUD"
+      },
+      {
+        "slot": "DISK",
+        "name": "40 MB",
+        "sets": "deck"
+      }
+    ],
+    "relicSlots": 2
+  },
+  "serverRig": {
+    "roles": [
+      {
+        "role": "kiosk",
+        "orgs": [
+          "university",
+          "isp"
+        ],
+        "ramMB": [
+          4,
+          8
+        ],
+        "lines": [
+          "2400 BAUD",
+          "9600 BAUD"
+        ]
+      },
+      {
+        "role": "corporate",
+        "orgs": [
+          "bank",
+          "corp",
+          "isp"
+        ],
+        "ramMB": [
+          8,
+          16,
+          24
+        ],
+        "lines": [
+          "9600 BAUD",
+          "14.4K BAUD"
+        ]
+      },
+      {
+        "role": "root",
+        "orgs": [
+          "bank",
+          "corp"
+        ],
+        "ramMB": [
+          24,
+          32
+        ],
+        "lines": [
+          "14.4K BAUD",
+          "28.8K BAUD"
+        ]
+      }
+    ],
+    "reveal": [
+      {
+        "spec": "host",
+        "depth": 0
+      },
+      {
+        "spec": "line",
+        "depth": 0
+      },
+      {
+        "spec": "cpu",
+        "depth": 1
+      },
+      {
+        "spec": "ram",
+        "depth": 2
+      },
+      {
+        "spec": "org",
+        "depth": 3
+      }
+    ]
+  },
+  "regions": {
+    "window": 6,
+    "hold": 2,
+    "slots": 4,
+    "regions": [
+      "NETWORK",
+      "ACCOUNTS",
+      "SYSTEM"
+    ],
+    "openingHand": 3,
+    "drawPerTurn": 1,
+    "maxHand": 7,
+    "startEnergy": 1,
+    "maxEnergy": 6,
+    "starterDeck": [
+      "r-brute",
+      "r-brute",
+      "r-tunnel",
+      "r-worm",
+      "r-kill",
+      "r-keylogger",
+      "r-phish",
+      "r-exploit",
+      "r-ghost",
+      "r-fingerprint"
+    ],
+    "pool": [
+      "r-fingerprint",
+      "r-sniffer",
+      "r-zero-day",
+      "r-exploit",
+      "r-kill",
+      "r-ghost",
+      "r-rootkit",
+      "r-worm",
+      "r-keylogger",
+      "r-phish",
+      "r-tunnel"
+    ],
+    "rules": [
+      {
+        "id": "open-port",
+        "name": "OPEN PORT",
+        "op": "bonus",
+        "amount": 2
+      },
+      {
+        "id": "slow-modem",
+        "name": "2400 BAUD",
+        "op": "cap",
+        "amount": 2
+      },
+      {
+        "id": "disk-cache",
+        "name": "ECHO",
+        "op": "double"
+      },
+      {
+        "id": "var-log",
+        "name": "AUDIT LOG",
+        "op": "loud",
+        "amount": 200
+      },
+      {
+        "id": "air-gap",
+        "name": "WATCHED LINE",
+        "op": "quiet"
+      },
+      {
+        "id": "bastion",
+        "name": "HARDENED",
+        "op": "iceBonus",
+        "amount": 2
+      }
+    ],
+    "sysopCards": [
+      {
+        "id": "packet-filter",
+        "name": "PACKET FILTER",
+        "cost": 1,
+        "op": "ice",
+        "amount": 2
+      },
+      {
+        "id": "firewall",
+        "name": "FIREWALL",
+        "cost": 1,
+        "op": "ice",
+        "amount": 3
+      },
+      {
+        "id": "black-ice",
+        "name": "LOCKDOWN",
+        "cost": 3,
+        "op": "ice",
+        "amount": 6
+      },
+      {
+        "id": "kill-session",
+        "name": "KILL SESSION",
+        "cost": 2,
+        "op": "kill"
+      },
+      {
+        "id": "rotate",
+        "name": "ROTATE PASSWORDS",
+        "cost": 2,
+        "op": "weaken",
+        "amount": 2
+      },
+      {
+        "id": "honeypot",
+        "name": "HONEYPOT",
+        "cost": 1,
+        "op": "trap"
+      },
+      {
+        "id": "trace",
+        "name": "TRACE",
+        "cost": 1,
+        "op": "alarm",
+        "amount": 12
+      }
+    ],
+    "sysopRigs": [
+      {
+        "role": "kiosk",
+        "parts": [
+          {
+            "slot": "CPU",
+            "name": "PENTAGON 60",
+            "sets": "energy"
+          },
+          {
+            "slot": "RAM",
+            "name": "4 MB"
+          },
+          {
+            "slot": "CACHE",
+            "name": "8K",
+            "sets": "handSize"
+          },
+          {
+            "slot": "MODEM",
+            "name": "2400 BAUD"
+          },
+          {
+            "slot": "DISK",
+            "name": "20 MB",
+            "sets": "deck"
+          }
+        ],
+        "startEnergy": 1,
+        "maxEnergy": 2,
+        "openingHand": 3,
+        "drawPerTurn": 1,
+        "deck": [
+          "packet-filter",
+          "packet-filter",
+          "packet-filter",
+          "packet-filter",
+          "packet-filter",
+          "firewall",
+          "honeypot",
+          "honeypot",
+          "rotate",
+          "packet-filter"
+        ],
+        "traits": 1,
+        "traitPool": [
+          "lazy-admin",
+          "second-admin"
+        ],
+        "alarm": false
+      },
+      {
+        "role": "corporate",
+        "parts": [
+          {
+            "slot": "CPU",
+            "name": "PENTAGON 90",
+            "sets": "energy"
+          },
+          {
+            "slot": "RAM",
+            "name": "16 MB"
+          },
+          {
+            "slot": "CACHE",
+            "name": "256K",
+            "sets": "handSize"
+          },
+          {
+            "slot": "MODEM",
+            "name": "14.4K BAUD"
+          },
+          {
+            "slot": "DISK",
+            "name": "540 MB",
+            "sets": "deck"
+          }
+        ],
+        "startEnergy": 1,
+        "maxEnergy": 5,
+        "openingHand": 3,
+        "drawPerTurn": 1,
+        "deck": [
+          "firewall",
+          "firewall",
+          "firewall",
+          "black-ice",
+          "black-ice",
+          "kill-session",
+          "kill-session",
+          "rotate",
+          "honeypot",
+          "trace"
+        ],
+        "traits": 2,
+        "traitPool": [
+          "ids",
+          "backup-tapes",
+          "auto-patch",
+          "second-admin",
+          "lazy-admin"
+        ],
+        "alarm": true
+      },
+      {
+        "role": "root",
+        "parts": [
+          {
+            "slot": "CPU",
+            "name": "SPARQ 20",
+            "sets": "energy"
+          },
+          {
+            "slot": "RAM",
+            "name": "64 MB"
+          },
+          {
+            "slot": "CACHE",
+            "name": "1 MB",
+            "sets": "handSize"
+          },
+          {
+            "slot": "MODEM",
+            "name": "28.8K BAUD"
+          },
+          {
+            "slot": "DISK",
+            "name": "2 GB",
+            "sets": "deck"
+          }
+        ],
+        "startEnergy": 2,
+        "maxEnergy": 6,
+        "openingHand": 4,
+        "drawPerTurn": 1,
+        "deck": [
+          "firewall",
+          "firewall",
+          "black-ice",
+          "black-ice",
+          "black-ice",
+          "kill-session",
+          "kill-session",
+          "rotate",
+          "rotate",
+          "honeypot",
+          "trace",
+          "trace"
+        ],
+        "traits": 3,
+        "traitPool": [
+          "ids",
+          "backup-tapes",
+          "auto-patch",
+          "second-admin"
+        ],
+        "alarm": true
+      }
+    ],
+    "sysopTraits": [
+      {
+        "id": "ids",
+        "name": "TRIPWIRE",
+        "op": "ids",
+        "amount": 1
+      },
+      {
+        "id": "backup-tapes",
+        "name": "BACKUP TAPES",
+        "op": "backupTapes",
+        "amount": 4
+      },
+      {
+        "id": "auto-patch",
+        "name": "AUTO-PATCH",
+        "op": "autoPatch",
+        "amount": 2,
+        "region": "SYSTEM"
+      },
+      {
+        "id": "second-admin",
+        "name": "SECOND ADMIN",
+        "op": "secondAdmin",
+        "amount": 2,
+        "turn": 4
+      },
+      {
+        "id": "lazy-admin",
+        "name": "LAZY ADMIN",
+        "op": "lazyAdmin"
+      }
+    ],
+    "intel": [
+      {
+        "region": "NETWORK",
+        "reveals": [
+          "deck"
+        ],
+        "traits": 0
+      },
+      {
+        "region": "ACCOUNTS",
+        "reveals": [
+          "hand"
+        ],
+        "traits": 1
+      },
+      {
+        "region": "SYSTEM",
+        "reveals": [
+          "energy"
+        ],
+        "traits": 1
+      }
+    ]
+  }
+}

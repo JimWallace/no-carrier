@@ -1,5 +1,4 @@
 import CarrierCore
-import CarrierTerminal
 
 /// A composed RuleSet as `carrier rules` prints it, in 40 columns.
 enum RulesReadout {
@@ -18,35 +17,35 @@ enum RulesReadout {
             lines.append(row(flag.rawValue.uppercased(), rules.isOn(flag) ? "ON" : "OFF", category, source))
         }
         lines += ["", "CONTRACT LAYER"]
-        lines += Columns.wrap("START ALERT \(rules.isOn(.alert) ? "\(objective.startAlert)" : "OFF")", indent: " ")
-        lines += Columns.wrap("FOG \(rules.fog(for: objective).rawValue.uppercased())", indent: " ")
+        lines += Text.wrap("START ALERT \(rules.isOn(.alert) ? "\(objective.startAlert)" : "OFF")", indent: " ")
+        lines += Text.wrap("FOG \(rules.fog(for: objective).rawValue.uppercased())", indent: " ")
         if let target = objective.target, rules.isOn(.transfer) {
-            lines += Columns.wrap(
+            lines += Text.wrap(
                 "TARGET \(target.nodeType.label), \(target.fileMB.min)-\(target.fileMB.max) MB,"
                     + " \(target.minDistance)+ HOPS",
                 indent: " ")
         }
         if rules.isOn(.objectiveLoot) && !objective.extraRewards.isEmpty {
             let names = objective.extraRewards.map { content.card($0)?.name ?? $0 }
-            lines += Columns.wrap("EXTRA LOOT " + names.joined(separator: ", "), indent: " ")
+            lines += Text.wrap("EXTRA LOOT " + names.joined(separator: ", "), indent: " ")
         }
         let tuning = rules.tuning
         lines += ["", "TUNING"]
-        lines += Columns.wrap(
+        lines += Text.wrap(
             "RIG CYC \(tuning.rig.cycles) RAM \(tuning.rig.ram) STORAGE \(tuning.rig.storage)"
                 + " BW \(tuning.rig.bandwidth) INT \(tuning.rig.integrity)",
             indent: " ")
-        lines += Columns.wrap("TRACE MAX \(tuning.trace.max) LOGOUT \(tuning.trace.logout)", indent: " ")
-        lines += Columns.wrap(
+        lines += Text.wrap("TRACE MAX \(tuning.trace.max) LOGOUT \(tuning.trace.logout)", indent: " ")
+        lines += Text.wrap(
             "WEAK \(tuning.weakPercent)% RESIST \(tuning.resistPercent)%", indent: " ")
-        lines += Columns.wrap("NO LAYER CHANGES TUNING YET. --JSON PRINTS EVERY NUMBER.", indent: " ")
+        lines += Text.wrap("NO LAYER CHANGES TUNING YET. --JSON PRINTS EVERY NUMBER.", indent: " ")
         lines += ["", "FLAGS"]
         for definition in content.flags {
             var text = definition.name.uppercased() + ": " + definition.description.uppercased()
             if !definition.requires.isEmpty {
                 text += " REQUIRES " + definition.requires.map { $0.uppercased() }.joined(separator: ", ") + "."
             }
-            lines += Columns.wrap(text, indent: " ")
+            lines += Text.wrap(text, indent: " ")
         }
         return lines
     }

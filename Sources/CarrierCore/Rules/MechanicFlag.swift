@@ -23,12 +23,21 @@ public enum MechanicFlag: String, Codable, Sendable, CaseIterable, Comparable {
     case transfer
     /// The objective's `extraRewards` in the loot pool (M6).
     case objectiveLoot
+    /// Cards leave statuses on the machine (CORE DUMP). An experiment.
+    case machineStatus
+    /// PHISH and DICTIONARY take user accounts, which add damage against
+    /// AUTH. An experiment.
+    case accounts
+    /// Cards that need an open port are refused until FIREWALL damage opens
+    /// one. An experiment.
+    case services
 
     /// The name as a terminal line shows it.
     public var label: String {
         switch self {
         case .jackOut: "JACK OUT"
         case .objectiveLoot: "OBJECTIVE LOOT"
+        case .machineStatus: "MACHINE STATUS"
         default: rawValue.uppercased()
         }
     }
