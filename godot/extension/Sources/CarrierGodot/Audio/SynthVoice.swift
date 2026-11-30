@@ -41,6 +41,12 @@ struct SynthVoice {
     var sweepDecay: Float = 0
     /// Soft saturation before the envelope; 0 for none.
     var drive: Float = 0
+    /// Distort the oscillators, then filter: an amplifier into a speaker
+    /// cabinet, where the default filters, then distorts.
+    var driveFirst = false
+    /// Offsets the signal into the saturation, so it clips one side harder
+    /// (an amplifier's asymmetry, and its even harmonics).
+    var bias: Float = 0
     /// A modem chirp: a new random frequency every this many samples.
     var hop = 0
     var noise: SynthNoise
@@ -91,8 +97,14 @@ struct SynthVoice {
                 frequency = 700 + noise.unit() * 3300
                 frequencyTarget = frequency
             }
-            let sample = filter.process(oscillate(pitch: pitch, rate: rate))
-            let shaped = drive > 0 ? tanh(sample * drive) : sample
+            let shaped: Float
+            if driveFirst {
+                let raw = oscillate(pitch: pitch, rate: rate)
+                shaped = filter.process(tanh(raw * drive + bias) - tanh(bias))
+            } else {
+                let sample = filter.process(oscillate(pitch: pitch, rate: rate))
+                shaped = drive > 0 ? tanh(sample * drive) : sample
+            }
             fadeLevel *= fade
             let value = shaped * envelope.next() * fadeLevel
             mix.dryLeft[index] += value * left * (1 - space)

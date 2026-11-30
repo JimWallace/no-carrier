@@ -1498,6 +1498,107 @@ chose the first two together as beta art.
 - **Not yet:** pictures for the crack deck, art on the loot
   dialog (it lists cards as buttons), art for ICE.
 
+## Heavier boss variations (2026-11-29, the maintainer's direction)
+
+"A bit more of a metal-inspired theme" for the boss, after a game's
+final-boss anthem and the later instrumental work of an industrial
+artist: "a couple variations that are electronic techno but also metal
+inspired". As with the Tron direction, the style is the reference and not
+the material: no melody, riff or chord loop from either.
+
+- **Three new style options, each optional so the existing styles are
+  unchanged** (`MusicStyle`): `voicing` (`seventh`, the default, or
+  `power`: root, perfect fifth, octave and fifth above, whatever the
+  mode), `beat` (`standard`, the default; `halftime`: the snare on 3 and
+  heavy kicks around it; `double`: four on the floor, then the kick on every
+  16th from the floor stress, the snare on 2 and 4), and `riff`.
+- **The riff** (`MusicRiff`) is the metal guitar: power chords on two
+  saws driven hard, doubled and panned apart. A seed composes its chug
+  steps (the downbeat always) and the hits left to ring open
+  (`MusicScore.riff`, `riffOpen`, drawn last and only in a riff style, so
+  older styles compose exactly what they did). It has a depth and a stress
+  from which it plays and a voice patch. In a breakdown only the downbeat
+  plays, ringing through the bar.
+- **Three variations, not yet given to a place:** `foundry` (industrial:
+  96 to 104 BPM, phrygian, locrian or harmonic minor, half time, a muted
+  riff from the first bar, flat-two and tritone root moves, loud metal and
+  glitch), `anthem` (techno-metal: 140 to 148 BPM, harmonic minor, aeolian
+  or phrygian dominant, a galloping riff under a bright lead arpeggio,
+  double kick from stress 55), and `score` (film score: 88 to 96 BPM rising
+  25%, a low repeated-note pulse, slow dark pads and a loud drone, no drums
+  until depth 2, distorted low swells from stress 45). The `sysop` place
+  still plays `sysop` until the maintainer picks.
+- **Auditioning a style by name.** A `--music-audition` step whose place
+  is not a `MusicContext` names a style, so a style can be heard before any
+  place lists it.
+
+## The band: written riffs, a guitar and a rock kit (2026-11-29, the maintainer's direction)
+
+The heavier variations were "not enough": the maintainer wants the concept
+albums of the same industrial artist, "heavy bass lines, electric guitar,
+drums". Synths with distortion do not get there; a band does. Still the
+style and not the material: the riffs are written for this game.
+
+- **Written bars, the composed half.** A riff can carry `cells`: bars of
+  16 steps, each a rest or semitones above the chord's root. A seed picks
+  two (`MusicScore.riffNotes`), played in turn and following the chords; a
+  note lasts until the next, so a one-step note is a palm-muted chug and a
+  longer one rings. `bassCells` does the same for the bass
+  (`bassNotes`), or `bassDoubles` has the bass double the riff an octave
+  down. These are the first "themes" in the sense of "Music styles for
+  each place": composed material the seed arranges.
+- **The guitar** is an amplifier into a cabinet: two saws through one
+  asymmetric saturation (`SynthVoice.driveFirst`, `bias`), then the
+  filter. The root and the fifth go through the same saturation, so they
+  grind against each other as a guitar's power chord does, and two takes
+  are panned apart. A ringing root adds the octave.
+- **The bass** is a driven saw filtered after the saturation, with a clean
+  sine an octave under it.
+- **The rock kit** (`MusicBeat.rock`): a kick with a beater's click, a snare
+  with a shell, wires and a crack, toms, a crash opening every 8-bar
+  phrase and a tom fill closing it. The kick gets busier with the stress,
+  and a ghost snare joins near the top.
+- **Two styles on it:** `grinder` (aggressive: 112 to 120 BPM, phrygian,
+  locrian or aeolian, a chugging riff the bass doubles) and `wall` (92 to
+  100 BPM, long ringing chords over a bass line of its own, 4-bar
+  breakdowns). With `foundry`, `anthem` and `score`, they wait for the
+  maintainer's pick; the `sysop` place still plays `sysop`.
+- **The ceiling.** A synthesized guitar will not sound recorded. If the
+  band is still short, the next step is recorded one-shots (licensed, or
+  recorded for the game) played by the same composer, a decision for the
+  maintainer.
+
+## The boss plays the band (2026-11-29, the maintainer's decision)
+
+"Grinder and the wall are fantastic ... use them for the boss." The `sysop`
+place (a fight against a sysop's machine or the root) lists `grinder` and
+`wall`, and the music seed picks one per rig, so a run keeps one boss
+sound. The `sysop` style, `foundry`, `anthem` and `score` stay in
+`music.json` for auditioning and later use; no place plays them.
+
+## Themes for the map and the fights (2026-11-29, the maintainer's direction)
+
+"Now let's add themes for the map and fights too", after the band's
+written riffs. A style can carry a **lead theme** (`MusicLead`): written
+melody bars, the style's hook.
+
+- **Chord tones, not semitones.** A lead step is a rest or a chord tone, as
+  the arpeggio counts them (0 to 3 are the root, third, fifth and seventh;
+  each 4 more is an octave up, to 11), so a hook is in tune over every
+  chord of every mode a seed can pick. A note lasts until the next.
+- **Two on, two off.** A seed picks two bars (`MusicScore.leadNotes`, drawn
+  after everything else, so the rest of a track is unchanged; the pinned
+  bundled-rig track gained only its `leadNotes`). The lead plays them over
+  two bars, then leaves two bars of space, so the hook comes and goes
+  against the arpeggio.
+- **The voice** sits an octave over the bass, held to the next note with a
+  touch of detune, and sends half to the delay, so it echoes in the tempo.
+  It has a depth and a stress from which it plays, and a voice patch.
+- **`grid`** (the fights, the breach, the crack): four bars of a square-wave
+  hook, from depth 2 and stress 20. **`desk`** (the map): three bars of a
+  slow, sparse triangle melody, from depth 1. The band keeps its riffs and
+  has no lead.
+
 ## The region breach, a spike (2026-11-29, the maintainer's direction)
 
 The maintainer likes the breach's visuals and the idea of hacking the
@@ -1575,3 +1676,30 @@ several play styles ([addendum 05](addendum-05-region-breach.md)).
   real product, is used outside this mode too and is left to a separate
   change.
 
+## The region breach's music (2026-11-29, the maintainer's direction)
+
+"Region breach is all that matters: make sure the music applies to it."
+It started the music but fed it the chain breach's mood (the alarm, which
+a kiosk does not have, and the access chain), so the music barely moved,
+and none of its events had cues. `MusicMood.region` and `MusicCue.region`
+(CarrierMusic) read the contest instead; `MusicPlayer` uses them when the
+breach has a board.
+
+- **The place.** A server whose role is in `moods.regionFightRoles`
+  (`music.json`: the kiosk) is a fight (`grid`, with its theme); any other
+  (a corporate server, the root) is the sysop's own fight, the boss
+  (`grinder` or `wall`). The validator checks each role exists.
+- **The stress** is the window's clock (60% of the stress at the last
+  turn), plus 20% more at the last turn for each region the player is
+  short of the `hold` needed, or the alarm where the server has one,
+  whichever is higher. Played from behind it climbs from 15 to 100 over
+  the six turns; holding two, it ends at 60.
+- **The depth** is the larger of the regions held and the clock (0 to 3
+  over the window), and at least 1
+  from the first turn. **The blow to come** is the window's last turn while
+  the player is still short.
+- **The cues:** a program run or growing is a blip; the sysop's ICE, a
+  weakening or a trap set is a knock; a program deleted, a trap sprung or
+  a trait firing is a strike; ICE deleted or taken is a crack; a rule, a
+  trait or the sysop's rig coming to light is a tick; the endings as the
+  breach's.
