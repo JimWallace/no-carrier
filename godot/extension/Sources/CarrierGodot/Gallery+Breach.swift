@@ -3,12 +3,17 @@ import SwiftGodot
 
 /// The breach's sheets: start Godot with `-- --mode breach --gallery NAME`.
 extension Gallery {
-    static let breachSheets = ["net"]
+    static let breachSheets = ["net", "breach-cards"]
 
     static func makeBreach(_ name: String, play: BreachPlay) -> Control {
         switch name {
         case "net":
             return sheet("NET: EACH CARD PATTERN, PLAYED ON A LOOP", netPatterns(play))
+        case "breach-cards":
+            return sheet(
+                "BREACH CARD: EVERY PROGRAM, AS DEALT ON THE FIRST TURN",
+                play.content.cards.map { card in (card.id, BreachCardView.make(BreachView.model(play, card: card)) {}) }
+            )
         default:
             return Phosphor.label(
                 "NO BREACH GALLERY \(name.uppercased()). TRY: " + breachSheets.joined(separator: ", ").uppercased(),

@@ -198,7 +198,7 @@ public struct BreachEngine: Sendable {
     public func prize(of state: BreachState) -> BreachPrize? {
         let banked = state.banked.max() ?? 0
         switch state.outcome {
-        case .traced:
+        case .traced, .timeUp:
             return banked > 0 ? content.prize(atDepth: banked) : nil
         case .rooted:
             return content.prize(atDepth: content.maxDepth)
@@ -213,7 +213,8 @@ public struct BreachEngine: Sendable {
     /// something: a quiet one leaves a backdoor, a loud one puts the org on
     /// watch, a password got through people works across the org.
     public func aftermath(of state: BreachState) -> [String] {
-        guard state.outcome != nil, state.outcome != .traced, depth(state) >= 1 else { return [] }
+        guard let outcome = state.outcome, outcome != .traced, depth(state) >= 1 else { return [] }
+        if case .timeUp = outcome { return [] }
         var lines: [String] = []
         if state.alarm <= content.aftermath.quietAlarm { lines.append("QUIET: A BACKDOOR STAYS OPEN") }
         if state.alarm >= content.aftermath.loudAlarm { lines.append("LOUD: THE ORG IS ON WATCH") }

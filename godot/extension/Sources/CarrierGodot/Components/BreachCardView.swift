@@ -1,11 +1,17 @@
 import CarrierCore
 import SwiftGodot
 
-/// One program: its cost and its noise, its name, what it needs and gives,
-/// and why it cannot run now. A program that depends on something not yet
+/// One program: its cost and its noise, its name, its picture, what it
+/// needs and gives, and why it cannot run now. A program that depends on something not yet
 /// known says so: it is a gamble.
 enum BreachCardView {
-    static var size: Vector2 { Vector2(x: 168, y: 196) }
+    static var size: Vector2 { size(compact: false) }
+    /// A region breach card is compact: its rules are a line or two, and
+    /// the region board leaves less room for the hand.
+    static func size(compact: Bool) -> Vector2 { Vector2(x: 168, y: compact ? 214 : 262) }
+    /// The picture's size: the card's width less its margins, and a little
+    /// wider than the pictures, which are cropped top and bottom to fit.
+    static func artSize(compact: Bool) -> Vector2 { Vector2(x: 152, y: compact ? 56 : 80) }
 
     struct Model {
         var card: BreachCard
@@ -16,13 +22,21 @@ enum BreachCardView {
         /// Whether noise counts here: without it, LOUD and QUIET mean
         /// nothing and are not shown.
         var showNoise = true
+        /// Region breach: the card's power, shown as a badge.
+        var power: Int?
+        /// A region breach card: smaller, with a shorter picture.
+        var compact = false
     }
 
-    static func make(_ model: Model, click: @escaping () -> Void) -> Control {
+    /// An `arriving` card decrypts its picture with glyph rain; `seed`
+    /// varies the rain.
+    static func make(
+        _ model: Model, arriving: Bool = false, seed: Int = 0, click: @escaping () -> Void
+    ) -> Control {
         let card = model.card
         let usable = model.refusal == nil
         let button = Button()
-        button.customMinimumSize = size
+        button.customMinimumSize = size(compact: model.compact)
         button.mouseDefaultCursorShape = .pointingHand
         let border = usable ? Phosphor.green : Phosphor.dim
         button.addThemeStyleboxOverride(
@@ -48,6 +62,11 @@ enum BreachCardView {
         top.mouseFilter = .pass
         top.addChild(node: badge("\(card.cost)", fill: usable ? Phosphor.bright : Phosphor.dim))
         top.addChild(node: Phosphor.spacer())
+        if let power = model.power {
+            let value = Phosphor.label("\(power)", color: Phosphor.bright, size: 26)
+            value.tooltipText = "POWER"
+            top.addChild(node: value)
+        }
         if !model.showNoise {
             // No noise on this server: nothing to say.
         } else if card.loud > 0 {
@@ -59,6 +78,10 @@ enum BreachCardView {
         let name = Phosphor.label(card.name, color: usable ? Phosphor.bright : Phosphor.green, size: 18)
         name.autowrapMode = .wordSmart
         face.addChild(node: name)
+        face.addChild(
+            node: CardArtView.make(
+                cardID: card.id, deck: .breach, size: artSize(compact: model.compact), arriving: arriving,
+                dimmed: !usable, seed: seed))
         let rules = Phosphor.label(model.rules, size: 13)
         rules.autowrapMode = .wordSmart
         face.addChild(node: rules)

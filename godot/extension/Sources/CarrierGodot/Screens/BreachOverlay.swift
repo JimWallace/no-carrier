@@ -15,6 +15,7 @@ enum BreachOverlay {
             switch play.state.outcome {
             case .rooted: ("ROOT ACCESS", Phosphor.amber)
             case .jackedOut: ("JACKED OUT", Phosphor.bright)
+            case .timeUp: ("TIME UP", Phosphor.red)
             case .traced, nil: ("NO CARRIER", Phosphor.red)
             }
         box.addChild(node: Phosphor.label(title, color: color, size: 34))
