@@ -201,8 +201,10 @@ enum BreachView {
         let prize = play.engine.prize(of: play.state)
         let label: String
         if play.state.board != nil {
-            let held = play.engine.heldRegions(play.state).count
-            label = prize.map { "JACK OUT NOW: KEEP \($0.name) (\(held) HELD)" } ?? "JACK OUT NOW: KEEP NOTHING"
+            let held = play.engine.depth(play.state)
+            label =
+                prize.map { "JACK OUT NOW: KEEP \($0.name) (\(held) HELD AT TURN START)" }
+                ?? "JACK OUT NOW: KEEP NOTHING"
         } else {
             label = prize.map { "JACK OUT WITH \($0.name)" } ?? "JACK OUT EMPTY-HANDED"
         }

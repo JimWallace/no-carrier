@@ -9,7 +9,12 @@ extension BreachEngine {
         return content.rig.parts.map { part in
             let effect: String
             switch part.sets {
-            case .energy: effect = "ENERGY \(state.energy) OF \(contest.maxEnergy)"
+            case .energy:
+                let extra = state.energy - contest.maxEnergy
+                effect =
+                    extra > 0
+                    ? "ENERGY \(state.energy) (\(contest.maxEnergy) +\(extra))"
+                    : "ENERGY \(state.energy) OF \(contest.maxEnergy)"
             case .handSize: effect = "DRAWS \(contest.drawPerTurn) A TURN"
             case .deck: effect = "DECK \(state.drawPile.count) LEFT"
             case .ram, nil: effect = ""
@@ -30,12 +35,28 @@ extension BreachEngine {
             guard known.contains(spec ?? .energy) else { return BreachSpec(label: part.slot, value: nil, effect: "") }
             let effect: String
             switch part.sets {
-            case .energy: effect = "ENERGY \(board.sysopEnergy) OF \(rig.maxEnergy)"
+            case .energy:
+                let extra = board.sysopEnergy - rig.maxEnergy
+                effect =
+                    extra > 0
+                    ? "ENERGY \(board.sysopEnergy) (\(rig.maxEnergy) +\(extra))"
+                    : "ENERGY \(board.sysopEnergy) OF \(rig.maxEnergy)"
             case .handSize: effect = "HAND \(board.sysopHand.count), DRAWS \(rig.drawPerTurn)"
             case .deck: effect = "DECK \(board.sysopDeck.count) LEFT"
             case .ram, nil: effect = ""
             }
             return BreachSpec(label: part.slot, value: part.name, effect: effect)
+        }
+    }
+
+    /// The sysop's hand by card, once its cache is known (ACCOUNTS shows
+    /// it); nil before. The moves it has shown are left out: they show on
+    /// their regions.
+    public func sysopHand(_ state: BreachState) -> [String]? {
+        guard let board = state.board, board.knownSpecs.contains(.hand) else { return nil }
+        let shown = Set(board.sysopNext.map(\.card.uid))
+        return board.sysopHand.filter { !shown.contains($0.uid) }.map { instance in
+            content.regions?.sysopCard(instance.cardID)?.telegraph ?? instance.cardID.uppercased()
         }
     }
 

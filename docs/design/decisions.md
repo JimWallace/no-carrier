@@ -1676,6 +1676,26 @@ several play styles ([addendum 05](addendum-05-region-breach.md)).
   real product, is used outside this mode too and is left to a separate
   change.
 
+- **After the region breach playtest** (the maintainer, 2026-11-30, on the
+  agent playtest in `docs/playtest/2026-11-30-region-breach-agent.md`).
+  The sysop stays deterministic, like a Slay the Spire enemy's intents,
+  but stops wasting cards: no HONEYPOT on the last turn or where no card
+  fits, and its cards go where they take a region back, not into empty
+  regions. It breaks ties in a region order drawn each turn from the
+  state's PRNG (`BreachBoard.regionOrder`), not always NETWORK first.
+  JACK OUT keeps what was held when the turn began (`heldAtStart`), so a
+  card played and then abandoned counts for nothing. PHISH respects 2400
+  BAUD. Intel from holding a region comes when the turn ends, after the
+  sysop's moves; ACCOUNTS shows the sysop's hand by card; FINGERPRINT
+  draws a card when no trait is left to find. The preview names what
+  KILL and PHISH would hit and what a known trait would do. The kiosk is
+  harder (energy 1 to 3, FIREWALLs, one KILL SESSION and one LOCKDOWN):
+  a careful bot wins about 90%, a careless one about 55% (it was 94% and
+  84%). These change the region breach spike, which `--mode regions`
+  already gates, so they take no flag of their own and change no golden
+  transcript. The card pool review that the maintainer asked for is a
+  separate proposal.
+
 ## The region breach's music (2026-11-29, the maintainer's direction)
 
 "Region breach is all that matters: make sure the music applies to it."
@@ -1703,6 +1723,34 @@ breach has a board.
   a trait firing is a strike; ICE deleted or taken is a crack; a rule, a
   trait or the sysop's rig coming to light is a tick; the endings as the
   breach's.
+
+- **The region breach's card pool, rebalanced** (the maintainer, 2026-11-30:
+  take the card pool review as proposed). The cheap cards are worth
+  playing: WORM 2 cost and 0 power, BRUTE FORCE 3 power, DIAL-IN 2,
+  FINGERPRINT 0 cost and 1 power (free bait for HONEYPOT), BACKDOOR 2,
+  ROOTKIT 2 cost, PROBE 2, ZERO DAY 0 base power. The starter deck is 12
+  cards. The reward pool holds no starter card: BOTNET, CASCADE, PRETEXT,
+  SPOOF, MUTATOR, CRACKER, SUPERUSER, ZERO DAY, ROOTKIT, DOWNLOAD,
+  OVERCLOCK, SOCIAL ENG, SMURF, SETUID and LOG WIPE. Four new abilities:
+  `draw`, `energy` (next turn, `BreachBoard.energyNext`), `home` (more
+  power in the region the card names) and `scrub` (alarm down). They sit
+  in the region breach spike, which `--mode regions` gates, so they take
+  no flag of their own: a flag comes if the region breach leaves the
+  spike. With the new starter, a careful bot wins about 83% of kiosks,
+  53% of corporate hosts and 35% of root servers; a careless one 52%, 19%
+  and 7% (200 seeds each, a throwaway harness: the careful bot tries every
+  set of up to three plays and scores the board after the sysop's shown
+  moves; the careless one plays random legal cards).
+
+- **A composable `power` ability and a 28-card reward pool** (the
+  maintainer: the reward pool is where most of the time goes; abilities
+  that give other cards power on play or each turn, power that stacks,
+  power per sysop card across, and many other variations). One ability,
+  `power`, with a trigger, a target and a scale, makes most of the new
+  cards from data (`BreachEngine+Power.swift`). The pool, by play style,
+  and each card's measured value are in
+  [region-breach-cards.md](region-breach-cards.md). It sits in the
+  region breach spike, like the abilities before it, so it takes no flag.
 
 ## A title menu (2026-11-30, the maintainer's request)
 

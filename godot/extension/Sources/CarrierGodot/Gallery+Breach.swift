@@ -3,7 +3,7 @@ import SwiftGodot
 
 /// The breach's sheets: start Godot with `-- --mode breach --gallery NAME`.
 extension Gallery {
-    static let breachSheets = ["net", "breach-cards"]
+    static let breachSheets = ["net", "breach-cards", "region-starter", "region-pool"]
 
     static func makeBreach(_ name: String, play: BreachPlay) -> Control {
         switch name {
@@ -14,10 +14,21 @@ extension Gallery {
                 "BREACH CARD: EVERY PROGRAM, AS DEALT ON THE FIRST TURN",
                 play.content.cards.map { card in (card.id, BreachCardView.make(BreachView.model(play, card: card)) {}) }
             )
+        case "region-starter":
+            return sheet("REGION BREACH: THE STARTER DECK", regionCards(play.content.regions?.starterDeck ?? [], play))
+        case "region-pool":
+            return sheet("REGION BREACH: THE REWARD POOL", regionCards(play.content.regions?.pool ?? [], play))
         default:
             return Phosphor.label(
                 "NO BREACH GALLERY \(name.uppercased()). TRY: " + breachSheets.joined(separator: ", ").uppercased(),
                 color: Phosphor.red)
+        }
+    }
+
+    /// The region breach's cards by id, as dealt.
+    private static func regionCards(_ ids: [String], _ play: BreachPlay) -> [(String, Control)] {
+        ids.compactMap { play.content.card($0) }.map { card in
+            (card.id, BreachCardView.make(BreachView.model(play, card: card)) {})
         }
     }
 

@@ -94,6 +94,23 @@ final class BreachTimeline {
         }
     }
 
+    /// What a card promised: energy next turn, or the alarm down.
+    private func playPromise(_ event: BreachEvent) {
+        switch event {
+        case .energyBanked(let amount):
+            pop("+\(amount) ENERGY NEXT TURN", on: refs.window, Phosphor.bright, size: 24)
+            time += 0.3
+        case .alarmScrubbed(let amount):
+            pop("ALARM -\(amount)", on: refs.alarmBar, Phosphor.green, size: 26)
+            time += 0.3
+        case .sysopWeakened(let region, let amount):
+            if let panel = panel(region) { pop("SYSOP -\(amount)", on: panel, Phosphor.bright, size: 26) }
+            time += 0.3
+        default:
+            break
+        }
+    }
+
     /// The sysop, the end of the breach, and the turn's draw.
     private func playServer(_ event: BreachEvent) {
         switch event {
@@ -185,7 +202,7 @@ final class BreachTimeline {
         case .windowClosed(let held, let needed):
             CrackAnimator.blink(refs.window, at: time, times: 3)
             banner(
-                "WINDOW CLOSED\nYOU HOLD \(held.count) OF \(needed)",
+                "WINDOW CLOSED\nYOU HOLD \(held.count), NEED \(needed)",
                 held.count >= needed ? Phosphor.bright : Phosphor.red,
                 size: 60, hold: 0.8)
         case .drew:
@@ -194,7 +211,7 @@ final class BreachTimeline {
             let landed = hand?.deal(at: time) ?? 0
             time = Swift.max(time + 0.2, time + landed - HandLayer.Timing.draw)
         default:
-            break
+            playPromise(event)
         }
     }
 

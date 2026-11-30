@@ -95,19 +95,75 @@ public struct BreachAbility: Codable, Sendable, Equatable {
         case fingerprint
         /// ON PLAY: the sysop's rig numbers are revealed.
         case sniff
+        /// ON PLAY: draw `amount` cards.
+        case draw
+        /// ON PLAY: +`amount` energy next turn.
+        case energy
+        /// ONGOING: +`amount` power while in `region`.
+        case home
+        /// ON PLAY: the alarm goes down by `amount`.
+        case scrub
+        /// Power for `target`, `amount` times `scale`, when `trigger` says.
+        case power
+    }
+
+    /// When a `power` ability acts.
+    public enum Trigger: String, Codable, Sendable {
+        case onPlay, ongoing, eachTurn
+        /// Each time you play another card into its region.
+        case onYourPlay
+        /// Each time a sysop card lands in its region.
+        case onSysopPlay
+
+        /// Whether it acts once and leaves its power behind, rather than
+        /// counting while it stands.
+        public var isOneShot: Bool { self != .ongoing }
+    }
+
+    /// Whose power a `power` ability changes, in its region.
+    public enum Target: String, Codable, Sendable {
+        case itself = "self"
+        case others
+        case yours
+        case sysop
+    }
+
+    /// What a `power` ability counts, in its region: its `amount` once per
+    /// thing counted.
+    public enum Scale: String, Codable, Sendable {
+        /// Your other cards.
+        case yourCard
+        case sysopCard
+        /// Every other card, either side.
+        case anyCard
+        /// Regions you hold. Only for an ability that acts once.
+        case regionHeld
     }
 
     public var op: Operation
     public var amount: Int?
+    /// The region a `home` card belongs to.
+    public var region: String?
+    public var trigger: Trigger?
+    public var target: Target?
+    public var scale: Scale?
 
     /// The keyword the card shows.
     public var keyword: String {
         switch op {
         case .kill, .steal: "ON PLAY"
-        case .boost, .protect, .perCard: "ONGOING"
+        case .boost, .protect, .perCard, .home: "ONGOING"
         case .grow: "EACH TURN"
         case .hidden: "HIDDEN"
-        case .fingerprint, .sniff: "ON PLAY"
+        case .fingerprint, .sniff, .draw, .energy, .scrub: "ON PLAY"
+        case .power:
+            switch trigger ?? .onPlay {
+            case .onPlay: "ON PLAY"
+            case .ongoing: "ONGOING"
+            case .eachTurn: "EACH TURN"
+            case .onYourPlay: "WHEN YOU PLAY HERE"
+            case .onSysopPlay: "WHEN THE SYSOP PLAYS HERE"
+            }
         }
     }
 
@@ -122,9 +178,38 @@ public struct BreachAbility: Codable, Sendable, Equatable {
         case .grow: return "+\(value) POWER."
         case .hidden: return "THE SYSOP CANNOT SEE IT."
         case .perCard: return "+\(value) POWER PER OTHER CARD HERE."
-        case .fingerprint: return "REVEAL ONE SYSOP TRAIT."
+        case .fingerprint: return "REVEAL ONE SYSOP TRAIT. NONE LEFT: DRAW 1."
         case .sniff: return "REVEAL THE SYSOP'S RIG."
+        case .draw: return value == 1 ? "DRAW 1 CARD." : "DRAW \(value) CARDS."
+        case .energy: return "+\(value) ENERGY NEXT TURN."
+        case .home: return "+\(value) POWER IN \(region ?? "ITS REGION")."
+        case .scrub: return "ALARM -\(value)."
+        case .power: return powerText
         }
+    }
+}
+
+extension BreachAbility {
+    /// A `power` ability's text: `YOUR OTHER CARDS HERE +1 PER SYSOP CARD HERE.`
+    var powerText: String {
+        let value = amount ?? 0
+        let signed = value < 0 ? "\(value)" : "+\(value)"
+        let whom: String
+        switch target ?? .itself {
+        case .itself: whom = "\(signed) POWER"
+        case .others: whom = "YOUR OTHER CARDS HERE \(signed)"
+        case .yours: whom = "YOUR CARDS HERE \(signed)"
+        case .sysop: whom = "SYSOP CARDS HERE \(signed)"
+        }
+        let per: String
+        switch scale {
+        case nil: per = ""
+        case .yourCard: per = " PER YOUR OTHER CARD HERE"
+        case .sysopCard: per = " PER SYSOP CARD HERE"
+        case .anyCard: per = " PER OTHER CARD HERE"
+        case .regionHeld: per = " PER REGION YOU HOLD"
+        }
+        return whom + per + "."
     }
 }
 
