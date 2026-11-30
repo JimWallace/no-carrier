@@ -57,6 +57,12 @@ public enum BreachEvent: Codable, Sendable, Equatable {
     case traitFired(name: String)
     /// The sysop's rig numbers just learned, as its panel shows them.
     case rigLearned([String])
+    /// A card promised energy for the next turn.
+    case energyBanked(amount: Int)
+    /// A card lowered the alarm.
+    case alarmScrubbed(amount: Int)
+    /// A card cut the sysop's cards in a region.
+    case sysopWeakened(region: String, amount: Int)
     /// The connection window closed with these regions held.
     case windowClosed(held: [String], needed: Int)
     /// What how you got in left behind.
@@ -109,8 +115,11 @@ public enum BreachEvent: Codable, Sendable, Equatable {
         case .traitFound(let name, let text, let how): "SYSOP TRAIT FOUND (\(how)): \(name). \(text)"
         case .traitFired(let name): "SYSOP TRAIT: \(name)"
         case .rigLearned(let lines): "SYSOP RIG: " + lines.joined(separator: ", ")
+        case .energyBanked(let amount): "+\(amount) ENERGY NEXT TURN"
+        case .alarmScrubbed(let amount): "ALARM -\(amount)"
+        case .sysopWeakened(let region, let amount): "SYSOP CARDS IN \(region) -\(amount)"
         case .windowClosed(let held, let needed):
-            "LAST TURN OVER. HELD \(held.count) OF \(needed): "
+            "LAST TURN OVER. HELD \(held.count), NEEDED \(needed): "
                 + (held.isEmpty ? "NONE" : held.joined(separator: ", "))
         case .aftermath(let lines): lines.joined(separator: ". ")
         case .ended(.rooted, let prize): "ROOT ACCESS. " + (prize ?? "")

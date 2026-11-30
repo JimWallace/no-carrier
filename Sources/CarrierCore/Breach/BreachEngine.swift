@@ -152,7 +152,14 @@ public struct BreachEngine: Sendable {
 
     /// The deepest access held: 0 before a foothold.
     public func depth(_ state: BreachState) -> Int {
-        if state.board != nil { return heldRegions(state).count }
+        if let board = state.board {
+            // Mid-fight, JACK OUT keeps what was held when the turn began.
+            switch state.outcome {
+            case nil: return board.heldAtStart
+            case .jackedOut(let held): return held
+            default: return heldRegions(state).count
+            }
+        }
         return state.access.compactMap { content.accessDefinition($0)?.depth }.max() ?? 0
     }
 
