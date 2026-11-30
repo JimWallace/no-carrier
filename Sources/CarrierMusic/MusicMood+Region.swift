@@ -21,7 +21,7 @@ extension MusicMood {
             switch state.outcome {
             case nil: .playing
             case .rooted: .won
-            case .traced: .lost
+            case .traced, .timeUp: .lost
             case .jackedOut: .gone
             }
         let clock = percent(min(state.turn, contest.window), of: contest.window)
@@ -52,7 +52,7 @@ extension MusicCue {
             case .iceDeleted, .iceStolen: .crack
             case .ruleRevealed, .traitFound, .rigLearned: .tick
             case .ended(.rooted, _): .resolve
-            case .ended(.traced, _): .collapse
+            case .ended(.traced, _), .ended(.timeUp, _): .collapse
             case .ended(.jackedOut, _): .jackOut
             default: nil
             }
