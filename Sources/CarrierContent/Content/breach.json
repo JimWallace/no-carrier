@@ -162,7 +162,7 @@
     },
     {
       "id": "root",
-      "name": "SYSOP ROOT",
+      "name": "ROOT SERVER",
       "osFamilies": [
         "lunaris",
         "cortland"
@@ -288,17 +288,17 @@
   },
   "cards": [
     {"id": "r-brute", "name": "BRUTE FORCE", "cost": 1, "loud": 2, "net": "flood", "power": 2},
-    {"id": "r-tunnel", "name": "SSH TUNNEL", "cost": 1, "loud": 0, "net": "quiet", "power": 1},
+    {"id": "r-tunnel", "name": "DIAL-IN", "cost": 1, "loud": 0, "net": "quiet", "power": 1},
     {"id": "r-exploit", "name": "EXPLOIT", "cost": 3, "loud": 2, "net": "inject", "power": 5},
-    {"id": "r-kill", "name": "KILL -9", "cost": 2, "loud": 1, "net": "inject", "power": 1, "ability": {"op": "kill"}},
+    {"id": "r-kill", "name": "KILL", "cost": 2, "loud": 1, "net": "inject", "power": 1, "ability": {"op": "kill"}},
     {"id": "r-phish", "name": "PHISH", "cost": 3, "loud": 0, "net": "handshake", "power": 0, "ability": {"op": "steal", "amount": 3}},
-    {"id": "r-keylogger", "name": "KEYLOGGER", "cost": 2, "loud": 0, "net": "sniff", "power": 1, "ability": {"op": "boost", "amount": 1}},
+    {"id": "r-keylogger", "name": "BACKDOOR", "cost": 2, "loud": 0, "net": "sniff", "power": 1, "ability": {"op": "boost", "amount": 1}},
     {"id": "r-rootkit", "name": "ROOTKIT", "cost": 3, "loud": 0, "net": "quiet", "power": 2, "ability": {"op": "protect"}},
     {"id": "r-worm", "name": "WORM", "cost": 1, "loud": 1, "net": "flood", "power": 1, "ability": {"op": "grow", "amount": 1}},
     {"id": "r-ghost", "name": "GHOST", "cost": 3, "loud": 0, "net": "pivot", "power": 4, "ability": {"op": "hidden"}},
     {"id": "r-zero-day", "name": "ZERO DAY", "cost": 5, "loud": 0, "net": "inject", "power": 2, "ability": {"op": "perCard", "amount": 2}},
     {"id": "r-fingerprint", "name": "FINGERPRINT", "cost": 1, "loud": 0, "net": "scan", "power": 0, "ability": {"op": "fingerprint"}},
-    {"id": "r-sniffer", "name": "SNIFFER", "cost": 1, "loud": 0, "net": "sniff", "power": 1, "ability": {"op": "sniff"}},
+    {"id": "r-sniffer", "name": "PROBE", "cost": 1, "loud": 0, "net": "sniff", "power": 1, "ability": {"op": "sniff"}},
     {
       "id": "nmap",
       "name": "NMAP",
@@ -651,7 +651,8 @@
       },
       {
         "slot": "DISK",
-        "name": "40 MB"
+        "name": "40 MB",
+        "sets": "deck"
       }
     ],
     "relicSlots": 2
@@ -783,23 +784,23 @@
       },
       {
         "id": "disk-cache",
-        "name": "DISK CACHE",
+        "name": "ECHO",
         "op": "double"
       },
       {
         "id": "var-log",
-        "name": "/VAR/LOG",
+        "name": "AUDIT LOG",
         "op": "loud",
         "amount": 200
       },
       {
         "id": "air-gap",
-        "name": "AIR GAP",
+        "name": "WATCHED LINE",
         "op": "quiet"
       },
       {
         "id": "bastion",
-        "name": "BASTION HOST",
+        "name": "HARDENED",
         "op": "iceBonus",
         "amount": 2
       }
@@ -821,7 +822,7 @@
       },
       {
         "id": "black-ice",
-        "name": "BLACK ICE",
+        "name": "LOCKDOWN",
         "cost": 3,
         "op": "ice",
         "amount": 6
@@ -856,7 +857,31 @@
     "sysopRigs": [
       {
         "role": "kiosk",
-        "cpu": "PENTAGON 60",
+        "parts": [
+          {
+            "slot": "CPU",
+            "name": "PENTAGON 60",
+            "sets": "energy"
+          },
+          {
+            "slot": "RAM",
+            "name": "4 MB"
+          },
+          {
+            "slot": "CACHE",
+            "name": "8K",
+            "sets": "handSize"
+          },
+          {
+            "slot": "MODEM",
+            "name": "2400 BAUD"
+          },
+          {
+            "slot": "DISK",
+            "name": "20 MB",
+            "sets": "deck"
+          }
+        ],
         "startEnergy": 1,
         "maxEnergy": 2,
         "openingHand": 3,
@@ -882,7 +907,31 @@
       },
       {
         "role": "corporate",
-        "cpu": "PENTAGON 90",
+        "parts": [
+          {
+            "slot": "CPU",
+            "name": "PENTAGON 90",
+            "sets": "energy"
+          },
+          {
+            "slot": "RAM",
+            "name": "16 MB"
+          },
+          {
+            "slot": "CACHE",
+            "name": "256K",
+            "sets": "handSize"
+          },
+          {
+            "slot": "MODEM",
+            "name": "14.4K BAUD"
+          },
+          {
+            "slot": "DISK",
+            "name": "540 MB",
+            "sets": "deck"
+          }
+        ],
         "startEnergy": 1,
         "maxEnergy": 5,
         "openingHand": 3,
@@ -911,7 +960,31 @@
       },
       {
         "role": "root",
-        "cpu": "SPARQ 20",
+        "parts": [
+          {
+            "slot": "CPU",
+            "name": "SPARQ 20",
+            "sets": "energy"
+          },
+          {
+            "slot": "RAM",
+            "name": "64 MB"
+          },
+          {
+            "slot": "CACHE",
+            "name": "1 MB",
+            "sets": "handSize"
+          },
+          {
+            "slot": "MODEM",
+            "name": "28.8K BAUD"
+          },
+          {
+            "slot": "DISK",
+            "name": "2 GB",
+            "sets": "deck"
+          }
+        ],
         "startEnergy": 2,
         "maxEnergy": 6,
         "openingHand": 4,
@@ -943,7 +1016,7 @@
     "sysopTraits": [
       {
         "id": "ids",
-        "name": "IDS",
+        "name": "TRIPWIRE",
         "op": "ids",
         "amount": 1
       },

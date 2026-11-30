@@ -37,9 +37,13 @@ extension BreachEngine {
         guard !new.isEmpty else { return }
         board.knownSpecs += new
         state.board = board
-        let labels = new.map(\.label)
-        let lines = sysopSpecs(state).filter { labels.contains($0.label) }
-        events.append(.rigLearned(lines.map { "\($0.label) \($0.value ?? "") \($0.effect)" }))
+        let slots = new.compactMap { sysopSlot(for: $0, in: state) }
+        let lines = sysopSpecs(state).filter { slots.contains($0.label) }
+        events.append(
+            .rigLearned(
+                lines.map { line in
+                    ([line.label] + [line.value ?? "", line.effect].filter { !$0.isEmpty }).joined(separator: " ")
+                }))
     }
 
     /// Each region held for the first time gives its intel.
