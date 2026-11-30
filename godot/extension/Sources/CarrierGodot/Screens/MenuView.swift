@@ -43,7 +43,7 @@ enum MenuView {
         buttons.addChild(node: sized(Phosphor.button("QUIT", action: actions.quit)))
         column.addChild(node: buttons)
 
-        let version = Phosphor.label("V\(CarrierVersion.current)  ESC: BACK", color: Phosphor.dim, size: 12)
+        let version = Phosphor.label("V\(CarrierVersion.current)", color: Phosphor.dim, size: 12)
         version.horizontalAlignment = .right
         column.addChild(node: version)
 

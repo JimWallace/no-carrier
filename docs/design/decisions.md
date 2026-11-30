@@ -646,6 +646,8 @@ The maintainer asked for a menu screen and a playable Godot build.
 - **Each objective's briefing is derived** from its definition
   (`ObjectiveDefinition.briefing` in CarrierCore: the win, the fog, the
   starting alert, GHOST), so it follows a content change.
+- **HOW TO PLAY is hand-written** and names no number, so a tuning change
+  cannot make it wrong; a rule change may, so read it when one lands.
 - **ESC pauses** a contract: RESUME, HOW TO PLAY, or HANG UP back to the
   menu, which abandons the contract. It is not a rule action, so the engine
   never sees it.

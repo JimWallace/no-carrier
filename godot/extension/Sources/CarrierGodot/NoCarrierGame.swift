@@ -349,7 +349,7 @@ struct LaunchOptions {
         var rest = arguments[...]
         while let flag = rest.popFirst() {
             switch flag {
-            case "--seed": seed = rest.popFirst().flatMap { UInt64($0) }
+            case "--seed": seed = rest.popFirst().flatMap(Seed.parse)
             case "--objective": objective = rest.popFirst()?.lowercased()
             case "--screenshot": screenshot = rest.popFirst()
             case "--quit": quit = true
