@@ -282,15 +282,11 @@ extension BreachView {
             row.addChild(node: Phosphor.label(spec.effect, color: Phosphor.amber, size: 13))
             rig.addChild(node: row)
         }
-        if state.board?.knownSpecs.contains(.hand) == true {
-            let backs = Phosphor.hbox(separation: 4)
-            for _ in 0..<(state.board?.sysopHand.count ?? 0) {
-                let back = ColorRect()
-                back.color = Phosphor.amber
-                back.customMinimumSize = Vector2(x: 22, y: 30)
-                backs.addChild(node: back)
+        if let hand = play.engine.sysopHand(state) {
+            rig.addChild(node: Phosphor.label("IN HAND", color: Phosphor.amber, size: 15))
+            for card in hand {
+                rig.addChild(node: Phosphor.label("  " + card, color: Phosphor.amber, size: 13))
             }
-            rig.addChild(node: backs)
         }
         let traits = play.engine.sysopTraitLines(state)
         if !traits.isEmpty {

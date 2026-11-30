@@ -191,6 +191,7 @@ extension ContentPack {
         for role in breach.roles where contest.sysopRig(role.id) == nil {
             errors.append(.invalidValue(field: field, reason: "no sysop rig for role \"\(role.id)\""))
         }
+        errors += validateAbilities(breach, contest: contest)
         let engine = BreachEngine(content: breach)
         for card in breach.cards where card.power != nil {
             if engine.regionRules(card).split(separator: " ").count > 12 {
@@ -231,6 +232,55 @@ extension ContentPack {
             if contest.sysopCard(trait.id) != nil || breach.card(trait.id) != nil {
                 errors.append(.invalidValue(field: field, reason: "trait \(trait.id) shares an id with a card"))
             }
+        }
+        return errors
+    }
+
+    /// Each region-breach ability has the numbers its rule reads: an amount
+    /// above 0 where it counts, and a home card's region on the board.
+    func validateAbilities(_ breach: BreachContent, contest: BreachContest) -> [ContentError] {
+        var errors: [ContentError] = []
+        let counted: [BreachAbility.Operation] = [.steal, .boost, .grow, .perCard, .draw, .energy, .home, .scrub]
+        // A `power` amount may be below 0 (a cut): it is checked apart.
+        for card in breach.cards {
+            guard let ability = card.ability else { continue }
+            let field = "breach.cards.\(card.id)"
+            if counted.contains(ability.op) && (ability.amount ?? 0) < 1 {
+                errors.append(.invalidValue(field: field, reason: "its ability needs an amount above 0"))
+            }
+            if ability.op == .home && !contest.regions.contains(ability.region ?? "") {
+                errors.append(.invalidValue(field: field, reason: "it names a region that is not in the breach"))
+            }
+            if ability.op == .power {
+                errors += validatePower(ability, field: field)
+            } else if ability.trigger != nil || ability.target != nil || ability.scale != nil {
+                errors.append(
+                    .invalidValue(field: field, reason: "only a power ability has a trigger, target or scale"))
+            }
+            if ability.op != .home && ability.region != nil {
+                errors.append(.invalidValue(field: field, reason: "only a home card names a region"))
+            }
+        }
+        return errors
+    }
+
+    /// A `power` ability names when, whom and an amount, and counts what
+    /// it can: the regions held and the sysop's cards only once, not while
+    /// it stands.
+    func validatePower(_ ability: BreachAbility, field: String) -> [ContentError] {
+        var errors: [ContentError] = []
+        guard let trigger = ability.trigger, ability.target != nil, (ability.amount ?? 0) != 0 else {
+            return [.invalidValue(field: field, reason: "a power ability needs a trigger, a target and an amount")]
+        }
+        if !trigger.isOneShot && (ability.scale == .regionHeld || ability.target == .sysop) {
+            errors.append(
+                .invalidValue(field: field, reason: "an ongoing power ability cannot count regions or cut the sysop"))
+        }
+        if !trigger.isOneShot && (ability.amount ?? 0) < 0 {
+            errors.append(.invalidValue(field: field, reason: "an ongoing power ability only adds"))
+        }
+        if ability.target == .sysop && (ability.amount ?? 0) > 0 {
+            errors.append(.invalidValue(field: field, reason: "a power ability only cuts the sysop's cards"))
         }
         return errors
     }

@@ -78,21 +78,27 @@ enum BreachCardView {
         let name = Phosphor.label(card.name, color: usable ? Phosphor.bright : Phosphor.green, size: 18)
         name.autowrapMode = .wordSmart
         face.addChild(node: name)
-        face.addChild(
-            node: CardArtView.make(
-                cardID: card.id, deck: .breach, size: artSize(compact: model.compact), arriving: arriving,
-                dimmed: !usable, seed: seed))
+        let art = CardArtView.make(
+            cardID: card.id, deck: .breach, size: artSize(compact: model.compact), arriving: arriving,
+            dimmed: !usable, seed: seed)
+        if let refusal = model.refusal, model.compact {
+            // A compact card has no room under its rules: the refusal goes
+            // over its picture, which is dimmed.
+            face.addChild(node: overlaid(art, with: refusal))
+        } else {
+            face.addChild(node: art)
+        }
         let rules = Phosphor.label(model.rules, size: 13)
         rules.autowrapMode = .wordSmart
         face.addChild(node: rules)
         let spacer = Phosphor.spacer()
         spacer.mouseFilter = .pass
         face.addChild(node: spacer)
-        if let refusal = model.refusal {
+        if let refusal = model.refusal, !model.compact {
             let line = Phosphor.label(refusal, color: Phosphor.red, size: 12)
             line.autowrapMode = .wordSmart
             face.addChild(node: line)
-        } else if !model.gamble.isEmpty {
+        } else if !model.gamble.isEmpty && model.refusal == nil {
             let line = Phosphor.label(
                 "GAMBLE: ? " + model.gamble.joined(separator: ", "), color: Phosphor.amber, size: 12)
             line.autowrapMode = .wordSmart
@@ -101,6 +107,21 @@ enum BreachCardView {
         margin.addChild(node: face)
         button.addChild(node: margin)
         return button
+    }
+
+    /// A picture with a line of red text across its middle.
+    private static func overlaid(_ art: Control, with text: String) -> Control {
+        let stack = MarginContainer()
+        stack.mouseFilter = .pass
+        stack.addChild(node: art)
+        let line = Phosphor.label(text, color: Phosphor.red, size: 13)
+        line.horizontalAlignment = .center
+        line.verticalAlignment = .center
+        line.autowrapMode = .wordSmart
+        line.addThemeConstantOverride(name: "outline_size", constant: 6)
+        line.addThemeColorOverride(name: "font_outline_color", color: Phosphor.background)
+        stack.addChild(node: line)
+        return stack
     }
 
     private static func badge(_ text: String, fill: Color) -> Label {

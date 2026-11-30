@@ -71,6 +71,10 @@ extension BreachEngine {
         for other in region.programs where other.uid != unit.uid {
             if let ability = ability(of: other), ability.op == .boost { power += ability.amount ?? 0 }
         }
+        if let ability = ability(of: unit), ability.op == .home, ability.region == region.name {
+            power += ability.amount ?? 0
+        }
+        power += powerAura(for: unit, in: index, state: state)
         if let ability = ability(of: unit), ability.op == .perCard {
             let others = region.programs.count - 1 + region.ice.count
             power += (ability.amount ?? 0) * others
@@ -141,8 +145,51 @@ extension BreachEngine {
             default: break
             }
         }
+        notes += abilityNotes(card, into: region, in: state) + traitNotes(card, into: region, in: state)
+        // An ON PLAY power counts with the card already placed, as in play.
+        if let ability = card.ability, let note = powerNote(ability, uid: unit.uid, region: region, in: trial) {
+            notes.append(note)
+        }
         let text = "\(unitPower(unit, in: region, state: trial))"
         return notes.isEmpty ? text : text + " (" + notes.joined(separator: ", ") + ")"
+    }
+
+    /// What an ON PLAY ability would hit here: `DELETES FIREWALL 3`.
+    private func abilityNotes(_ card: BreachCard, into region: Int, in state: BreachState) -> [String] {
+        guard let ability = card.ability, let board = state.board else { return [] }
+        let ice = board.regions[region].ice
+        switch ability.op {
+        case .kill:
+            guard let weakest = ice.min(by: { $0.power < $1.power }) else { return ["NOTHING TO DELETE"] }
+            return ["DELETES \(sysopName(weakest)) \(weakest.power)"]
+        case .steal:
+            let able = ice.filter { $0.power <= ability.amount ?? 0 }
+            guard let weakest = able.min(by: { $0.power < $1.power }) else { return ["NOTHING TO STEAL"] }
+            guard board.regions[region].programs.count + 1 < capacity(of: region, in: state) else {
+                return ["NO ROOM TO STEAL"]
+            }
+            return ["STEALS \(sysopName(weakest)) \(weakest.power)"]
+        default:
+            return []
+        }
+    }
+
+    /// What the sysop's known traits would do to this play.
+    private func traitNotes(_ card: BreachCard, into region: Int, in state: BreachState) -> [String] {
+        guard let board = state.board else { return [] }
+        var notes: [String] = []
+        if card.loud > 0, let ids = activeTrait(.ids, in: state), board.knownTraits.contains(ids.id),
+            board.regions[region].ice.count < content.regions?.slots ?? 0
+        {
+            notes.append("\(ids.name): SYSOP +\(ids.amount ?? 0) HERE")
+        }
+        if let patch = activeTrait(.autoPatch, in: state), board.knownTraits.contains(patch.id),
+            patch.region == board.regions[region].name, let every = patch.amount, every > 0,
+            state.turn.isMultiple(of: every)
+        {
+            notes.append("\(patch.name) THIS TURN")
+        }
+        return notes
     }
 
     /// Why a hand card cannot be played into any region now, or nil: the
@@ -150,6 +197,14 @@ extension BreachEngine {
     public func contestRefusal(_ card: BreachCard, in state: BreachState) -> BreachRejectReason? {
         guard card.power != nil else { return .wrongSystem }
         return state.energy >= card.cost ? nil : .noEnergy
+    }
+
+    /// How many of the player's cards fit in a region: its slots, or fewer
+    /// under 2400 BAUD.
+    func capacity(of region: Int, in state: BreachState) -> Int {
+        let slots = content.regions?.slots ?? 0
+        guard let rule = activeRule(of: region, in: state), rule.op == .cap else { return slots }
+        return min(slots, rule.amount ?? 0)
     }
 
     func ability(of unit: BreachUnit) -> BreachAbility? {
@@ -170,11 +225,8 @@ extension BreachEngine {
             }
             guard card.power != nil else { return .wrongSystem }
             guard let board = state.board, board.regions.indices.contains(region) else { return .needsRegion }
-            if board.regions[region].programs.count >= content.regions?.slots ?? 0 { return .regionFull }
-            if let rule = activeRule(of: region, in: state) {
-                if rule.op == .quiet && card.loud > 0 { return .tooLoud }
-                if rule.op == .cap && board.regions[region].programs.count >= (rule.amount ?? 0) { return .regionFull }
-            }
+            if board.regions[region].programs.count >= capacity(of: region, in: state) { return .regionFull }
+            if let rule = activeRule(of: region, in: state), rule.op == .quiet && card.loud > 0 { return .tooLoud }
             return state.energy >= card.cost ? nil : .noEnergy
         }
     }
@@ -189,7 +241,7 @@ extension BreachEngine {
         case .endTurn:
             endContestTurn(&next, &events)
         case .jackOut:
-            let held = heldRegions(next).count
+            let held = next.board?.heldAtStart ?? 0
             next.outcome = .jackedOut(depth: held)
             events.append(.ended(.jackedOut(depth: held), prize: prize(of: next)?.name))
             finish(&next, &events)
@@ -224,15 +276,17 @@ extension BreachEngine {
         events.append(
             .programRun(uid: unit.uid, card: card.name, region: name, power: unitPower(unit, in: region, state: state)))
         let times = rule?.op == .double ? 2 : 1
-        for _ in 0..<times { onPlay(card, region: region, &state, &events) }
+        for _ in 0..<times { onPlay(card, uid: unit.uid, region: region, &state, &events) }
+        firePowers(.onYourPlay, in: region, except: unit.uid, &state, &events)
         if card.loud > 0, let ids = activeTrait(.ids, in: state) {
             addTraitICE(ids, region: region, &state, &events)
         }
-        scout(&state, &events)
         checkAlarm(&state, &events)
     }
 
-    private func onPlay(_ card: BreachCard, region: Int, _ state: inout BreachState, _ events: inout [BreachEvent]) {
+    private func onPlay(
+        _ card: BreachCard, uid: Int, region: Int, _ state: inout BreachState, _ events: inout [BreachEvent]
+    ) {
         guard let ability = card.ability, var board = state.board else { return }
         let name = board.regions[region].name
         let ice = board.regions[region].ice
@@ -245,16 +299,39 @@ extension BreachEngine {
             let limit = ability.amount ?? 0
             let able = ice.indices.filter { ice[$0].power <= limit }
             guard let weakest = able.min(by: { ice[$0].power < ice[$1].power }) else { return }
-            guard board.regions[region].programs.count < content.regions?.slots ?? 0 else { return }
+            guard board.regions[region].programs.count < capacity(of: region, in: state) else { return }
             let taken = board.regions[region].ice.remove(at: weakest)
             board.regions[region].programs.append(
                 BreachUnit(uid: taken.uid, cardID: taken.cardID, power: taken.power, hidden: false, stolen: true))
             events.append(.iceStolen(uid: taken.uid, name: sysopName(taken), region: name))
         case .fingerprint:
-            reveal(traits: 1, how: "FINGERPRINT", &state, &events)
+            let hidden = board.traits.contains { !board.knownTraits.contains($0) }
+            if hidden {
+                reveal(traits: 1, how: "FINGERPRINT", &state, &events)
+            } else {
+                draw(1, &state, &events)
+            }
             return
         case .sniff:
             learn(BreachIntel.Spec.allCases, &state, &events)
+            return
+        case .draw:
+            draw(ability.amount ?? 0, &state, &events)
+            return
+        case .power:
+            if ability.trigger == .onPlay { firePower(ability, source: uid, region: region, &state, &events) }
+            return
+        // These change the state outside the board: the local copy is not
+        // written back.
+        case .energy:
+            state.board?.energyNext += ability.amount ?? 0
+            events.append(.energyBanked(amount: ability.amount ?? 0))
+            return
+        case .scrub:
+            guard alarmCounts(state) else { return }
+            let before = state.alarm
+            state.alarm = max(0, state.alarm - (ability.amount ?? 0))
+            events.append(.alarmScrubbed(amount: before - state.alarm))
             return
         default:
             return
@@ -285,6 +362,7 @@ extension BreachEngine {
             }
         }
         state.board = board
+        for region in board.regions.indices { firePowers(.eachTurn, in: region, &state, &events) }
         backupTapes(&state, &events)
         for play in board.sysopNext {
             sysopPlay(play, &state, &events)
@@ -319,6 +397,7 @@ extension BreachEngine {
                     .iceUp(
                         uid: play.card.uid, card: card.name, region: name,
                         power: amount))
+                firePowers(.onSysopPlay, in: region, &state, &events)
                 return
             case .kill:
                 let programs = board.regions[region].programs
@@ -352,7 +431,8 @@ extension BreachEngine {
     private func startContestTurn(_ state: inout BreachState, _ events: inout [BreachEvent]) {
         guard let contest = content.regions else { return }
         state.turn += 1
-        state.energy = min(contest.startEnergy + state.turn - 1, contest.maxEnergy)
+        state.energy = min(contest.startEnergy + state.turn - 1, contest.maxEnergy) + (state.board?.energyNext ?? 0)
+        state.board?.energyNext = 0
         events.append(.turnStarted(turn: state.turn, energy: state.energy))
         let reveal = state.turn - 1
         if var board = state.board, board.regions.indices.contains(reveal), !board.regions[reveal].revealed {
@@ -362,14 +442,7 @@ extension BreachEngine {
                 events.append(.ruleRevealed(region: board.regions[reveal].name, rule: rule.name, text: rule.text))
             }
         }
-        let count = (state.turn == 1 ? contest.openingHand : 0) + contest.drawPerTurn
-        var drawn: [String] = []
-        for _ in 0..<count where state.hand.count < contest.maxHand && !state.drawPile.isEmpty {
-            let card = state.drawPile.removeFirst()
-            state.hand.append(card)
-            drawn.append(name(card))
-        }
-        if !drawn.isEmpty { events.append(.drew(cards: drawn)) }
+        draw((state.turn == 1 ? contest.openingHand : 0) + contest.drawPerTurn, &state, &events)
         let rig = contest.sysopRig(state.server.roleID)
         if state.turn > 1 { sysopDraw(rig?.drawPerTurn ?? 0, &state) }
         state.board?.sysopEnergy = min((rig?.startEnergy ?? 0) + state.turn - 1, rig?.maxEnergy ?? 0)
@@ -377,6 +450,11 @@ extension BreachEngine {
             state.board?.sysopEnergy += admin.amount ?? 0
             fire(admin, &state, &events)
         }
+        let held = heldRegions(state).count
+        state.board?.heldAtStart = held
+        var order = Array(content.regions?.regions.indices ?? 0..<0)
+        state.rng.shuffle(&order)
+        state.board?.regionOrder = order
         var plan = sysopPlan(state)
         if state.turn == 1, let lazy = activeTrait(.lazyAdmin, in: state) {
             plan = []
@@ -384,6 +462,18 @@ extension BreachEngine {
         }
         state.board?.sysopNext = plan
         events.append(.sysopWillPlay(plan.map { describe($0, in: state) }))
+    }
+
+    /// The player draws up to `count` cards, to the hand limit.
+    private func draw(_ count: Int, _ state: inout BreachState, _ events: inout [BreachEvent]) {
+        let limit = content.regions?.maxHand ?? 0
+        var drawn: [String] = []
+        for _ in 0..<count where state.hand.count < limit && !state.drawPile.isEmpty {
+            let card = state.drawPile.removeFirst()
+            state.hand.append(card)
+            drawn.append(name(card))
+        }
+        if !drawn.isEmpty { events.append(.drew(cards: drawn)) }
     }
 
     private func sysopDraw(_ count: Int, _ state: inout BreachState) {

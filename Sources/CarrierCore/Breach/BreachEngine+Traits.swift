@@ -70,6 +70,7 @@ extension BreachEngine {
         state.board = board
         fire(trait, &state, &events)
         events.append(.iceUp(uid: uid, card: trait.name, region: board.regions[region].name, power: power))
+        firePowers(.onSysopPlay, in: region, &state, &events)
     }
 
     /// BACKUP TAPES: once, the first region you hold gets ICE.

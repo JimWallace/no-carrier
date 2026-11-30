@@ -19,6 +19,14 @@ public struct BreachBoard: Codable, Sendable, Equatable {
     public internal(set) var backupUsed = false
     /// Uids for cards a trait makes, apart from both decks.
     public internal(set) var nextUID = 2000
+    /// The regions the player held when this turn began: what JACK OUT
+    /// keeps, so a card played and then abandoned counts for nothing.
+    public internal(set) var heldAtStart = 0
+    /// The order in which the sysop weighs regions this turn, drawn from the
+    /// state's PRNG: the first of equally good regions wins.
+    public internal(set) var regionOrder: [Int] = []
+    /// Energy the player gets on top of the next turn's.
+    public internal(set) var energyNext = 0
 }
 
 public struct BreachRegionState: Codable, Sendable, Equatable {

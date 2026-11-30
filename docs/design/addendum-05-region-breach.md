@@ -94,10 +94,10 @@ later turns. Its next moves stay fully visible; the mystery is its rig.
 **Three ways to find them out:**
 
 - **A trait shows when it first fires,** with a banner: the surprise.
-- **Holding a region is intel** (`intel`), once per region: NETWORK shows
-  its deck; ACCOUNTS its hand and one trait; SYSTEM its energy and one
-  trait.
-- **Recon cards:** FINGERPRINT (ON PLAY: reveal one trait) and PROBE
+- **Holding a region is intel** (`intel`), once per region, read when
+  the turn ends, after the sysop's moves: NETWORK shows its deck; ACCOUNTS
+  its hand, card by card, and one trait; SYSTEM its energy and one trait.
+- **Recon cards:** FINGERPRINT (ON PLAY: reveal one trait; none left: draw 1) and PROBE
   (ON PLAY: reveal its rig). FINGERPRINT is in the starter deck; both are
   picks.
 
@@ -157,7 +157,8 @@ A review of every word in this mode (2026-11-29) set these rules:
   ECHO, IDS is TRIPWIRE, and the role SYSOP ROOT is ROOT SERVER. FINISHER
   folds into ONGOING. PHISH stays.
 - **Losing on time says so:** the outcome is TIME UP (not a trace), and
-  JACK OUT reads `JACK OUT NOW: KEEP CREDENTIALS (2 HELD)`.
+  JACK OUT reads `JACK OUT NOW: KEEP CREDENTIALS (2 HELD AT TURN START)`:
+  it keeps what was held when the turn began.
 - **Two rigs, mirrored, as hardware:** each rig lists its machine part by
   part, with what each part does here: the CPU is energy, the cache is
   the hand and draw, the disk is the deck; RAM and the modem only explain
@@ -214,8 +215,6 @@ a corporate host rooted 111 of 200 seeds. With the hidden traits: 82 of
 
 ## 9. Open
 
-- Intel is cheap on turn 1: an empty region falls to one card and gives
-  its intel at once. Intel could wait for the end of the turn.
 - The sysop's plan is fixed when it is shown. If you change the board, a
   shown move can land on less than it aimed at (a KILL SESSION on an empty
   region does nothing). That is the telegraph's promise; say whether it
