@@ -635,3 +635,25 @@ modes, a map and a battle.
   shutdown). The import itself completes, and every later run is clean. The
   Mac download ships an imported project so a playtester does not hit it.
 
+## A title menu in Godot (2026-11-30, the maintainer's request)
+
+The maintainer asked for a menu screen and a playable Godot build.
+
+- **The game opens on a menu**, not in a contract: the contracts from
+  `objectives.json` as buttons (this closes "choosing the objective" from
+  the Godot section's "Not yet"), a seed field (blank for a random network; it takes what
+  `Seed.parse` takes), DIAL IN, HOW TO PLAY and QUIT.
+- **Each objective's briefing is derived** from its definition
+  (`ObjectiveDefinition.briefing` in CarrierCore: the win, the fog, the
+  starting alert, GHOST), so it follows a content change.
+- **ESC pauses** a contract: RESUME, HOW TO PLAY, or HANG UP back to the
+  menu, which abandons the contract. It is not a rule action, so the engine
+  never sees it.
+- **The end of a contract** offers NEW CONTRACT (the same objective, a new
+  seed), SAME SEED AGAIN and MAIN MENU.
+- **Storage full**: taking loot asks which deck card to delete (this closes
+  the second "Not yet" item).
+- `--seed`, `--objective` or `--actions` on the command line skip the menu,
+  so the smoke test and the screenshots still start in a contract; the smoke
+  test also checks that a plain start reaches the menu.
+

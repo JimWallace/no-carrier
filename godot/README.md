@@ -34,6 +34,10 @@ generic types, which need the Swift runtime that ships with macOS 14.
 4. In Godot, choose **Import**, pick `project.godot` in that folder, and
    press **Run** (F5).
 
+The game opens on the title menu: pick a contract, leave the seed blank for
+a random network, and press **DIAL IN**. **HOW TO PLAY** has the rules in
+brief. In a contract, **ESC** pauses (resume, help, or hang up to the menu).
+
 ## Build it yourself
 
 You need Swift 6.4 and Godot 4.7.1. From the repository root:
@@ -53,12 +57,14 @@ run repeatable:
 
 | Option | Does |
 |---|---|
-| `--seed N` | Starts the contract at seed `N`. |
+| `--seed N` | Starts the contract at seed `N`, skipping the menu. |
+| `--objective ID` | Starts a contract with this objective (`takeover`, `exfiltration`, `infiltrate`), skipping the menu. |
 | `--actions attack:1,play:0,end` | Sends these actions first. Also `scan:N`, `claim`, `ghost`, `wait`, `take:N`, `skip`, `upgrade:N`, `logout`. |
 | `--click X,Y` | Clicks at that point in the window, through Godot's input. Repeatable. |
+| `--escape` | Presses ESC, in order with the clicks. Repeatable. |
 | `--screenshot out.png` | Saves the window after the clicks, then quits. |
 | `--quit` | Quits after the first frame. |
-| `--gallery NAME` | Shows one component sheet instead of the game: `cards`, `card-states`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. |
+| `--gallery NAME` | Shows one component sheet instead of the game: `menu`, `cards`, `card-states`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. |
 
 For example, a screenshot of the fight on node 1 at seed 1994:
 

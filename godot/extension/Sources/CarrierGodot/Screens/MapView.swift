@@ -28,7 +28,8 @@ enum MapView {
         canvas.sizeFlagsHorizontal = .expandFill
         canvas.sizeFlagsVertical = .expandFill
         canvas.customMinimumSize = Vector2(x: 5 * cell.x, y: 4 * cell.y)
-        let hint = Phosphor.label("CLICK A BRIGHT NODE TO ATTACK IT. HOVER FOR DETAILS.", color: Phosphor.dim, size: 14)
+        let hint = Phosphor.label(
+            "CLICK A BRIGHT NODE TO ATTACK IT. HOVER FOR DETAILS. ESC: MENU.", color: Phosphor.dim, size: 14)
         hint.setPosition(Vector2(x: 32, y: 12))
         canvas.addChild(node: hint)
         let nodes = state.network.nodes

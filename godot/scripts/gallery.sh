@@ -13,7 +13,7 @@ shift 2
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 sheets=("$@")
 if [ "${#sheets[@]}" -eq 0 ]; then
-    sheets=(cards card-states nodes ice fight-panels bars dialogs)
+    sheets=(menu cards card-states nodes ice fight-panels bars dialogs)
 fi
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
