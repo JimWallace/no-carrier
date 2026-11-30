@@ -95,19 +95,29 @@ public struct BreachAbility: Codable, Sendable, Equatable {
         case fingerprint
         /// ON PLAY: the sysop's rig numbers are revealed.
         case sniff
+        /// ON PLAY: draw `amount` cards.
+        case draw
+        /// ON PLAY: +`amount` energy next turn.
+        case energy
+        /// ONGOING: +`amount` power while in `region`.
+        case home
+        /// ON PLAY: the alarm goes down by `amount`.
+        case scrub
     }
 
     public var op: Operation
     public var amount: Int?
+    /// The region a `home` card belongs to.
+    public var region: String?
 
     /// The keyword the card shows.
     public var keyword: String {
         switch op {
         case .kill, .steal: "ON PLAY"
-        case .boost, .protect, .perCard: "ONGOING"
+        case .boost, .protect, .perCard, .home: "ONGOING"
         case .grow: "EACH TURN"
         case .hidden: "HIDDEN"
-        case .fingerprint, .sniff: "ON PLAY"
+        case .fingerprint, .sniff, .draw, .energy, .scrub: "ON PLAY"
         }
     }
 
@@ -124,6 +134,10 @@ public struct BreachAbility: Codable, Sendable, Equatable {
         case .perCard: return "+\(value) POWER PER OTHER CARD HERE."
         case .fingerprint: return "REVEAL ONE SYSOP TRAIT. NONE LEFT: DRAW 1."
         case .sniff: return "REVEAL THE SYSOP'S RIG."
+        case .draw: return value == 1 ? "DRAW 1 CARD." : "DRAW \(value) CARDS."
+        case .energy: return "+\(value) ENERGY NEXT TURN."
+        case .home: return "+\(value) POWER IN \(region ?? "ITS REGION")."
+        case .scrub: return "ALARM -\(value)."
         }
     }
 }

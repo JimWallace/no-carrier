@@ -9,7 +9,12 @@ extension BreachEngine {
         return content.rig.parts.map { part in
             let effect: String
             switch part.sets {
-            case .energy: effect = "ENERGY \(state.energy) OF \(contest.maxEnergy)"
+            case .energy:
+                let extra = state.energy - contest.maxEnergy
+                effect =
+                    extra > 0
+                    ? "ENERGY \(state.energy) (\(contest.maxEnergy) +\(extra))"
+                    : "ENERGY \(state.energy) OF \(contest.maxEnergy)"
             case .handSize: effect = "DRAWS \(contest.drawPerTurn) A TURN"
             case .deck: effect = "DECK \(state.drawPile.count) LEFT"
             case .ram, nil: effect = ""

@@ -25,6 +25,8 @@ public struct BreachBoard: Codable, Sendable, Equatable {
     /// The order in which the sysop weighs regions this turn, drawn from the
     /// state's PRNG: the first of equally good regions wins.
     public internal(set) var regionOrder: [Int] = []
+    /// Energy the player gets on top of the next turn's.
+    public internal(set) var energyNext = 0
 }
 
 public struct BreachRegionState: Codable, Sendable, Equatable {

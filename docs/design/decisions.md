@@ -1723,3 +1723,21 @@ breach has a board.
   a trait firing is a strike; ICE deleted or taken is a crack; a rule, a
   trait or the sysop's rig coming to light is a tick; the endings as the
   breach's.
+
+- **The region breach's card pool, rebalanced** (the maintainer, 2026-11-30:
+  take the card pool review as proposed). The cheap cards are worth
+  playing: WORM 2 cost and 0 power, BRUTE FORCE 3 power, DIAL-IN 2,
+  FINGERPRINT 0 cost and 1 power (free bait for HONEYPOT), BACKDOOR 2,
+  ROOTKIT 2 cost, PROBE 2, ZERO DAY 0 base power. The starter deck is 12
+  cards. The reward pool holds no starter card: BOTNET, CASCADE, PRETEXT,
+  SPOOF, MUTATOR, CRACKER, SUPERUSER, ZERO DAY, ROOTKIT, DOWNLOAD,
+  OVERCLOCK, SOCIAL ENG, SMURF, SETUID and LOG WIPE. Four new abilities:
+  `draw`, `energy` (next turn, `BreachBoard.energyNext`), `home` (more
+  power in the region the card names) and `scrub` (alarm down). They sit
+  in the region breach spike, which `--mode regions` gates, so they take
+  no flag of their own: a flag comes if the region breach leaves the
+  spike. With the new starter, a careful bot wins about 83% of kiosks,
+  53% of corporate hosts and 35% of root servers; a careless one 52%, 19%
+  and 7% (200 seeds each, a throwaway harness: the careful bot tries every
+  set of up to three plays and scores the board after the sysop's shown
+  moves; the careless one plays random legal cards).

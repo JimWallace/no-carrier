@@ -92,8 +92,8 @@ sets shows on the region as rules do now.
 
 ## 7. The player's side: the card pool review
 
-The review is in the playtest note. These changes fit this addendum and
-go in with it, as JSON wherever the abilities already exist:
+The review is in the playtest note. The maintainer took it as proposed,
+and it is built (see `decisions.md`):
 
 - **Numbers:** WORM 2 cost, 0 power; BRUTE FORCE 3 power; DIAL-IN 2
   power; FINGERPRINT 0 cost, 1 power; BACKDOOR 2 power; ROOTKIT 2 cost;
@@ -103,8 +103,8 @@ go in with it, as JSON wherever the abilities already exist:
 - **A reward pool without starter cards**, one payoff for each style:
   BOTNET, CASCADE, PRETEXT, SPOOF, MUTATOR, CRACKER, SUPERUSER, ZERO DAY,
   ROOTKIT.
-- **New abilities, in order:** draw, energy next turn, a bonus in a named
-  region, alarm down. Each is a new `Operation` case, its rule and a test.
+- **New abilities:** draw, energy next turn, a bonus in a named region,
+  alarm down.
 
 The ready cards change what the player needs: a card that sees or
 cancels a ready card (`PROBE` could show one) becomes the recon that the

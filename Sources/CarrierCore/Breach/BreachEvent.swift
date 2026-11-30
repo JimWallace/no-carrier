@@ -57,6 +57,10 @@ public enum BreachEvent: Codable, Sendable, Equatable {
     case traitFired(name: String)
     /// The sysop's rig numbers just learned, as its panel shows them.
     case rigLearned([String])
+    /// A card promised energy for the next turn.
+    case energyBanked(amount: Int)
+    /// A card lowered the alarm.
+    case alarmScrubbed(amount: Int)
     /// The connection window closed with these regions held.
     case windowClosed(held: [String], needed: Int)
     /// What how you got in left behind.
@@ -109,6 +113,8 @@ public enum BreachEvent: Codable, Sendable, Equatable {
         case .traitFound(let name, let text, let how): "SYSOP TRAIT FOUND (\(how)): \(name). \(text)"
         case .traitFired(let name): "SYSOP TRAIT: \(name)"
         case .rigLearned(let lines): "SYSOP RIG: " + lines.joined(separator: ", ")
+        case .energyBanked(let amount): "+\(amount) ENERGY NEXT TURN"
+        case .alarmScrubbed(let amount): "ALARM -\(amount)"
         case .windowClosed(let held, let needed):
             "LAST TURN OVER. HELD \(held.count), NEEDED \(needed): "
                 + (held.isEmpty ? "NONE" : held.joined(separator: ", "))

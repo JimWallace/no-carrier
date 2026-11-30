@@ -71,6 +71,9 @@ extension BreachEngine {
         for other in region.programs where other.uid != unit.uid {
             if let ability = ability(of: other), ability.op == .boost { power += ability.amount ?? 0 }
         }
+        if let ability = ability(of: unit), ability.op == .home, ability.region == region.name {
+            power += ability.amount ?? 0
+        }
         if let ability = ability(of: unit), ability.op == .perCard {
             let others = region.programs.count - 1 + region.ice.count
             power += (ability.amount ?? 0) * others
@@ -304,6 +307,21 @@ extension BreachEngine {
         case .sniff:
             learn(BreachIntel.Spec.allCases, &state, &events)
             return
+        case .draw:
+            draw(ability.amount ?? 0, &state, &events)
+            return
+        // These change the state outside the board: the local copy is not
+        // written back.
+        case .energy:
+            state.board?.energyNext += ability.amount ?? 0
+            events.append(.energyBanked(amount: ability.amount ?? 0))
+            return
+        case .scrub:
+            guard alarmCounts(state) else { return }
+            let before = state.alarm
+            state.alarm = max(0, state.alarm - (ability.amount ?? 0))
+            events.append(.alarmScrubbed(amount: before - state.alarm))
+            return
         default:
             return
         }
@@ -400,7 +418,8 @@ extension BreachEngine {
     private func startContestTurn(_ state: inout BreachState, _ events: inout [BreachEvent]) {
         guard let contest = content.regions else { return }
         state.turn += 1
-        state.energy = min(contest.startEnergy + state.turn - 1, contest.maxEnergy)
+        state.energy = min(contest.startEnergy + state.turn - 1, contest.maxEnergy) + (state.board?.energyNext ?? 0)
+        state.board?.energyNext = 0
         events.append(.turnStarted(turn: state.turn, energy: state.energy))
         let reveal = state.turn - 1
         if var board = state.board, board.regions.indices.contains(reveal), !board.regions[reveal].revealed {
