@@ -72,6 +72,44 @@
     94,
     42
   ],
+  "leadNotes" : [
+    [
+      4,
+      null,
+      4,
+      5,
+      null,
+      4,
+      null,
+      2,
+      null,
+      null,
+      3,
+      null,
+      4,
+      null,
+      null,
+      null
+    ],
+    [
+      4,
+      null,
+      4,
+      5,
+      null,
+      4,
+      null,
+      2,
+      null,
+      null,
+      3,
+      null,
+      4,
+      null,
+      null,
+      null
+    ]
+  ],
   "metal" : [
     2,
     3,

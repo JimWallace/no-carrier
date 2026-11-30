@@ -21,9 +21,13 @@ final class MusicPlayer {
     private let synth: MusicSynth
     private let tracks: [MusicContext: (score: MusicScore, style: MusicStyle)]
     private var context: MusicContext
+    /// The style playing, which an audition can set apart from any place.
+    private var styleID: String
+    private let music: MusicContent
+    private let seed: UInt64
     private let audition: MusicAudition?
     /// The audition's mood last applied.
-    private var auditioned: MusicMood?
+    private var auditioned: MusicAudition.Step?
     private let dry: AudioStreamPlayer
     private let space: AudioStreamPlayer
     private let buses: MusicBuses
@@ -45,10 +49,29 @@ final class MusicPlayer {
                 "NO CARRIER: MUSIC \(place.rawValue.uppercased()) \(style.id.uppercased()) ROOT \(score.root) "
                     + "\(score.mode.uppercased()) \(score.bpm) BPM")
         }
-        let first = audition?.steps.first?.mood.context ?? start
-        guard let track = tracks[first] else { return nil }
+        let opening = audition?.steps.first
+        if let id = opening?.style, music.style(id) == nil {
+            GD.printErr("NO CARRIER: MUSIC AUDITION: NO STYLE \(id.uppercased())")
+            return nil
+        }
+        let first = opening?.mood.context ?? start
+        guard
+            let track = opening?.style.flatMap({ id in
+                music.style(id).flatMap { style in
+                    MusicComposer.score(seed: seed, style: style, roots: music.roots).map { (score: $0, style: style) }
+                }
+            }) ?? tracks[first]
+        else { return nil }
         self.tracks = tracks
+        self.music = music
+        self.seed = seed
+        styleID = track.style.id
         context = first
+        if opening?.style != nil {
+            GD.print(
+                "NO CARRIER: MUSIC AUDITION \(track.style.id.uppercased()) ROOT \(track.score.root) "
+                    + "\(track.score.mode.uppercased()) \(track.score.bpm) BPM")
+        }
         self.audition = audition
         moods = music.moods
         let rate = Float(AudioServer.getMixRate())
@@ -99,6 +122,11 @@ final class MusicPlayer {
 
     func follow(breach play: BreachPlay, events: [BreachEvent]) {
         guard audition == nil else { return }
+        if play.state.board != nil, let contest = play.content.regions {
+            follow(MusicMood.region(play.state, engine: play.engine, contest: contest, moods: moods))
+            MusicCue.region(events).forEach(synth.cue)
+            return
+        }
         follow(MusicMood.breach(play.state, engine: play.engine, moods: moods))
         MusicCue.breach(events, content: play.content).forEach(synth.cue)
     }
@@ -119,10 +147,11 @@ final class MusicPlayer {
     /// An ending (a win, a trace, a jack-out) plays out in the style it
     /// happened in.
     private func follow(_ mood: MusicMood) {
-        if mood.scene == .playing || mood.scene == .between, mood.context != context,
-            let track = tracks[mood.context]
+        if mood.scene == .playing || mood.scene == .between, let track = tracks[mood.context],
+            mood.context != context || track.style.id != styleID
         {
             context = mood.context
+            styleID = track.style.id
             synth.switchTo(score: track.score, style: track.style)
         }
         synth.follow(mood)
@@ -131,9 +160,26 @@ final class MusicPlayer {
     /// The audition's mood at the synth's clock, when it has changed.
     private func auditionStep() {
         guard let audition else { return }
-        let mood = audition.mood(at: synth.clock / max(1, Int(synth.rate)))
-        guard let mood, mood != auditioned else { return }
-        auditioned = mood
-        follow(mood)
+        let step = audition.step(at: synth.clock / max(1, Int(synth.rate)))
+        guard let step, step != auditioned else { return }
+        auditioned = step
+        guard let id = step.style else {
+            follow(step.mood)
+            return
+        }
+        guard let style = music.style(id), let score = MusicComposer.score(seed: seed, style: style, roots: music.roots)
+        else {
+            GD.printErr("NO CARRIER: MUSIC AUDITION: NO STYLE \(id.uppercased())")
+            follow(step.mood)
+            return
+        }
+        if id != styleID {
+            styleID = id
+            synth.switchTo(score: score, style: style)
+            GD.print(
+                "NO CARRIER: MUSIC AUDITION \(id.uppercased()) ROOT \(score.root) \(score.mode.uppercased()) \(score.bpm) BPM"
+            )
+        }
+        synth.follow(step.mood)
     }
 }
