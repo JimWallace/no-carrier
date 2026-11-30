@@ -54,6 +54,8 @@ extension BreachView {
 
     /// A card's size on the board: small, but a card.
     static var boardCard: Vector2 { Vector2(x: 54, y: 70) }
+    /// The picture on a board card, under its power.
+    static var boardArt: Vector2 { Vector2(x: 50, y: 32) }
 
     private static func regionPanel(
         _ play: BreachPlay, index: Int, refs: Refs, input: @escaping (Input) -> Void
@@ -101,7 +103,8 @@ extension BreachView {
                 unit.uid,
                 boardCardView(
                     name, power: engine.unitPower(unit, in: index, state: state), keyword: keyword,
-                    color: unit.hidden ? Phosphor.dim : Phosphor.green)
+                    color: unit.hidden ? Phosphor.dim : Phosphor.green,
+                    picture: unit.stolen ? nil : (cardID: unit.cardID, uid: unit.uid, dimmed: unit.hidden))
             )
         }
         box.addChild(node: slotRow(programs, slots: slots, refs: refs))
@@ -164,8 +167,12 @@ extension BreachView {
         return row
     }
 
-    /// A card on the board: its name, its power big, its keyword.
-    private static func boardCardView(_ name: String, power: Int, keyword: String?, color: Color) -> Control {
+    /// A card on the board: its name, its power big over its picture (your
+    /// programs have one; the sysop's ICE does not), its keyword.
+    private static func boardCardView(
+        _ name: String, power: Int, keyword: String?, color: Color,
+        picture: (cardID: String, uid: Int, dimmed: Bool)? = nil
+    ) -> Control {
         let card = PanelContainer()
         card.customMinimumSize = boardCard
         card.addThemeStyleboxOverride(
@@ -181,7 +188,24 @@ extension BreachView {
         face.addChild(node: title)
         let value = Phosphor.label("\(power)", color: color, size: 22)
         value.horizontalAlignment = .center
-        face.addChild(node: value)
+        if let picture {
+            // The power sits on the picture, outlined so it stays legible.
+            let stack = Control()
+            stack.customMinimumSize = boardArt
+            let art = CardArtView.make(
+                cardID: picture.cardID, deck: .breach, size: boardArt, arriving: false, dimmed: picture.dimmed,
+                seed: picture.uid)
+            art.setAnchorsAndOffsetsPreset(.fullRect)
+            stack.addChild(node: art)
+            value.setAnchorsAndOffsetsPreset(.fullRect)
+            value.verticalAlignment = .center
+            value.addThemeColorOverride(name: "font_outline_color", color: Phosphor.background)
+            value.addThemeConstantOverride(name: "outline_size", constant: 6)
+            stack.addChild(node: value)
+            face.addChild(node: stack)
+        } else {
+            face.addChild(node: value)
+        }
         let tag = Phosphor.label(keyword ?? "", color: Phosphor.dim, size: 8)
         tag.horizontalAlignment = .center
         face.addChild(node: tag)
