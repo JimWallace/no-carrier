@@ -19,6 +19,7 @@ what it means.
 | Path | Holds |
 |---|---|
 | `project/` | The Godot project. Open this folder in Godot. `bin/` (the built library) and `content/` (a copy of the content JSON) are filled by the build and are not in git. |
+| `project/export_presets.cfg` | The macOS app export, which CI runs. |
 | `project/fonts/` | The desk's faces, with their licences beside them: Caveat (SIL OFL 1.1), Special Elite and Permanent Marker (Apache 2.0). |
 | `extension/` | The Swift package that builds `libCarrierGodot`: the components in `Components/` (each takes plain values, so the gallery can show any state), the screens in `Screens/` that compose them, the soundtrack in `Audio/`, the gallery (`Gallery`) and the root node (`NoCarrierGame`). |
 | `scripts/build.sh` | Fetches SwiftGodot, builds the library and copies it and the content into `project/`. |
@@ -31,6 +32,25 @@ what it means.
 CI builds the extension for macOS 14 and later, Intel and Apple Silicon.
 SwiftGodot cannot run on macOS 13: its signal types use parameter packs in
 generic types, which need the Swift runtime that ships with macOS 14.
+
+### As an app
+
+1. Download the `no-carrier-macos-app` artifact from the latest
+   **Godot frontend** run on the pull request or on `main`, and unzip it,
+   then unzip `NO-CARRIER-macos.zip` inside it.
+2. The app is signed ad hoc, not notarized, so macOS blocks it the first
+   time. Right-click `NO CARRIER.app`, choose **Open**, then **Open** again.
+   Or clear the quarantine flag in Terminal, in that folder:
+
+   ```bash
+   xattr -dr com.apple.quarantine "NO CARRIER.app"
+   ```
+
+The export preset is `project/export_presets.cfg`. It opens in the default
+mode, the breach; the testing options below work after `--` on the app's
+executable, `NO CARRIER.app/Contents/MacOS/NO CARRIER`.
+
+### As a Godot project
 
 1. Install Godot 4.7.1, the standard build (not .NET), from
    <https://godotengine.org/download/archive/4.7.1-stable/>.

@@ -145,6 +145,69 @@ jobs:
       - name: Smoke-test in Godot
         run: godot/scripts/smoke.sh "$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot"
 
+      # A self-contained NO CARRIER.app, so a playtester needs no Godot.
+      # The export templates are pinned by the SHA-512 in Godot's
+      # SHA512-SUMS.txt; only the macOS template is installed.
+      - name: Export the macOS app
+        run: |
+          set -euo pipefail
+          tpz="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          curl -fsSLO "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${tpz}"
+          echo "afcc83d8d3d298038f19c58744a0d660fa75dd4baa33cb55d1011bb2565a2a8c2381728924564cb909e37c205a23f21b521b23bd057993afd43ae4da0b2f9d47  ${tpz}" | shasum -a 512 --check --strict
+          templates="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION/-/.}"
+          mkdir -p "$templates"
+          unzip -q -j "$tpz" templates/macos.zip templates/version.txt -d "$templates"
+          rm "$tpz"
+          "$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" --headless --path godot/project --import >/dev/null 2>&1 || true
+          mkdir -p dist/app
+          "$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" --headless --path godot/project \
+            --export-release macOS "$GITHUB_WORKSPACE/dist/app/NO CARRIER.zip"
+          cd dist/app
+          unzip -q "NO CARRIER.zip"
+          rm "NO CARRIER.zip"
+          ls -la "NO CARRIER.app/Contents/MacOS" "NO CARRIER.app/Contents/Frameworks" "NO CARRIER.app/Contents/Resources"
+          codesign --verify --deep --verbose=2 "NO CARRIER.app"
+
+      # The exported app, not the project: it must find its extension and
+      # its content inside the bundle.
+      - name: Smoke-test the app
+        run: |
+          set -euo pipefail
+          app="dist/app/NO CARRIER.app/Contents/MacOS/NO CARRIER"
+          output="$("$app" --headless -- --mode contract --seed 1994 --actions attack:1 --quit 2>&1)" || {
+            printf '%s\n' "$output" | tail -20
+            exit 1
+          }
+          if ! printf '%s\n' "$output" | grep -q "^NO CARRIER: .* PHASE FIGHT$"; then
+            echo "::error::The exported app did not reach the fight."
+            printf '%s\n' "$output" | tail -20
+            exit 1
+          fi
+          echo "The exported app reached the fight."
+
+      - name: Package the app
+        run: |
+          set -euo pipefail
+          cd dist/app
+          cat > README.txt <<'TXT'
+          NO CARRIER for macOS 14 and later (Intel and Apple Silicon). No Godot needed.
+
+          The app is not notarized, so macOS blocks it the first time. Either:
+            - Right-click NO CARRIER.app, choose Open, then Open again; or
+            - In Terminal, in this folder:  xattr -dr com.apple.quarantine "NO CARRIER.app"
+          TXT
+          ditto -c -k --keepParent "NO CARRIER.app" ../NO-CARRIER-macos.zip
+          cp README.txt ..
+
+      - name: Upload the app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: no-carrier-macos-app
+          path: |
+            dist/NO-CARRIER-macos.zip
+            dist/README.txt
+          retention-days: 30
+
       - name: Package
         run: |
           set -euo pipefail
