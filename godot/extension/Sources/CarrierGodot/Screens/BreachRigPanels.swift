@@ -22,7 +22,8 @@ enum BreachRigPanels {
         column.addChild(node: title("YOUR RIG", ""))
         for spec in play.engine.rigSpecs(for: play.state) {
             column.addChild(node: row(spec, refs: refs, player: true))
-            if spec.label == "RAM" {
+            // Daemon slots belong to the chain breach; the region breach has none.
+            if spec.label == "RAM" && play.state.board == nil {
                 let slots = daemonSlots(play)
                 refs.running = slots
                 column.addChild(node: slots)

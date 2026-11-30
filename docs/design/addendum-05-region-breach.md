@@ -158,9 +158,14 @@ A review of every word in this mode (2026-11-29) set these rules:
   folds into ONGOING. PHISH stays.
 - **Losing on time says so:** the outcome is TIME UP (not a trace), and
   JACK OUT reads `JACK OUT NOW: KEEP CREDENTIALS (2 HELD)`.
-- **Two rigs, mirrored:** YOUR RIG on the left shows ENERGY, HAND and
-  DECK, line for line like the SYSOP RIG on the right (the maintainer
-  kept it: the two rigs mirror each other), with the expansion slots.
+- **Two rigs, mirrored, as hardware:** each rig lists its machine part by
+  part, with what each part does here: the CPU is energy, the cache is
+  the hand and draw, the disk is the deck; RAM and the modem only explain
+  (the maintainer: the tech specs are the interesting part). The sysop's
+  parts come from its rig in `breach.json` (`parts`, so a harder server
+  can show a bigger machine) and show `??` until intel reveals them: the
+  cache with its hand, the disk with its deck, the CPU and the rest with
+  its energy.
 - **Nothing repeated:** the header's TURN is not shown in this mode; the sysop panel lists only moves with no region (TRACE);
   the log does not repeat the sysop's plan or print a sysop card twice.
 - **Telegraph:** `NEXT: FIREWALL 3`, `NEXT: KILL SESSION: DELETES YOUR

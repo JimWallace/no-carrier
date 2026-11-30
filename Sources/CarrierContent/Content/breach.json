@@ -651,7 +651,8 @@
       },
       {
         "slot": "DISK",
-        "name": "40 MB"
+        "name": "40 MB",
+        "sets": "deck"
       }
     ],
     "relicSlots": 2
@@ -856,7 +857,31 @@
     "sysopRigs": [
       {
         "role": "kiosk",
-        "cpu": "PENTAGON 60",
+        "parts": [
+          {
+            "slot": "CPU",
+            "name": "PENTAGON 60",
+            "sets": "energy"
+          },
+          {
+            "slot": "RAM",
+            "name": "4 MB"
+          },
+          {
+            "slot": "CACHE",
+            "name": "8K",
+            "sets": "handSize"
+          },
+          {
+            "slot": "MODEM",
+            "name": "2400 BAUD"
+          },
+          {
+            "slot": "DISK",
+            "name": "20 MB",
+            "sets": "deck"
+          }
+        ],
         "startEnergy": 1,
         "maxEnergy": 2,
         "openingHand": 3,
@@ -882,7 +907,31 @@
       },
       {
         "role": "corporate",
-        "cpu": "PENTAGON 90",
+        "parts": [
+          {
+            "slot": "CPU",
+            "name": "PENTAGON 90",
+            "sets": "energy"
+          },
+          {
+            "slot": "RAM",
+            "name": "16 MB"
+          },
+          {
+            "slot": "CACHE",
+            "name": "256K",
+            "sets": "handSize"
+          },
+          {
+            "slot": "MODEM",
+            "name": "14.4K BAUD"
+          },
+          {
+            "slot": "DISK",
+            "name": "540 MB",
+            "sets": "deck"
+          }
+        ],
         "startEnergy": 1,
         "maxEnergy": 5,
         "openingHand": 3,
@@ -911,7 +960,31 @@
       },
       {
         "role": "root",
-        "cpu": "SPARQ 20",
+        "parts": [
+          {
+            "slot": "CPU",
+            "name": "SPARQ 20",
+            "sets": "energy"
+          },
+          {
+            "slot": "RAM",
+            "name": "64 MB"
+          },
+          {
+            "slot": "CACHE",
+            "name": "1 MB",
+            "sets": "handSize"
+          },
+          {
+            "slot": "MODEM",
+            "name": "28.8K BAUD"
+          },
+          {
+            "slot": "DISK",
+            "name": "2 GB",
+            "sets": "deck"
+          }
+        ],
         "startEnergy": 2,
         "maxEnergy": 6,
         "openingHand": 4,

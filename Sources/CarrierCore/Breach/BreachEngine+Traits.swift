@@ -37,8 +37,8 @@ extension BreachEngine {
         guard !new.isEmpty else { return }
         board.knownSpecs += new
         state.board = board
-        let labels = new.map(\.label)
-        let lines = sysopSpecs(state).filter { labels.contains($0.label) }
+        let slots = new.compactMap { sysopSlot(for: $0, in: state) }
+        let lines = sysopSpecs(state).filter { slots.contains($0.label) }
         events.append(
             .rigLearned(
                 lines.map { line in

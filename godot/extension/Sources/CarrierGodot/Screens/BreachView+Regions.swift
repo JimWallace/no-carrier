@@ -273,13 +273,11 @@ extension BreachView {
         column.customMinimumSize = Vector2(x: 300, y: 0)
         let rig = Phosphor.vbox(separation: 4)
         let title = Phosphor.label("SYSOP RIG", color: Phosphor.amber, size: 18)
-        title.tooltipText = play.content.regions?.sysopRig(state.server.roleID)?.cpu ?? ""
-        title.mouseFilter = .pass
         rig.addChild(node: title)
         for spec in play.engine.sysopSpecs(state) {
             let row = Phosphor.hbox(separation: 6)
             row.addChild(node: Phosphor.label(spec.label, color: Phosphor.dim, size: 13))
-            row.addChild(node: Phosphor.label(spec.value ?? "", color: Phosphor.amber, size: 13))
+            row.addChild(node: Phosphor.label(spec.value ?? "??", color: Phosphor.amber, size: 13))
             row.addChild(node: Phosphor.spacer())
             row.addChild(node: Phosphor.label(spec.effect, color: Phosphor.amber, size: 13))
             rig.addChild(node: row)

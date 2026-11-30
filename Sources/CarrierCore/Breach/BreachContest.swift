@@ -173,8 +173,9 @@ public struct BreachSysopCard: Codable, Sendable, Equatable {
 /// The sysop's rig on one server role: what makes it stronger or weaker.
 public struct BreachSysopRig: Codable, Sendable, Equatable {
     public var role: String
-    /// Its machine, as its panel shows it.
-    public var cpu: String
+    /// Its machine, part by part, as its panel shows it: each part names
+    /// the number it stands for, like the player's rig.
+    public var parts: [BreachRigPart]
     public var startEnergy: Int
     public var maxEnergy: Int
     public var openingHand: Int

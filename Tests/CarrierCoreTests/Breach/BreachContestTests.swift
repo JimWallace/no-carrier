@@ -190,7 +190,8 @@ import Testing
         #expect(board.traits.count == contest.sysopRig("corporate")?.traits)
         // Only LAZY ADMIN shows on turn 1: it fires by sleeping.
         #expect(board.knownTraits.allSatisfy { $0 == "lazy-admin" })
-        #expect(engine.sysopSpecs(state).first { $0.label == "HAND" }?.value == "??")
+        // Every part of its machine starts unknown.
+        #expect(engine.sysopSpecs(state).allSatisfy { $0.value == nil })
         let hidden = engine.sysopTraitLines(state).filter { $0.text == nil }.count
         #expect(hidden == board.traits.count - board.knownTraits.count)
     }
@@ -208,6 +209,17 @@ import Testing
         let (engine, state) = start(["r-fingerprint"])
         let after = engine.apply(.playInto(handIndex: 0, region: 0), to: withTrait("ids", state)).0
         #expect(after.board?.knownTraits == ["ids"])
+    }
+
+    @Test func bothRigsListTheirHardware() {
+        let (engine, state) = start(["r-sniffer"])
+        let mine = engine.rigSpecs(for: state)
+        #expect(mine.map(\.label) == content.rig.parts.map(\.slot))
+        #expect(mine.first?.effect.hasPrefix("ENERGY") == true)
+        let after = engine.apply(.playInto(handIndex: 0, region: 0), to: state).0
+        let theirs = engine.sysopSpecs(after)
+        #expect(theirs.allSatisfy { $0.value != nil })
+        #expect(theirs.contains { $0.effect.hasPrefix("DECK") })
     }
 
     @Test func snifferRevealsTheRig() {

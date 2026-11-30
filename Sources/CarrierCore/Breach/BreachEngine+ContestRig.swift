@@ -1,38 +1,48 @@
 /// The two rig panels in the region breach: yours on the left, the
 /// sysop's on the right, mirroring it. Words only: no rule reads them.
 extension BreachEngine {
-    /// Your rig as the region breach plays it, line for line the mirror of
-    /// the sysop's: energy, hand and deck.
+    /// Your rig as the region breach plays it: each part of your machine,
+    /// with what it does here (the CPU your energy, the cache your draw,
+    /// the disk your deck). Parts that set no number here only explain.
     public func rigSpecs(for state: BreachState) -> [BreachSpec] {
         guard state.board != nil, let contest = content.regions else { return rigSpecs() }
-        return [
-            BreachSpec(
-                label: BreachIntel.Spec.energy.label, value: "", effect: "\(state.energy) OF \(contest.maxEnergy)"),
-            BreachSpec(
-                label: BreachIntel.Spec.hand.label, value: "\(state.hand.count) CARDS",
-                effect: "DRAWS \(contest.drawPerTurn) A TURN"),
-            BreachSpec(label: BreachIntel.Spec.deck.label, value: "\(state.drawPile.count) LEFT"),
-        ]
+        return content.rig.parts.map { part in
+            let effect: String
+            switch part.sets {
+            case .energy: effect = "ENERGY \(state.energy) OF \(contest.maxEnergy)"
+            case .handSize: effect = "DRAWS \(contest.drawPerTurn) A TURN"
+            case .deck: effect = "DECK \(state.drawPile.count) LEFT"
+            case .ram, nil: effect = ""
+            }
+            return BreachSpec(label: part.slot, value: part.name, effect: effect)
+        }
     }
 
-    /// The sysop's rig, mirroring yours: its machine and energy, its hand
-    /// and what is left of its deck; `??` for what is not yet learned.
+    /// The sysop's rig, mirroring yours part for part: its CPU and energy,
+    /// its cache and hand, its disk and deck. A part not yet learned shows
+    /// nothing (`??`); the parts that only explain show once its CPU is
+    /// known.
     public func sysopSpecs(_ state: BreachState) -> [BreachSpec] {
         guard let board = state.board, let rig = content.regions?.sysopRig(state.server.roleID) else { return [] }
         let known = board.knownSpecs
-        return [
-            BreachSpec(
-                label: BreachIntel.Spec.energy.label, value: "",
-                effect: known.contains(.energy) ? "\(board.sysopEnergy) OF \(rig.maxEnergy)" : "??"),
-            BreachSpec(
-                label: BreachIntel.Spec.hand.label,
-                value: known.contains(.hand) ? "\(board.sysopHand.count) CARDS" : "??",
-                effect: known.contains(.hand) ? "DRAWS \(rig.drawPerTurn) A TURN" : ""),
-            BreachSpec(
-                label: BreachIntel.Spec.deck.label,
-                value: known.contains(.deck) ? "\(board.sysopDeck.count) LEFT" : "??"
-            ),
-        ]
+        return rig.parts.map { part in
+            let spec = BreachIntel.Spec(part.sets)
+            guard known.contains(spec ?? .energy) else { return BreachSpec(label: part.slot, value: nil, effect: "") }
+            let effect: String
+            switch part.sets {
+            case .energy: effect = "ENERGY \(board.sysopEnergy) OF \(rig.maxEnergy)"
+            case .handSize: effect = "HAND \(board.sysopHand.count), DRAWS \(rig.drawPerTurn)"
+            case .deck: effect = "DECK \(board.sysopDeck.count) LEFT"
+            case .ram, nil: effect = ""
+            }
+            return BreachSpec(label: part.slot, value: part.name, effect: effect)
+        }
+    }
+
+    /// The panel slot that shows `spec` on the sysop's rig: CPU, CACHE or
+    /// DISK.
+    func sysopSlot(for spec: BreachIntel.Spec, in state: BreachState) -> String? {
+        content.regions?.sysopRig(state.server.roleID)?.parts.first { BreachIntel.Spec($0.sets) == spec }?.slot
     }
 
     /// The sysop's traits as its panel shows them: found ones with what they
@@ -49,12 +59,13 @@ extension BreachEngine {
 }
 
 extension BreachIntel.Spec {
-    /// The sysop panel line it fills.
-    public var label: String {
-        switch self {
-        case .energy: "ENERGY"
-        case .hand: "HAND"
-        case .deck: "DECK"
+    /// The intel spec a rig part's number belongs to, if any.
+    init?(_ stat: BreachRigStat?) {
+        switch stat {
+        case .energy: self = .energy
+        case .handSize: self = .hand
+        case .deck: self = .deck
+        case .ram, nil: return nil
         }
     }
 }
