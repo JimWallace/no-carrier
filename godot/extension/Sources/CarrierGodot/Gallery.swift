@@ -5,11 +5,19 @@ import SwiftGodot
 /// designing the components one at a time from screenshots. Start Godot
 /// with `-- --gallery NAME`; `godot/scripts/gallery.sh` saves them all.
 enum Gallery {
-    static let sheets = ["cards", "card-states", "card-art", "nodes", "ice", "fight-panels", "bars", "dialogs"]
+    static let sheets = [
+        "menu", "help", "cards", "card-states", "card-art", "nodes", "ice", "fight-panels", "bars", "dialogs",
+    ]
 
     static func make(_ name: String, session: ContractSession) -> Control {
         let content = session.content
         switch name {
+        case "menu":
+            let actions = MenuView.Actions(
+                mode: { _ in }, objective: { _ in }, seedChanged: { _ in }, dial: {}, help: {}, quit: {})
+            return MenuView.make(content, choice: MenuView.Choice(mode: .contract), actions: actions)
+        case "help":
+            return Overlay.howToPlay {}
         case "cards":
             return sheet(
                 "CARD: EVERY CARD IN THE CONTENT",
@@ -170,12 +178,18 @@ enum Gallery {
     private static func dialogs(_ session: ContractSession) -> [(String, Control)] {
         let upgrades = session.state.rules.tuning.network.dataUpgrades
         let loot = session.content.cards.prefix(3).map(\.id)
+        let ends = Overlay.EndActions(again: {}, retry: {}, menu: {})
         return [
             ("ghost or claim", Phosphor.panel(Overlay.accessChoice(node: 1) { _ in })),
             ("upgrade", Phosphor.panel(Overlay.upgrade(Array(upgrades.prefix(3))) { _ in })),
-            ("loot", Phosphor.panel(Overlay.reward(session, choices: Array(loot)) { _ in })),
-            ("won", Phosphor.panel(Overlay.ended(session, outcome: .won) {})),
-            ("traced", Phosphor.panel(Overlay.ended(session, outcome: .traced) {})),
+            ("loot", Phosphor.panel(Overlay.reward(session, choices: Array(loot), pick: { _ in }, skip: {}))),
+            ("won", Phosphor.panel(Overlay.ended(session, outcome: .won, actions: ends))),
+            ("traced", Phosphor.panel(Overlay.ended(session, outcome: .traced, actions: ends))),
+            ("paused", Phosphor.panel(Overlay.paused(resume: {}, help: {}, menu: {}))),
+            (
+                "storage full",
+                Phosphor.panel(Overlay.replace(session, taking: loot.first ?? "", delete: { _ in }, cancel: {}))
+            ),
             (
                 "end of turn",
                 TurnBanner.make(

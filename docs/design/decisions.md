@@ -1751,3 +1751,44 @@ breach has a board.
   and each card's measured value are in
   [region-breach-cards.md](region-breach-cards.md). It sits in the
   region breach spike, like the abilities before it, so it takes no flag.
+
+## A title menu (2026-11-30, the maintainer's request)
+
+The maintainer asked for a menu screen and a playable build.
+
+- **The game opens on a menu** (`MenuView`), not in a breach. It shows
+  the four modes (BREACH RUN, REGION BREACH, CRACK, CONTRACT), each with a
+  two-line briefing. For a contract it also shows the objectives from
+  `objectives.json`, which closes "choosing the objective" from the Godot
+  section's "Not yet". The other parts are a seed field (blank for a random
+  seed; it takes what `Seed.parse` takes), DIAL IN, HOW TO PLAY and QUIT.
+  DIAL IN runs the same start as the command line (`NoCarrierGame.start`).
+- **A contract's briefing is derived** from its definition
+  (`ObjectiveDefinition.briefing` in CarrierCore: the win, the fog, the
+  starting alert, GHOST), so it follows a content change. The four modes'
+  lines are hand-written in `MenuView.Mode`.
+- **HOW TO PLAY is hand-written** and names no tuning number, so a balance
+  change cannot make it wrong. A rule change can, so read it when one
+  lands.
+- **ESC pauses** any mode: RESUME, HOW TO PLAY, or HANG UP back to the
+  menu, which abandons the game and stops the music. The pause is on its
+  own canvas layer, under the CRT, and the hand ignores input while it is
+  open. A `--live` recording holds while paused. ESC does nothing while an
+  animation or a dial transition runs or a card is held, and on the Storage-full dialog it
+  backs out of that dialog first. HANG UP forgets the game, its animation
+  and its scripted inputs (`resetGame`). It is not a rule action, so no
+  engine sees it.
+- **DIAL IN starts a clean game**: only the launch's settings (music,
+  CRT) carry over, not its `--actions`, `--live`, `--gallery` or breach
+  options.
+- **The end of a contract** offers NEW CONTRACT (the same objective, a new
+  seed), SAME SEED AGAIN and MAIN MENU. The breach and crack end dialogs
+  are unchanged; ESC reaches the menu from them.
+- **Storage full**: taking contract loot asks which deck card to delete.
+  This closes the second "Not yet" item.
+- **An option that names a game skips the menu** (`--mode`, `--seed`,
+  `--objective`, `--actions`, `--gallery`, `--live`, ...), so the smoke
+  test, the screenshots and the recordings start as before. The smoke test
+  also checks that a plain start reaches the menu. `--escape` presses ESC
+  for a test, and `--seed` takes the `0x` form the screen shows.
+

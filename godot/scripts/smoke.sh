@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Proves the built extension loads in Godot and drives the engine: imports
-# the project (which registers the extension), starts a contract at a fixed
+# the project (which registers the extension), checks that a plain start
+# opens on the title menu, starts a contract at a fixed
 # seed, attacks node 1 and checks that the game reached the fight; then
 # starts a crack run, holds a turn and checks that it reached turn 2.
 #
@@ -12,6 +13,12 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 project="$here/project"
 
 "$godot" --headless --path "$project" --import >/dev/null 2>&1 || true
+menu="$("$godot" --headless --path "$project" -- --no-music --quit 2>&1)" || true
+if ! printf '%s\n' "$menu" | grep -q "^NO CARRIER: MENU$"; then
+    echo "smoke: a plain start did not open the menu. Godot said:" >&2
+    printf '%s\n' "$menu" | tail -20 >&2
+    exit 1
+fi
 output="$("$godot" --headless --path "$project" -- --mode contract --seed 1994 --actions attack:1 --quit 2>&1)" || {
     echo "smoke: Godot exited with status $?" >&2
     printf '%s\n' "$output" | tail -20 >&2

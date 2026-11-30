@@ -95,6 +95,16 @@ extension NoCarrierGame {
 
     /// One scripted mouse step, as if from the mouse.
     func click(_ step: PointerStep) {
+        if step.kind == .escape {
+            for pressed in [true, false] {
+                let event = InputEventKey()
+                event.keycode = .escape
+                event.pressed = pressed
+                Input.parseInputEvent(event)
+            }
+            Input.flushBufferedEvents()
+            return
+        }
         let position = Vector2(x: step.x, y: step.y)
         if step.kind == .move {
             let event = InputEventMouseMotion()
@@ -108,7 +118,7 @@ extension NoCarrierGame {
             case .click: [true, false]
             case .press: [true]
             case .release: [false]
-            case .move: []
+            case .move, .escape: []
             }
         for pressed in presses {
             let event = InputEventMouseButton()

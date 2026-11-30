@@ -46,6 +46,10 @@ generic types, which need the Swift runtime that ships with macOS 14.
 4. In Godot, choose **Import**, pick `project.godot` in that folder, and
    press **Run** (F5).
 
+The game opens on the title menu: pick a mode, leave the seed blank for a
+random game, and press **DIAL IN**. **HOW TO PLAY** has the rules in brief.
+In a game, **ESC** pauses (resume, help, or hang up to the menu).
+
 ## Build it yourself
 
 You need Swift 6.4 and Godot 4.7.1. From the repository root:
@@ -74,6 +78,10 @@ release` to play or record. A debug build can stutter.
 
 ## Options for testing
 
+Without options the game opens on the title menu. An option that names a
+game (`--mode`, `--seed`, `--objective`, `--actions`, `--gallery`, `--live`
+and the breach and crack options) skips the menu and starts it.
+
 After `--` on the Godot command line, the game takes options that make a
 run repeatable:
 
@@ -87,15 +95,16 @@ run repeatable:
 | `--crack-actions play:0:1,guess` | Sends these crack actions first (numbers from 0). Also `use:N`, `swap:A:B`, `turn:SLOT:SYMBOL`, `drop:N`, `hold`, `take:N`, `remove:N`, `skip`, `logout`. |
 | `--hover X,Y` | Moves the mouse there after the clicks, so a screenshot shows the tooltip. |
 | `--live card:1,slot:0,guess` | Plays these one at a time as a player would, with the animations, then quits. In a contract it takes the `--actions` words (`attack:1,play:0,end`), dial-in and hang-up included. For a crack also `dial:SLOT:1`, `drop` and any `--crack-actions` word; for a breach `card:N`, `end` and `jack`, and in a region breach `card:N@R` to drop card N on region R. `--live-gap S` sets the pause between them. |
-| `--seed N` | Starts the run or the contract at seed `N`. |
+| `--seed N` | Starts the run or the contract at seed `N` (decimal, or `0x` hex as the screen shows it). |
 | `--objective ID` | The contract's objective, by id from `objectives.json` (`takeover`, `exfiltration`, ...). Default: `takeover`. |
 | `--actions attack:1,play:0,end` | Sends these actions first. Also `scan:N`, `claim`, `ghost`, `wait`, `take:N`, `skip`, `upgrade:N`, `logout`. |
 | `--click X,Y` | Clicks at that point in the window, through Godot's input. Repeatable. |
+| `--escape` | Presses ESC, in order with the clicks. Repeatable. |
 | `--press X,Y`, `--move X,Y`, `--release X,Y` | Presses, moves and releases the mouse there, in order with the clicks: a drag. Each step waits for the cards to land, except while a card is held. |
 | `--screenshot out.png` | Saves the window after the clicks, then quits. |
 | `--quit` | Quits after the first frame. |
 | `--no-crt` | Draws the screen without the CRT overlay (scan lines, glow, roll bar). |
-| `--gallery NAME` | Shows one component sheet instead of the game: `cards`, `card-states`, `card-art`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. With `--mode breach`: `net`, a live NET panel for each card pattern, and `breach-cards`, every breach card. |
+| `--gallery NAME` | Shows one component sheet instead of the game: `menu`, `help`, `cards`, `card-states`, `card-art`, `nodes`, `ice`, `fight-panels`, `bars`, `dialogs`. With `--mode breach`: `net`, a live NET panel for each card pattern, and `breach-cards`, every breach card. |
 | `--no-music` | Starts without the soundtrack. In play, M mutes and unmutes it. |
 | `--music-audition map:10:1@0,sysop:80:3@30` | Plays these moods instead of following the game: a place (`map`, `fight`, `sysop`, `breach`, `crack`) or a style by name (`foundry`), a stress (0 to 100) and a depth (0 to 3), from that many seconds in. For hearing and recording each style on its own. |
 

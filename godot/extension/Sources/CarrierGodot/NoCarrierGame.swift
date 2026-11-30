@@ -5,8 +5,12 @@ import CarrierMusic
 import Foundation
 import SwiftGodot
 
-/// The root of `main.tscn`. It loads the content from the project and starts
-/// a crack run (addendum 03), or with `--mode contract` a contract. It draws
+/// The root of `main.tscn`. It loads the content from the project and opens
+/// on the title menu (`MenuView`), where the player picks a mode and a seed.
+/// An option that names a game (`--mode`, `--seed`, `--objective`,
+/// `--actions`, `--gallery`, ...) skips the menu and starts the breach run
+/// (the default), the region breach, a crack run (addendum 03) or a
+/// contract. ESC pauses any of them (`PauseLayer`). It draws
 /// the screen for the phase: the crack with its reward and end dialogs, or
 /// the map or a battle with theirs. Each action redraws the whole screen
 /// from the state; the screens hold no state of their own.
@@ -23,6 +27,7 @@ import SwiftGodot
 /// `--move X,Y` and `--release X,Y` (repeatable, in order: the mouse through
 /// Godot's input, to test the wiring and a drag; each waits for the cards to
 /// land, except while a card is held),
+/// `--escape` (repeatable; presses ESC, in order with the clicks),
 /// `--screenshot out.png` (saves the window after the clicks, then quits)
 /// `--quit` (quits after the first frame, for a headless check),
 /// `--no-crt` (no scan lines or glow over the screen) and
@@ -35,7 +40,7 @@ import SwiftGodot
 final class NoCarrierGame: Control {
     var content: ContentPack?
     var session: ContractSession?
-    private var crack: CrackPlay?
+    var crack: CrackPlay?
     var breach: BreachPlay?
     /// The run of breaches: the deck and the next server.
     var breachRun: BreachRun?
@@ -56,19 +61,32 @@ final class NoCarrierGame: Control {
     private var crackServer: String?
     /// The page inside the screen, which a shake moves; the background
     /// behind it stays, so the window's edge never shows.
-    private var screenPage: Control?
-    private var screen: Control?
+    var screenPage: Control?
+    var screen: Control?
     private var screenshotPath: String?
     /// The CRT overlay, hidden on the planning desk.
-    private var crt: CanvasLayer?
+    var crt: CanvasLayer?
     /// `--objective`: the contract every new game starts.
     private var objectiveID = "takeover"
+    /// The options the game started with, kept for a start from the menu.
+    var launch = LaunchOptions(arguments: [])
+    /// The menu's choice, kept across redraws and games.
+    var menuChoice = MenuView.Choice()
+    /// The title menu is on screen.
+    var menuShown = false
+    /// HOW TO PLAY is open over the menu or the pause.
+    var helpOpen = false
+    /// ESC's pause, over whatever is on screen; nil while playing.
+    var pause: CanvasLayer?
+    /// Storage is full and the player picked contract loot `choice`: which
+    /// deck card goes.
+    var replacingLoot: Int?
     private var framesUntilShot = 0
     private var clicks: [PointerStep] = []
     private var hover: Vector2?
     private var quitWhenDrawn = false
     /// An animation is playing; clicks wait for it.
-    private var animating = false
+    var animating = false
     /// Starts the animation one frame after the screen is drawn, once the
     /// layout has given every control its size.
     private var pendingAnimation: (() -> Void)?
@@ -81,7 +99,7 @@ final class NoCarrierGame: Control {
     /// `--live` points at a card before it clicks it, as a player would.
     private var livePointed = false
     /// The soundtrack (`Audio/`), told the state and events after each action.
-    private var music: MusicPlayer?
+    var music: MusicPlayer?
     /// The hand and its piles in a breach or a fight. It outlives each
     /// redraw, so that the cards can move.
     var hand: HandLayer?
@@ -111,7 +129,25 @@ final class NoCarrierGame: Control {
             show(message: "CONTENT ERROR\n\(error.description.uppercased())")
             return
         }
-        if options.music, let content {
+        if !options.noCRT && options.gallery == nil {
+            crt = CRTOverlay.attach(to: self)
+        }
+        launch = options
+        menuChoice.objectiveID = options.objective
+        menuChoice.mode = MenuView.Mode(rawValue: options.mode) ?? menuChoice.mode
+        if options.startsGame {
+            start(options)
+        } else {
+            showMenu()
+        }
+    }
+
+    /// Starts the game `options` name: the part of `_ready` after the
+    /// content, which the menu's DIAL IN also runs.
+    func start(_ options: LaunchOptions) {
+        closePause()
+        menuShown = false
+        if options.music, music == nil, let content {
             let start: MusicContext =
                 switch options.mode {
                 case "crack": .crack
@@ -122,9 +158,6 @@ final class NoCarrierGame: Control {
             music = MusicPlayer(parent: self, content: content, start: start, audition: options.musicAudition)
         }
         liveGap = options.liveGap ?? liveGap
-        if !options.noCRT && options.gallery == nil {
-            crt = CRTOverlay.attach(to: self)
-        }
         if options.mode == "breach" || options.mode == "regions" {
             breachRegions = options.mode == "regions"
             breachDeck = options.deck
@@ -194,7 +227,8 @@ final class NoCarrierGame: Control {
             console.tick(delta)
         }
         if liveMode {
-            playLive(delta: delta)
+            // The pause holds a recording where it is.
+            if pause == nil { playLive(delta: delta) }
             return
         }
         // The clicks and the screenshot wait for the cards to land, except
@@ -230,13 +264,38 @@ final class NoCarrierGame: Control {
 
     /// A left click, pressed and released, as if from the mouse.
     override func _input(event: InputEvent?) {
-        guard let event, let hand, hand.handle(event) else { return }
+        guard pause == nil, let event, let hand, hand.handle(event) else { return }
         getViewport()?.setInputAsHandled()
     }
 
-    private func newContract(seed: UInt64?) {
+    /// Forgets the game in progress: its animation, its scripted inputs
+    /// and its hand. HANG UP runs it before the menu.
+    func resetGame() {
+        dropHand()
+        pendingAnimation = nil
+        animating = false
+        liveInputs = []
+        liveMode = false
+        livePointed = false
+        contractAction = nil
+        session = nil
+        crack = nil
+        breach = nil
+        breachRun = nil
+        ambient = nil
+        replacingLoot = nil
+    }
+
+    override func _unhandledInput(event: InputEvent?) {
+        guard let key = event as? InputEventKey, key.pressed, !key.echo, key.keycode == .escape else { return }
+        escape()
+        getViewport()?.setInputAsHandled()
+    }
+
+    func newContract(seed: UInt64?) {
         guard let content else { return }
         dropHand()
+        replacingLoot = nil
         let seed = seed ?? UInt64(GD.randi()) << 32 | UInt64(GD.randi())
         do throws(SessionError) {
             session = try ContractSession(content: content, seed: seed, objectiveID: objectiveID)
@@ -245,7 +304,7 @@ final class NoCarrierGame: Control {
         }
     }
 
-    private func send(_ action: ContractAction) {
+    func send(_ action: ContractAction) {
         let logCount = session?.log.count ?? 0
         let fight = session?.state.fight
         let wasFighting = session.map(\.state.phase.showsBattle) ?? false
@@ -490,7 +549,11 @@ final class NoCarrierGame: Control {
         }
     }
 
-    private func redraw() {
+    func redraw() {
+        if menuShown {
+            showMenu()
+            return
+        }
         if let breach {
             redrawBreach(breach)
             return
@@ -517,81 +580,30 @@ final class NoCarrierGame: Control {
                 battle(session, node: node, fight: fight, interactive: false, send: send),
                 Overlay.accessChoice(node: node, send: send))
         case .reward(_, let choices):
-            page = Overlay.over(
-                DeskMapView.make(session, send: send), Overlay.reward(session, choices: choices, send: send))
+            page = Overlay.over(DeskMapView.make(session, send: send), loot(session, choices: choices))
         case .upgrade(_, let choices, _):
             page = Overlay.over(DeskMapView.make(session, send: send), Overlay.upgrade(choices, send: send))
         case .over(let outcome):
             page = Overlay.over(
                 DeskMapView.make(session, send: send),
-                Overlay.ended(session, outcome: outcome) { [weak self] in
-                    self?.newContract(seed: nil)
-                    self?.redraw()
-                })
+                Overlay.ended(
+                    session, outcome: outcome,
+                    actions: Overlay.EndActions(
+                        again: { [weak self] in
+                            self?.newContract(seed: nil)
+                            self?.redraw()
+                        },
+                        retry: { [weak self] in
+                            self?.newContract(seed: session.state.seed)
+                            self?.redraw()
+                        },
+                        menu: { [weak self] in self?.toMenu() })))
         }
         if !session.state.phase.showsBattle { dropHand() }
         crt?.visible = !onDesk
         replace(with: page, margin: onDesk ? 0 : 16)
     }
 
-    /// Desk to battle: the zoom, the modem, the CRT warming up.
-    private func dialIn(node: Int, session: ContractSession, screen: Control) {
-        animating = true
-        let machine = session.state.network.nodes[node].machine
-        let lines = [
-            "ATDT 555-0\(100 + node)", "CARRIER \(machine.modem.name)", "CONNECT \(machine.hostname)",
-        ]
-        DialTransition.dialIn(
-            on: self, screen: screen, toward: DeskMapView.screenPoint(of: node, in: session.state.network),
-            lines: lines,
-            swap: { [weak self] in
-                self?.redraw()
-                return self?.screen
-            },
-            done: { [weak self] in self?.animating = false })
-    }
-
-    /// Battle to desk: NO CARRIER, the monitor switching off, the desk.
-    private func hangUp(screen: Control) {
-        animating = true
-        DialTransition.hangUp(
-            on: self, screen: screen,
-            swap: { [weak self] in
-                self?.redraw()
-                return self?.screen
-            },
-            done: { [weak self] in self?.animating = false })
-    }
-
-    func show(message: String) {
-        let label = Phosphor.label(message, color: Phosphor.red, size: 20)
-        label.autowrapMode = .wordSmart
-        replace(with: label)
-    }
-
-    private func replace(with page: Control, margin inset: Int32 = 16) {
-        if let screen {
-            removeChild(node: screen)
-            screen.queueFree()
-        }
-        let margin = MarginContainer()
-        margin.setAnchorsAndOffsetsPreset(.fullRect)
-        for side in ["left", "right", "top", "bottom"] {
-            margin.addThemeConstantOverride(name: StringName("margin_\(side)"), constant: inset)
-        }
-        let background = ColorRect()
-        background.color = Phosphor.background
-        background.setAnchorsAndOffsetsPreset(.fullRect)
-        background.mouseFilter = .ignore
-        let holder = Control()
-        holder.setAnchorsAndOffsetsPreset(.fullRect)
-        holder.addChild(node: background)
-        margin.addChild(node: page)
-        holder.addChild(node: margin)
-        addChild(node: holder)
-        screen = holder
-        screenPage = margin
-    }
 }
 
 /// A scripted mouse step from the command line: `--click`, `--press`,
@@ -599,6 +611,8 @@ final class NoCarrierGame: Control {
 struct PointerStep {
     enum Kind: String {
         case click, press, move, release
+        /// ESC, pressed and released.
+        case escape
     }
 
     let kind: Kind
@@ -639,11 +653,21 @@ struct LaunchOptions {
     /// `--music-audition` holds these moods instead of following the game.
     var musicAudition: MusicAudition?
 
+    /// Whether an option names a game to start. Without one, the game opens
+    /// on the menu; `--screenshot`, the pointer steps, `--quit`, `--no-crt`
+    /// and the music options do not count.
+    var startsGame: Bool {
+        seed != nil || !actions.isEmpty || gallery != nil || mode != "breach" || modeGiven || !crackActions.isEmpty
+            || live != nil || role != nil || owned != nil || deck != nil || server != nil || objectiveGiven
+    }
+    private var modeGiven = false
+    private var objectiveGiven = false
+
     init(arguments: [String]) {
         var rest = arguments[...]
         while let flag = rest.popFirst() {
             switch flag {
-            case "--seed": seed = rest.popFirst().flatMap { UInt64($0) }
+            case "--seed": seed = rest.popFirst().flatMap(Seed.parse)
             case "--screenshot": screenshot = rest.popFirst()
             case "--quit": quit = true
             case "--no-crt": noCRT = true
@@ -655,13 +679,16 @@ struct LaunchOptions {
             case "--gallery": gallery = rest.popFirst()
             case "--actions": actions = rest.popFirst().map(Self.parse) ?? []
             case "--mode":
+                modeGiven = true
                 let value = rest.popFirst() ?? mode
                 if ["breach", "regions", "crack", "contract"].contains(value) {
                     mode = value
                 } else {
                     GD.printErr("NO CARRIER: --mode \(value) is not breach, crack or contract; playing breach")
                 }
-            case "--objective": objective = rest.popFirst() ?? objective
+            case "--objective":
+                objectiveGiven = true
+                objective = rest.popFirst() ?? objective
             case "--role": role = rest.popFirst()
             case "--owned": owned = rest.popFirst().flatMap { Int($0) }
             case "--deck": deck = rest.popFirst().map { $0.split(separator: ",").map(String.init) }
@@ -672,6 +699,7 @@ struct LaunchOptions {
             case "--hover":
                 let parts = (rest.popFirst() ?? "").split(separator: ",").compactMap { Float($0) }
                 if parts.count == 2 { hover = (parts[0], parts[1]) }
+            case "--escape": clicks.append(PointerStep(kind: .escape, x: 0, y: 0))
             case "--click", "--press", "--move", "--release":
                 let kind = PointerStep.Kind(rawValue: String(flag.dropFirst(2))) ?? .click
                 let parts = (rest.popFirst() ?? "").split(separator: ",").compactMap { Float($0) }

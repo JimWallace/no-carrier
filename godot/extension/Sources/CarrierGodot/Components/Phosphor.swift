@@ -29,6 +29,7 @@ enum Phosphor {
         }
         theme.setColor(name: "font_hover_color", themeType: "Button", color: bright)
         theme.setColor(name: "font_pressed_color", themeType: "Button", color: background)
+        theme.setColor(name: "font_focus_color", themeType: "Button", color: bright)
         theme.setColor(name: "font_disabled_color", themeType: "Button", color: dim)
         theme.setStylebox(name: "panel", themeType: "PanelContainer", texture: box(fill: panel, border: dim))
         theme.setStylebox(name: "normal", themeType: "Button", texture: box(fill: panel, border: green))

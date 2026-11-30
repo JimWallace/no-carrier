@@ -32,4 +32,20 @@ import Testing
         #expect(NodeType.repair.meaning(tuning: tuning, payloadName: "PAYLOAD") == "REPAIR: +7 INT EACH TICK")
         #expect(NodeType.virus.meaning(tuning: tuning, payloadName: "WORM") == "VIRUS: +2 WORM EACH TICK")
     }
+
+    @Test func objectiveBriefingFollowsTheDefinition() {
+        let loud = ObjectiveDefinition(
+            id: "a", name: "A", win: .captureRoot, startAlert: 70, fog: .off, ghost: false)
+        #expect(
+            loud.briefing == [
+                "WIN: CAPTURE THE ROOT NODE.", "THE WHOLE NETWORK IS MAPPED.", "THE SYSOP IS AWAKE: ALERT 70.",
+            ])
+        let quiet = ObjectiveDefinition(
+            id: "b", name: "B", win: .exfiltrate, startAlert: 0, fog: .on, ghost: true)
+        #expect(
+            quiet.briefing == [
+                "WIN: COPY THE TARGET FILE, THEN JACK OUT.", "THE NETWORK IS DARK. SCAN TO SEE IT.",
+                "THE SYSOP IS ASLEEP. STAY QUIET.", "A BREACHED NODE CAN BE GHOSTED.",
+            ])
+    }
 }
