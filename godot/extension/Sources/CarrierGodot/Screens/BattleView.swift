@@ -8,7 +8,7 @@ import SwiftGodot
 /// The screen leaves the hand and the two piles empty: `HandLayer` draws
 /// them over the places in `HandLayer.Anchors`, and moves the cards between them.
 enum BattleView {
-    static var cardSize: Vector2 { Vector2(x: 176, y: 230) }
+    static var cardSize: Vector2 { Vector2(x: 200, y: 330) }
 
     static func make(
         _ session: ContractSession, node: Int, fight: FightState, send: @escaping (ContractAction) -> Void

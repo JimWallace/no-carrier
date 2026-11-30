@@ -14,7 +14,7 @@ public func enterExtension(interface: OpaquePointer?, library: OpaquePointer?, e
     }
     let types: [ExtensionInitializationLevel: [Object.Type]]
     do {
-        types = try [NoCarrierGame.self].prepareForRegistration()
+        types = try [NoCarrierGame.self, CardArtView.self].prepareForRegistration()
     } catch {
         GD.printErr("NO CARRIER: cannot register the extension types: \(error)")
         return 0

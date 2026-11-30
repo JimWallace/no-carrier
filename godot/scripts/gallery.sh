@@ -13,18 +13,20 @@ shift 2
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 sheets=("$@")
 if [ "${#sheets[@]}" -eq 0 ]; then
-    sheets=(cards card-states nodes ice fight-panels bars dialogs crack-cards crack-slots crack-guesses)
+    sheets=(cards card-states card-art nodes ice fight-panels bars dialogs crack-cards crack-slots crack-guesses breach-cards)
 fi
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 
 for sheet in "${sheets[@]}"; do
     case "$sheet" in
-        cards | dialogs) size=1440x1320 ;;
+        cards) size=1440x2000 ;;
+        dialogs | breach-cards) size=1440x1320 ;;
         *) size=1440x900 ;;
     esac
     case "$sheet" in
         crack-*) mode=crack ;;
+        breach-*) mode=breach ;;
         *) mode=contract ;;
     esac
     "$godot" --path "$here/project" --rendering-driver opengl3 --resolution "$size" \

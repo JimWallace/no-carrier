@@ -22,7 +22,9 @@ final class HandLayer {
             /// Changes when the face must be drawn again (a refusal came or
             /// went).
             let look: String
-            let make: () -> Control
+            /// Draws the face. `arriving` is true for a card the layer has
+            /// not shown before, false when a face is drawn again.
+            let make: (_ arriving: Bool) -> Control
         }
 
         var hand: [Card]
@@ -203,7 +205,8 @@ final class HandLayer {
             guard let card = deck.hand.first(where: { $0.uid == uid }) else { continue }
             let fromPile = old.contains(uid) || (before?.all.contains(uid) ?? true)
             let sprite = CardSprite(
-                uid: uid, node: card.make(), look: card.look, pose: CardPose(position: .zero, alpha: 0), inHand: true)
+                uid: uid, node: card.make(true), look: card.look, pose: CardPose(position: .zero, alpha: 0),
+                inHand: true)
             sprite.arrived = false
             let start: CardTarget =
                 fromPile
@@ -228,7 +231,7 @@ final class HandLayer {
         // The faces of cards that stayed: a refusal can come or go.
         for card in deck.hand where kept.contains(card.uid) {
             guard let sprite = sprite(card.uid), sprite.look != card.look else { continue }
-            sprite.replace(face: card.make(), look: card.look)
+            sprite.replace(face: card.make(false), look: card.look)
         }
 
         hand = new
