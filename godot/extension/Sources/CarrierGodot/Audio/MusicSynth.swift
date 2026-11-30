@@ -16,6 +16,12 @@ final class MusicSynth {
     private(set) var tempo: MusicTempo
     /// How the style's voices sound, in percent of the defaults here.
     private(set) var patch: MusicPatch
+    /// The style's drum pattern.
+    private(set) var beat: MusicBeat
+    /// The style's riff, if it has one.
+    private(set) var riffShape: MusicRiff?
+    /// The style's lead theme, if it has one.
+    private(set) var leadShape: MusicLead?
     /// The style to switch to on the next downbeat.
     private var pending: (score: MusicScore, style: MusicStyle)?
     /// The tempo of the bar being played.
@@ -67,6 +73,9 @@ final class MusicSynth {
         phrasing = style.phrasing
         tempo = style.tempo
         patch = style.patch
+        beat = style.beat ?? .standard
+        riffShape = style.riff
+        leadShape = style.lead
         bpm = Double(score.bpm)
         chord = score.chords.first ?? [0, 3, 7, 10]
         noise = SynthNoise(seed: UInt32(truncatingIfNeeded: score.root &* 2_654_435_761 &+ score.bpm))
@@ -247,6 +256,9 @@ final class MusicSynth {
             phrasing = next.style.phrasing
             tempo = next.style.tempo
             patch = next.style.patch
+            beat = next.style.beat ?? .standard
+            riffShape = next.style.riff
+            leadShape = next.style.lead
             bar = 0
         }
         let stressPercent = Int(stress)
@@ -275,7 +287,10 @@ final class MusicSynth {
     }
 
     func add(_ voice: SynthVoice) {
-        if voices.count >= 96 { voices.removeFirst() }
+        // The band (two guitar takes, a bass and its sub, a four-part snare)
+        // holds about 60 voices at once and more in a fill; the cap stays
+        // above that so it never cuts a ringing chord off.
+        if voices.count >= 160 { voices.removeFirst() }
         voices.append(voice)
     }
 
