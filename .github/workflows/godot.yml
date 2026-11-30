@@ -55,6 +55,25 @@ jobs:
       - name: Install unzip and fontconfig
         run: apt-get update -qq && apt-get install -y -qq unzip curl libfontconfig1 >/dev/null
 
+      # SwiftGodot is most of the build (12 of 14 minutes on macOS, 7 of 8 on
+      # Linux, more on a slow runner) and
+      # changes only when its pin, the compiler or (on macOS) Xcode does, so its checkout and
+      # the build directory are cached on exactly those. No restore-keys: a
+      # build directory from another compiler is not safe to reuse. SwiftPM
+      # rebuilds only the targets whose sources changed.
+      - name: Key the SwiftGodot cache
+        id: swift
+        run: |
+          echo "version=$(swift --version 2>&1 | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache SwiftGodot and the build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            godot/extension/vendor
+            godot/extension/.build
+          key: godot-linux-${{ runner.os }}-${{ runner.arch }}-${{ steps.swift.outputs.version }}-${{ hashFiles('godot/scripts/fetch-swiftgodot.sh', 'godot/extension/Package.resolved') }}
+
       - name: Build the extension
         run: godot/scripts/build.sh
 
@@ -112,6 +131,26 @@ jobs:
           swiftly install "$version" --use
           hash -r
           swift --version
+
+      # SwiftGodot is most of the build (12 of 14 minutes on macOS, 7 of 8 on
+      # Linux, more on a slow runner) and
+      # changes only when its pin, the compiler or (on macOS) Xcode does, so its checkout and
+      # the build directory are cached on exactly those. No restore-keys: a
+      # build directory from another compiler is not safe to reuse. SwiftPM
+      # rebuilds only the targets whose sources changed.
+      - name: Key the SwiftGodot cache
+        id: swift
+        run: |
+          . "$HOME/.swiftly/env.sh"
+          echo "version=$({ swift --version; xcodebuild -version; } 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache SwiftGodot and the build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            godot/extension/vendor
+            godot/extension/.build
+          key: godot-macos-${{ runner.os }}-${{ runner.arch }}-${{ steps.swift.outputs.version }}-${{ hashFiles('godot/scripts/fetch-swiftgodot.sh', 'godot/extension/Package.resolved') }}
 
       - name: Build the extension for Intel and Apple Silicon
         run: |
