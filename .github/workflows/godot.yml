@@ -55,7 +55,8 @@ jobs:
       - name: Install unzip and fontconfig
         run: apt-get update -qq && apt-get install -y -qq unzip curl libfontconfig1 >/dev/null
 
-      # SwiftGodot takes most of the build (about 55 minutes on macOS) and
+      # SwiftGodot is most of the build (12 of 14 minutes on macOS, 7 of 8 on
+      # Linux, more on a slow runner) and
       # changes only when its pin, the compiler or (on macOS) Xcode does, so its checkout and
       # the build directory are cached on exactly those. No restore-keys: a
       # build directory from another compiler is not safe to reuse. SwiftPM
@@ -131,7 +132,8 @@ jobs:
           hash -r
           swift --version
 
-      # SwiftGodot takes most of the build (about 55 minutes on macOS) and
+      # SwiftGodot is most of the build (12 of 14 minutes on macOS, 7 of 8 on
+      # Linux, more on a slow runner) and
       # changes only when its pin, the compiler or (on macOS) Xcode does, so its checkout and
       # the build directory are cached on exactly those. No restore-keys: a
       # build directory from another compiler is not safe to reuse. SwiftPM
