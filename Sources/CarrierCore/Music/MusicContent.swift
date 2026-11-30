@@ -143,4 +143,7 @@ public struct MusicMoodThresholds: Codable, Sendable, Equatable {
     public var blowFromPercent: Int
     /// The contract's stress at which a blow is near.
     public var imminentFrom: Int
+    /// The breach server roles whose region breach plays as a fight; every
+    /// other role is the sysop's own fight, the boss.
+    public var regionFightRoles: [String]
 }

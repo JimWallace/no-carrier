@@ -122,6 +122,11 @@ final class MusicPlayer {
 
     func follow(breach play: BreachPlay, events: [BreachEvent]) {
         guard audition == nil else { return }
+        if play.state.board != nil, let contest = play.content.regions {
+            follow(MusicMood.region(play.state, engine: play.engine, contest: contest, moods: moods))
+            MusicCue.region(events).forEach(synth.cue)
+            return
+        }
         follow(MusicMood.breach(play.state, engine: play.engine, moods: moods))
         MusicCue.breach(events, content: play.content).forEach(synth.cue)
     }

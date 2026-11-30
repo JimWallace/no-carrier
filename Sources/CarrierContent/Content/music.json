@@ -1054,6 +1054,7 @@
   ],
   "moods": {
     "blowFromPercent": 70,
-    "imminentFrom": 85
+    "imminentFrom": 85,
+    "regionFightRoles": ["kiosk"]
   }
 }

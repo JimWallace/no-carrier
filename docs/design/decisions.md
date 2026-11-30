@@ -1616,3 +1616,30 @@ several play styles ([addendum 05](addendum-05-region-breach.md)).
   On-screen text says SYSOP for the sysop's side; ICE stays only in the
   card name BLACK ICE.
 
+## The region breach's music (2026-11-29, the maintainer's direction)
+
+"Region breach is all that matters: make sure the music applies to it."
+It started the music but fed it the chain breach's mood (the alarm, which
+a kiosk does not have, and the access chain), so the music barely moved,
+and none of its events had cues. `MusicMood.region` and `MusicCue.region`
+(CarrierMusic) read the contest instead; `MusicPlayer` uses them when the
+breach has a board.
+
+- **The place.** A server whose role is in `moods.regionFightRoles`
+  (`music.json`: the kiosk) is a fight (`grid`, with its theme); any other
+  (a corporate server, the root) is the sysop's own fight, the boss
+  (`grinder` or `wall`). The validator checks each role exists.
+- **The stress** is the window's clock (60% of the stress at the last
+  turn), plus 20% more at the last turn for each region the player is
+  short of the `hold` needed, or the alarm where the server has one,
+  whichever is higher. Played from behind it climbs from 15 to 100 over
+  the six turns; holding two, it ends at 60.
+- **The depth** is the larger of the regions held and the clock (0 to 3
+  over the window), and at least 1
+  from the first turn. **The blow to come** is the window's last turn while
+  the player is still short.
+- **The cues:** a program run or growing is a blip; the sysop's ICE, a
+  weakening or a trap set is a knock; a program deleted, a trap sprung or
+  a trait firing is a strike; ICE deleted or taken is a crack; a rule, a
+  trait or the sysop's rig coming to light is a tick; the endings as the
+  breach's.

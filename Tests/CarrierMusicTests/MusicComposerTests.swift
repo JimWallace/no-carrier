@@ -285,4 +285,11 @@ import Testing
         music.styles[index].lead?.cells = [[12] + Array(repeating: nil, count: 15)]
         #expect(content.validateMusic(music).count == 1)
     }
+
+    @Test func aRegionFightRoleMustBeABreachRole() throws {
+        let content = try BundledContent.load()
+        var music = try #require(content.music)
+        music.moods.regionFightRoles = ["kiosk", "toaster"]
+        #expect(content.validateMusic(music).count == 1)
+    }
 }

@@ -12,6 +12,12 @@ extension ContentPack {
         if !(0...100).contains(music.moods.blowFromPercent) || !(0...100).contains(music.moods.imminentFrom) {
             errors.append(.invalidValue(field: "music.moods", reason: "percents 0 to 100"))
         }
+        if let breach {
+            for role in music.moods.regionFightRoles where breach.role(role) == nil {
+                errors.append(
+                    .invalidValue(field: "music.moods.regionFightRoles", reason: "no breach role \"\(role)\""))
+            }
+        }
         errors += duplicates(music.styles.map(\.id), kind: "music style")
         errors += duplicates(music.contexts.map(\.context.rawValue), kind: "music context")
         for context in MusicContext.allCases {

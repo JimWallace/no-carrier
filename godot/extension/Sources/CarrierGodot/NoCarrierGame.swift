@@ -116,6 +116,7 @@ final class NoCarrierGame: Control {
                 switch options.mode {
                 case "crack": .crack
                 case "contract": .map
+                case "regions": .fight
                 default: .breach
                 }
             music = MusicPlayer(parent: self, content: content, start: start, audition: options.musicAudition)
