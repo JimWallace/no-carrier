@@ -1447,6 +1447,57 @@ feel before the next layer (hand-written themes inside a style).
   the composer varies), a style for the shop and the BBS (M8), and early
   versus late fights (runs, M8).
 
+## Card art (2026-11-29, the maintainer's decision)
+
+The maintainer compared three directions for card art on a prototype page
+(glyph rain, a greyscale picture on a green monitor, vector wireframes) and
+chose the first two together as beta art.
+
+- **At rest, a picture on a monitor.** Each card has a greyscale picture,
+  shown green with scanlines, glow on the highlights, grain and a slow
+  refresh bar. It is the most legible of the three at hand size.
+- **On arrival, glyph rain.** When a card comes into the hand, streams of
+  a 5x7 pixel font fall through the art window and leave the picture
+  behind them in glyph brightness; after about two seconds it settles into
+  the monitor. The rain starts when `HandLayer` makes a face for a card
+  it has not shown, so it plays while the card flies in from the draw pile;
+  a face drawn again because a refusal came or went does not rain.
+- **One shader, one picture per card.** `godot/project/shaders/card_art.gdshader`
+  does both looks. The pictures are `godot/project/art/cards/<id>.png` for
+  the contract deck and `godot/project/art/breach/<id>.png` for the breach
+  deck; a breach card that shares a contract card's id and idea
+  (DICTIONARY, KEYLOGGER, PHISH, OVERFLOW, PAYLOAD) uses its picture. Any
+  greyscale image can replace one. A card without a picture shows rain
+  that never settles.
+- **The beta pictures are small 3D scenes**, one per card, written as
+  signed-distance functions and baked to PNGs by `Tools/card-art/bake.cjs`
+  (`Tools/card-art/README.md`). The game never renders them live.
+- **Contract, breach and region breach cards.** The art is on
+  `CardView.face` and `BreachCardView`. The region breach is the main
+  design going forward (the maintainer, 2026-11-29): its hand cards are
+  compact (168 by 214, a 152 by 56 picture) so that the hand fits under
+  the region board, and each of your programs on the board shows a small
+  picture under its power. The sysop's ICE has no picture. Region cards
+  (`r-` ids) have their own pictures in `art/breach/`; five reuse a scene
+  from another deck. The crack deck has no pictures yet.
+- **Cards grew.** Contract cards went from 176 by 230 to 200 by 330, for a
+  184 by 110 art window. Breach cards went from 168 by 196 to 168 by 262,
+  for a 152 by 80 window that crops the picture top and bottom, so that
+  the hand still fits under the breach screen. The CRT overlay over the whole screen also draws scan lines; the
+  art's own scan lines are finer and sit under it.
+- **A material per card, copied by Godot.** Each card's art gets
+  `res://shaders/card_art.tres` through `duplicate()` and sets its own
+  uniforms (time since arriving, dimmed, a rain seed, its cell and
+  scanline counts). A `ShaderMaterial()` built in Swift leaked one material
+  per card on every redraw; the copies are freed with their cards. The
+  card's modulate, which `HandLayer` uses to tint and fade a moving card,
+  multiplies the art. The shared resources (the base material, the glyph
+  atlas, each picture once) still show as leaked when Godot quits, because
+  SwiftGodot never gives those references back; the count does not grow
+  while playing.
+- **Not yet:** pictures for the crack deck, art on the loot
+  dialog (it lists cards as buttons), art for ICE.
+
 ## The region breach, a spike (2026-11-29, the maintainer's direction)
 
 The maintainer likes the breach's visuals and the idea of hacking the

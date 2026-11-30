@@ -256,7 +256,7 @@ enum BreachView {
         return BreachCardView.Model(
             card: card, rules: selected ? "PICKED UP: CLICK A REGION. " + rules : rules,
             refusal: state.isOver ? nil : play.engine.contestRefusal(card, in: state)?.label,
-            showNoise: play.engine.alarmCounts(state))
+            showNoise: play.engine.alarmCounts(state), compact: true)
     }
 
     /// The hand as `HandLayer` shows it: each card's face, and the piles.
@@ -267,8 +267,8 @@ enum BreachView {
             let selected = play.selectedCard.map { state.hand[safe: $0]?.uid == instance.uid } ?? false
             let model = model(play, card: card, selected: selected)
             let look = [model.refusal ?? "", model.rules, model.gamble.joined(separator: ",")]
-            return HandLayer.Deck.Card(uid: instance.uid, look: look.joined(separator: "|")) {
-                BreachCardView.make(model) {}
+            return HandLayer.Deck.Card(uid: instance.uid, look: look.joined(separator: "|")) { arriving in
+                BreachCardView.make(model, arriving: arriving, seed: instance.uid) {}
             }
         }
         let running = state.daemons.map(\.card.uid)
@@ -284,7 +284,7 @@ enum BreachView {
         _ play: BreachPlay, state: BreachState, refs: Refs, stage: Control, input: @escaping (Input) -> Void
     ) -> Control {
         let row = Phosphor.hbox(separation: 10)
-        let height = BreachCardView.size.y + 10
+        let height = BreachCardView.size(compact: state.board != nil).y + 10
         let draw = place(width: 70, height: height)
         row.addChild(node: draw)
         let cards = place(width: 0, height: height)

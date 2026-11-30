@@ -63,8 +63,8 @@ extension NoCarrierGame {
         let cards: [HandLayer.Deck.Card] = fight.hand.enumerated().compactMap { index, instance in
             guard let card = session.content.card(instance.cardID)?.under(flags) else { return nil }
             let refusal = session.refusal(forPlaying: index)
-            return HandLayer.Deck.Card(uid: instance.uid, look: refusal?.shortLabel ?? "") {
-                CardView.face(card, refusal: refusal)
+            return HandLayer.Deck.Card(uid: instance.uid, look: refusal?.shortLabel ?? "") { arriving in
+                CardView.face(card, refusal: refusal, arriving: arriving, seed: instance.uid)
             }
         }
         let deck = HandLayer.Deck(
@@ -137,7 +137,8 @@ extension NoCarrierGame {
         let sync = HandSync(
             deck: BreachView.deck(play),
             change: HandLayer.Change(played: played, turnEnded: turnEnded, reshuffled: reshuffled),
-            anchors: refs.anchors, cardSize: BreachCardView.size, node: nil, schedule: animates ? .onCue : .now,
+            anchors: refs.anchors, cardSize: BreachCardView.size(compact: play.state.board != nil), node: nil,
+            schedule: animates ? .onCue : .now,
             interactive: !play.state.isOver)
         let board = withHand(view, sync, play: click)
         refs.hand = hand
