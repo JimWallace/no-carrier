@@ -42,7 +42,12 @@ extension NoCarrierGame {
             showMenu()
             return
         }
-        var options = launch
+        // Only the launch's settings carry over, not its scripted game.
+        var options = LaunchOptions(arguments: [])
+        options.music = launch.music
+        options.musicAudition = launch.musicAudition
+        options.liveGap = launch.liveGap
+        options.noCRT = launch.noCRT
         options.mode = menuChoice.mode.rawValue
         options.objective = menuChoice.objectiveID
         options.seed = seed
@@ -53,21 +58,17 @@ extension NoCarrierGame {
     /// shows the menu.
     func toMenu() {
         closePause()
-        dropHand()
-        session = nil
-        crack = nil
-        breach = nil
-        breachRun = nil
-        ambient = nil
-        replacingLoot = nil
-        animating = false
+        resetGame()
         music?.stop()
         music = nil
         showMenu()
     }
 
-    /// ESC: closes HOW TO PLAY, then the pause; in a game, pauses it.
+    /// ESC: closes HOW TO PLAY, then the pause; in a game, pauses it. Not
+    /// while an animation or a dial transition runs (it would hang up under
+    /// a tween still drawing the old screen), nor while a card is held.
     func escape() {
+        if pause == nil, animating || hand?.isHolding == true { return }
         if helpOpen {
             helpOpen = false
             if menuShown { showMenu() } else { showPause() }
@@ -106,6 +107,9 @@ extension NoCarrierGame {
         layer.addChild(node: veil)
         addChild(node: layer)
         pause = layer
+        // A game button keeps the keyboard focus, and Enter would press it
+        // under the veil.
+        getViewport()?.guiReleaseFocus()
     }
 
     func closePause() {

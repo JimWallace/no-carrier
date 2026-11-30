@@ -85,7 +85,8 @@ final class MusicPlayer {
         space.play()
     }
 
-    /// Stops the soundtrack for good, for the menu.
+    /// Stops the soundtrack for good, for the menu. The player is spent
+    /// after it: drop it, as `toMenu` does, and do not pump it again.
     func stop() {
         for player in [dry, space] {
             player.stop()

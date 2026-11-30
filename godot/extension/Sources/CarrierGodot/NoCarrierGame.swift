@@ -61,8 +61,8 @@ final class NoCarrierGame: Control {
     private var crackServer: String?
     /// The page inside the screen, which a shake moves; the background
     /// behind it stays, so the window's edge never shows.
-    private var screenPage: Control?
-    private var screen: Control?
+    var screenPage: Control?
+    var screen: Control?
     private var screenshotPath: String?
     /// The CRT overlay, hidden on the planning desk.
     var crt: CanvasLayer?
@@ -134,6 +134,7 @@ final class NoCarrierGame: Control {
         }
         launch = options
         menuChoice.objectiveID = options.objective
+        menuChoice.mode = MenuView.Mode(rawValue: options.mode) ?? menuChoice.mode
         if options.startsGame {
             start(options)
         } else {
@@ -226,7 +227,8 @@ final class NoCarrierGame: Control {
             console.tick(delta)
         }
         if liveMode {
-            playLive(delta: delta)
+            // The pause holds a recording where it is.
+            if pause == nil { playLive(delta: delta) }
             return
         }
         // The clicks and the screenshot wait for the cards to land, except
@@ -264,6 +266,24 @@ final class NoCarrierGame: Control {
     override func _input(event: InputEvent?) {
         guard pause == nil, let event, let hand, hand.handle(event) else { return }
         getViewport()?.setInputAsHandled()
+    }
+
+    /// Forgets the game in progress: its animation, its scripted inputs
+    /// and its hand. HANG UP runs it before the menu.
+    func resetGame() {
+        dropHand()
+        pendingAnimation = nil
+        animating = false
+        liveInputs = []
+        liveMode = false
+        livePointed = false
+        contractAction = nil
+        session = nil
+        crack = nil
+        breach = nil
+        breachRun = nil
+        ambient = nil
+        replacingLoot = nil
     }
 
     override func _unhandledInput(event: InputEvent?) {
@@ -584,64 +604,6 @@ final class NoCarrierGame: Control {
         replace(with: page, margin: onDesk ? 0 : 16)
     }
 
-    /// Desk to battle: the zoom, the modem, the CRT warming up.
-    private func dialIn(node: Int, session: ContractSession, screen: Control) {
-        animating = true
-        let machine = session.state.network.nodes[node].machine
-        let lines = [
-            "ATDT 555-0\(100 + node)", "CARRIER \(machine.modem.name)", "CONNECT \(machine.hostname)",
-        ]
-        DialTransition.dialIn(
-            on: self, screen: screen, toward: DeskMapView.screenPoint(of: node, in: session.state.network),
-            lines: lines,
-            swap: { [weak self] in
-                self?.redraw()
-                return self?.screen
-            },
-            done: { [weak self] in self?.animating = false })
-    }
-
-    /// Battle to desk: NO CARRIER, the monitor switching off, the desk.
-    private func hangUp(screen: Control) {
-        animating = true
-        DialTransition.hangUp(
-            on: self, screen: screen,
-            swap: { [weak self] in
-                self?.redraw()
-                return self?.screen
-            },
-            done: { [weak self] in self?.animating = false })
-    }
-
-    func show(message: String) {
-        let label = Phosphor.label(message, color: Phosphor.red, size: 20)
-        label.autowrapMode = .wordSmart
-        replace(with: label)
-    }
-
-    func replace(with page: Control, margin inset: Int32 = 16) {
-        if let screen {
-            removeChild(node: screen)
-            screen.queueFree()
-        }
-        let margin = MarginContainer()
-        margin.setAnchorsAndOffsetsPreset(.fullRect)
-        for side in ["left", "right", "top", "bottom"] {
-            margin.addThemeConstantOverride(name: StringName("margin_\(side)"), constant: inset)
-        }
-        let background = ColorRect()
-        background.color = Phosphor.background
-        background.setAnchorsAndOffsetsPreset(.fullRect)
-        background.mouseFilter = .ignore
-        let holder = Control()
-        holder.setAnchorsAndOffsetsPreset(.fullRect)
-        holder.addChild(node: background)
-        margin.addChild(node: page)
-        holder.addChild(node: margin)
-        addChild(node: holder)
-        screen = holder
-        screenPage = margin
-    }
 }
 
 /// A scripted mouse step from the command line: `--click`, `--press`,

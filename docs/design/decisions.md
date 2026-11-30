@@ -1725,7 +1725,14 @@ The maintainer asked for a menu screen and a playable build.
 - **ESC pauses** any mode: RESUME, HOW TO PLAY, or HANG UP back to the
   menu, which abandons the game and stops the music. The pause is on its
   own canvas layer, under the CRT, and the hand ignores input while it is
-  open. It is not a rule action, so no engine sees it.
+  open. A `--live` recording holds while paused. ESC does nothing while an
+  animation or a dial transition runs or a card is held, and on the Storage-full dialog it
+  backs out of that dialog first. HANG UP forgets the game, its animation
+  and its scripted inputs (`resetGame`). It is not a rule action, so no
+  engine sees it.
+- **DIAL IN starts a clean game**: only the launch's settings (music,
+  CRT) carry over, not its `--actions`, `--live`, `--gallery` or breach
+  options.
 - **The end of a contract** offers NEW CONTRACT (the same objective, a new
   seed), SAME SEED AGAIN and MAIN MENU. The breach and crack end dialogs
   are unchanged; ESC reaches the menu from them.
