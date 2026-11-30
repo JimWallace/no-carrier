@@ -61,6 +61,8 @@ public enum BreachEvent: Codable, Sendable, Equatable {
     case energyBanked(amount: Int)
     /// A card lowered the alarm.
     case alarmScrubbed(amount: Int)
+    /// A card cut the sysop's cards in a region.
+    case sysopWeakened(region: String, amount: Int)
     /// The connection window closed with these regions held.
     case windowClosed(held: [String], needed: Int)
     /// What how you got in left behind.
@@ -115,6 +117,7 @@ public enum BreachEvent: Codable, Sendable, Equatable {
         case .rigLearned(let lines): "SYSOP RIG: " + lines.joined(separator: ", ")
         case .energyBanked(let amount): "+\(amount) ENERGY NEXT TURN"
         case .alarmScrubbed(let amount): "ALARM -\(amount)"
+        case .sysopWeakened(let region, let amount): "SYSOP CARDS IN \(region) -\(amount)"
         case .windowClosed(let held, let needed):
             "LAST TURN OVER. HELD \(held.count), NEEDED \(needed): "
                 + (held.isEmpty ? "NONE" : held.joined(separator: ", "))

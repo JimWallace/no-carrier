@@ -74,6 +74,7 @@ extension BreachEngine {
         if let ability = ability(of: unit), ability.op == .home, ability.region == region.name {
             power += ability.amount ?? 0
         }
+        power += powerAura(for: unit, in: index, state: state)
         if let ability = ability(of: unit), ability.op == .perCard {
             let others = region.programs.count - 1 + region.ice.count
             power += (ability.amount ?? 0) * others
@@ -145,6 +146,10 @@ extension BreachEngine {
             }
         }
         notes += abilityNotes(card, into: region, in: state) + traitNotes(card, into: region, in: state)
+        // An ON PLAY power counts with the card already placed, as in play.
+        if let ability = card.ability, let note = powerNote(ability, uid: unit.uid, region: region, in: trial) {
+            notes.append(note)
+        }
         let text = "\(unitPower(unit, in: region, state: trial))"
         return notes.isEmpty ? text : text + " (" + notes.joined(separator: ", ") + ")"
     }
@@ -271,14 +276,17 @@ extension BreachEngine {
         events.append(
             .programRun(uid: unit.uid, card: card.name, region: name, power: unitPower(unit, in: region, state: state)))
         let times = rule?.op == .double ? 2 : 1
-        for _ in 0..<times { onPlay(card, region: region, &state, &events) }
+        for _ in 0..<times { onPlay(card, uid: unit.uid, region: region, &state, &events) }
+        firePowers(.onYourPlay, in: region, except: unit.uid, &state, &events)
         if card.loud > 0, let ids = activeTrait(.ids, in: state) {
             addTraitICE(ids, region: region, &state, &events)
         }
         checkAlarm(&state, &events)
     }
 
-    private func onPlay(_ card: BreachCard, region: Int, _ state: inout BreachState, _ events: inout [BreachEvent]) {
+    private func onPlay(
+        _ card: BreachCard, uid: Int, region: Int, _ state: inout BreachState, _ events: inout [BreachEvent]
+    ) {
         guard let ability = card.ability, var board = state.board else { return }
         let name = board.regions[region].name
         let ice = board.regions[region].ice
@@ -309,6 +317,9 @@ extension BreachEngine {
             return
         case .draw:
             draw(ability.amount ?? 0, &state, &events)
+            return
+        case .power:
+            if ability.trigger == .onPlay { firePower(ability, source: uid, region: region, &state, &events) }
             return
         // These change the state outside the board: the local copy is not
         // written back.
@@ -351,6 +362,7 @@ extension BreachEngine {
             }
         }
         state.board = board
+        for region in board.regions.indices { firePowers(.eachTurn, in: region, &state, &events) }
         backupTapes(&state, &events)
         for play in board.sysopNext {
             sysopPlay(play, &state, &events)
@@ -385,6 +397,7 @@ extension BreachEngine {
                     .iceUp(
                         uid: play.card.uid, card: card.name, region: name,
                         power: amount))
+                firePowers(.onSysopPlay, in: region, &state, &events)
                 return
             case .kill:
                 let programs = board.regions[region].programs

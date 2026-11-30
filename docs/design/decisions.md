@@ -1741,3 +1741,13 @@ breach has a board.
   and 7% (200 seeds each, a throwaway harness: the careful bot tries every
   set of up to three plays and scores the board after the sysop's shown
   moves; the careless one plays random legal cards).
+
+- **A composable `power` ability and a 28-card reward pool** (the
+  maintainer: the reward pool is where most of the time goes; abilities
+  that give other cards power on play or each turn, power that stacks,
+  power per sysop card across, and many other variations). One ability,
+  `power`, with a trigger, a target and a scale, makes most of the new
+  cards from data (`BreachEngine+Power.swift`). The pool, by play style,
+  and each card's measured value are in
+  [region-breach-cards.md](region-breach-cards.md). It sits in the
+  region breach spike, like the abilities before it, so it takes no flag.

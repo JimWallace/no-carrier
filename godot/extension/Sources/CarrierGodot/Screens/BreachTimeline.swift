@@ -103,6 +103,9 @@ final class BreachTimeline {
         case .alarmScrubbed(let amount):
             pop("ALARM -\(amount)", on: refs.alarmBar, Phosphor.green, size: 26)
             time += 0.3
+        case .sysopWeakened(let region, let amount):
+            if let panel = panel(region) { pop("SYSOP -\(amount)", on: panel, Phosphor.bright, size: 26) }
+            time += 0.3
         default:
             break
         }
