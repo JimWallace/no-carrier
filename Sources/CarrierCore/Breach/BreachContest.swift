@@ -122,7 +122,7 @@ public struct BreachAbility: Codable, Sendable, Equatable {
         case .grow: return "+\(value) POWER."
         case .hidden: return "THE SYSOP CANNOT SEE IT."
         case .perCard: return "+\(value) POWER PER OTHER CARD HERE."
-        case .fingerprint: return "REVEAL ONE SYSOP TRAIT."
+        case .fingerprint: return "REVEAL ONE SYSOP TRAIT. NONE LEFT: DRAW 1."
         case .sniff: return "REVEAL THE SYSOP'S RIG."
         }
     }

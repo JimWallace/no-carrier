@@ -1575,3 +1575,22 @@ several play styles ([addendum 05](addendum-05-region-breach.md)).
   real product, is used outside this mode too and is left to a separate
   change.
 
+- **After the region breach playtest** (the maintainer, 2026-11-30, on the
+  agent playtest in `docs/playtest/2026-11-30-region-breach-agent.md`).
+  The sysop stays deterministic, like a Slay the Spire enemy's intents,
+  but stops wasting cards: no HONEYPOT on the last turn or where no card
+  fits, and its cards go where they take a region back, not into empty
+  regions. It breaks ties in a region order drawn each turn from the
+  state's PRNG (`BreachBoard.regionOrder`), not always NETWORK first.
+  JACK OUT keeps what was held when the turn began (`heldAtStart`), so a
+  card played and then abandoned counts for nothing. PHISH respects 2400
+  BAUD. Intel from holding a region comes when the turn ends, after the
+  sysop's moves; ACCOUNTS shows the sysop's hand by card; FINGERPRINT
+  draws a card when no trait is left to find. The preview names what
+  KILL and PHISH would hit and what a known trait would do. The kiosk is
+  harder (energy 1 to 3, FIREWALLs, one KILL SESSION and one LOCKDOWN):
+  a careful bot wins about 90%, a careless one about 55% (it was 94% and
+  84%). These change the region breach spike, which `--mode regions`
+  already gates, so they take no flag of their own and change no golden
+  transcript. The card pool review that the maintainer asked for is a
+  separate proposal.

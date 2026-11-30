@@ -110,7 +110,7 @@ public enum BreachEvent: Codable, Sendable, Equatable {
         case .traitFired(let name): "SYSOP TRAIT: \(name)"
         case .rigLearned(let lines): "SYSOP RIG: " + lines.joined(separator: ", ")
         case .windowClosed(let held, let needed):
-            "LAST TURN OVER. HELD \(held.count) OF \(needed): "
+            "LAST TURN OVER. HELD \(held.count), NEEDED \(needed): "
                 + (held.isEmpty ? "NONE" : held.joined(separator: ", "))
         case .aftermath(let lines): lines.joined(separator: ". ")
         case .ended(.rooted, let prize): "ROOT ACCESS. " + (prize ?? "")

@@ -196,10 +196,12 @@ import Testing
         #expect(hidden == board.traits.count - board.knownTraits.count)
     }
 
-    @Test func holdingARegionGivesItsIntel() throws {
+    @Test func holdingARegionGivesItsIntelWhenTheTurnEnds() throws {
         let (engine, state) = start(["r-exploit"])
         let traced = withTrait("auto-patch", state)
-        let (after, events) = engine.apply(.playInto(handIndex: 0, region: 1), to: traced)
+        let played = engine.apply(.playInto(handIndex: 0, region: 1), to: traced).0
+        #expect(played.board?.knownSpecs.isEmpty == true)
+        let (after, events) = engine.apply(.endTurn, to: played)
         #expect(after.board?.knownSpecs.contains(.hand) == true)
         #expect(after.board?.knownTraits == ["auto-patch"])
         #expect(events.contains { if case .traitFound(_, _, "FROM ACCOUNTS") = $0 { true } else { false } })
@@ -209,6 +211,95 @@ import Testing
         let (engine, state) = start(["r-fingerprint"])
         let after = engine.apply(.playInto(handIndex: 0, region: 0), to: withTrait("ids", state)).0
         #expect(after.board?.knownTraits == ["ids"])
+    }
+
+    @Test func fingerprintDrawsWhenNothingIsHidden() {
+        var (engine, state) = start(["r-fingerprint"])
+        state.drawPile = [CardInstance(uid: 50, cardID: "r-brute")]
+        let (after, events) = engine.apply(.playInto(handIndex: 0, region: 0), to: state)
+        #expect(after.hand.map(\.cardID) == ["r-brute"])
+        #expect(events.contains(.drew(cards: ["BRUTE FORCE"])))
+    }
+
+    @Test func jackingOutKeepsWhatWasHeldWhenTheTurnBegan() {
+        let (engine, state) = start(["r-brute", "r-brute"])
+        let late = state.placing("r-brute", 0, engine).placing("r-brute", 1, engine)
+        #expect(engine.heldRegions(late).count == 2)
+        let after = engine.apply(.jackOut, to: late).0
+        #expect(after.outcome == .jackedOut(depth: 0))
+    }
+
+    @Test func phishDoesNotOverfillASlowModem() {
+        let (engine, state) = start(["r-tunnel", "r-phish"])
+        let capped = ice(2, at: 0, withRule("slow-modem", at: 0, state)).placing("r-tunnel", 0, engine)
+        let after = engine.apply(.playInto(handIndex: 0, region: 0), to: capped).0
+        #expect(after.board?.regions[0].programs.count == 2)
+        #expect(after.board?.regions[0].ice.count == 1)
+    }
+
+    @Test func thePreviewNamesWhatAnOnPlayCardHits() {
+        let (engine, state) = start(["r-kill", "r-phish"])
+        let board = ice(3, at: 0, state)
+        #expect(engine.preview(0, into: 0, in: board).contains("DELETES FIREWALL 3"))
+        #expect(engine.preview(1, into: 0, in: board).contains("STEALS FIREWALL 3"))
+        #expect(engine.preview(0, into: 1, in: board).contains("NOTHING TO DELETE"))
+    }
+
+    @Test func thePreviewShowsAKnownTraitOnly() {
+        let (engine, state) = start(["r-brute"])
+        var watched = withTrait("ids", state)
+        #expect(!engine.preview(0, into: 0, in: watched).contains("TRIPWIRE"))
+        watched.board?.knownTraits = ["ids"]
+        #expect(engine.preview(0, into: 0, in: watched).contains("TRIPWIRE: SYSOP +1 HERE"))
+    }
+
+    @Test func theSysopHandShowsOnceItsCacheIsKnown() {
+        let (engine, state) = start([])
+        var known = state
+        known.board?.sysopHand = [CardInstance(uid: 1600, cardID: "firewall")]
+        #expect(engine.sysopHand(known) == nil)
+        known.board?.knownSpecs = [.hand]
+        #expect(engine.sysopHand(known) == ["FIREWALL 3"])
+    }
+
+    @Test func theSysopBreaksTiesInTheTurnsDrawnOrder() throws {
+        let (engine, state) = start([])
+        var tied = state
+        tied.board?.sysopHand = [CardInstance(uid: 1600, cardID: "firewall")]
+        tied.board?.sysopEnergy = 1
+        tied.board?.regionOrder = [2, 0, 1]
+        #expect(engine.sysopPlan(tied).first?.region == 2)
+        tied.board?.regionOrder = [1, 2, 0]
+        #expect(engine.sysopPlan(tied).first?.region == 1)
+    }
+
+    @Test func eachTurnRecordsWhatIsHeldAndTheSysopsOrder() {
+        let (engine, state) = start(["r-brute"])
+        let next = engine.apply(.endTurn, to: state.placing("r-brute", 0, engine)).0
+        #expect(next.board?.heldAtStart == engine.heldRegions(next).count)
+        #expect(next.board?.regionOrder.sorted() == [0, 1, 2])
+        #expect(engine.depth(next) == next.board?.heldAtStart)
+        let again = engine.apply(.endTurn, to: state.placing("r-brute", 0, engine)).0
+        #expect(again.board?.regionOrder == next.board?.regionOrder)
+    }
+
+    @Test func theSysopSetsNoHoneypotOnTheLastTurn() {
+        let (engine, state) = start([])
+        var late = state
+        late.board?.sysopHand = [CardInstance(uid: 1600, cardID: "honeypot")]
+        late.board?.sysopEnergy = 1
+        #expect(engine.sysopPlan(late).count == 1)
+        late.turn = contest.window
+        #expect(engine.sysopPlan(late).isEmpty)
+    }
+
+    @Test func theSysopTakesARegionBackBeforeGuardingAnEmptyOne() {
+        let (engine, state) = start(["r-brute"])
+        var board = state.placing("r-brute", 2, engine)
+        board.board?.sysopHand = [CardInstance(uid: 1600, cardID: "firewall")]
+        board.board?.sysopEnergy = 1
+        board.board?.regionOrder = [0, 1, 2]
+        #expect(engine.sysopPlan(board).first?.region == 2)
     }
 
     @Test func bothRigsListTheirHardware() {

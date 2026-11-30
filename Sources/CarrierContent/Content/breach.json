@@ -883,20 +883,20 @@
           }
         ],
         "startEnergy": 1,
-        "maxEnergy": 2,
+        "maxEnergy": 3,
         "openingHand": 3,
         "drawPerTurn": 1,
         "deck": [
           "packet-filter",
-          "packet-filter",
-          "packet-filter",
-          "packet-filter",
-          "packet-filter",
           "firewall",
+          "firewall",
+          "firewall",
+          "kill-session",
           "honeypot",
-          "honeypot",
+          "packet-filter",
           "rotate",
-          "packet-filter"
+          "packet-filter",
+          "black-ice"
         ],
         "traits": 1,
         "traitPool": [

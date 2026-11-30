@@ -19,6 +19,7 @@
 | [playtest/2026-11-28-crack-tuning.md](playtest/2026-11-28-crack-tuning.md) | Crack difficulty by simulation: the guess limit, probes, dials, code length and symbol count. |
 | [playtest/2026-11-29-card-impact.md](playtest/2026-11-29-card-impact.md) | Making card impact visible: the layer readouts, flavor, previews and files, and the three experiment flags. |
 | [playtest/2026-11-29-region-breach.md](playtest/2026-11-29-region-breach.md) | The region breach spike: how to play it, the recorded fight, and the questions. |
+| [playtest/2026-11-30-region-breach-agent.md](playtest/2026-11-30-region-breach-agent.md) | An agent playtest of the region breach (13 fights), the maintainer's answers, the fixes, and the card pool review. |
 | [playtest/2026-11-28-claude-mcp.md](playtest/2026-11-28-claude-mcp.md) | Claude's playtest through MCP: seven contracts, the bot findings checked, replays. |
 
 The Godot frontend is described in [godot/README.md](../godot/README.md): how to build it, how to play it on a Mac, and its test options.
