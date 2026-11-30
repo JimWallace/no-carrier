@@ -8,6 +8,7 @@
 | [design/addendum-02-implants-and-rulesets.md](design/addendum-02-implants-and-rulesets.md) | Rule sets and mechanic flags (§1, applies now), implants, the auto-pressure experiment, difficulty layers. Only §1 is built; the rest waits for the MVP playtest. |
 | [design/addendum-04-breach.md](design/addendum-04-breach.md) | The breach: an attack chain of programs against a generated server, with a prize at every depth and the choice of when to jack out. Prototype built. |
 | [design/addendum-05-region-breach.md](design/addendum-05-region-breach.md) | The region breach: the server as three regions, each a lock; hold 2 of 3 when the 6-turn window closes. Spike in Godot, `--mode regions`. |
+| [design/addendum-06-sysop-as-player.md](design/addendum-06-sysop-as-player.md) | Proposal: the sysop as a second player: personality decks, card behaviours found by watching, cards held ready after your turn, and the card pool review. |
 | [design/addendum-03-code-cracking.md](design/addendum-03-code-cracking.md) | Replacing the card fight with a Mastermind-style code puzzle. Only the `carrier crack` prototype is built. |
 | [playtest/README.md](playtest/README.md) | How playtest notes are written. The dated notes sit beside it. |
 | [playtest/2026-11-27-m2.md](playtest/2026-11-27-m2.md) | The M1 and M2 playtest: what to run and the questions to answer. |
