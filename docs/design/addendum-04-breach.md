@@ -205,7 +205,7 @@ server's top right.
 
   | Slot | Starting part | Shows |
   |---|---|---|
-  | CPU | M486DX2/66 | energy |
+  | CPU | TETRA 66 | energy |
   | RAM | 8 MB | daemon slots |
   | CACHE | 64K | hand size |
   | MODEM | 2400 BAUD | nothing: loudness belongs to programs |

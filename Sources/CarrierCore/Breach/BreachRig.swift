@@ -10,7 +10,7 @@ public struct BreachRig: Codable, Sendable, Equatable {
     public var relicSlots: Int
 }
 
-/// One part of the rig: `CPU M486DX2/66`, which stands for the energy.
+/// One part of the rig: `CPU TETRA 66`, which stands for the energy.
 public struct BreachRigPart: Codable, Sendable, Equatable {
     public var slot: String
     public var name: String

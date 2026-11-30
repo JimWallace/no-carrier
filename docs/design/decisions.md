@@ -58,7 +58,7 @@ and the brief disagree, this file wins.
 - **ICE patterns are lists of steps, each a list of intents** (§4), so
   BLACKICE's "ATTACK 5 + HARDEN 3" is one step.
 - **Each OS family names the CPUs it runs on** (§6): PANES and LINNET on
-  M486DX2/66 and PENTAGON 90, LUNARIS on SPARK-10, CORTLAND on 68040/33 and
+  TETRA 66 and PENTAGON 90, LUNARIS on SPARK-10, CORTLAND on 68040/33 and
   POWERCHIP 601, OPENVAULT on OMEGA 21064. Flavour, and it ties CPU tier to
   the family.
 - **Each role has its own RAM, modem, layer-HP and ICE pools** in
@@ -1751,3 +1751,17 @@ breach has a board.
   and each card's measured value are in
   [region-breach-cards.md](region-breach-cards.md). It sits in the
   region breach spike, like the abilities before it, so it takes no flag.
+
+## The 486 CPU renamed (2026-11-29)
+
+- **M486DX2/66 is now TETRA 66** (tier 1, in `hardware.json`, the PANES
+  and LINNET `cpus` lists, and the player's rig in `breach.json`). The old
+  name echoed a real processor too closely; content names must only allude
+  to real products, like PENTAGON 90.
+- Machine generation picks a CPU by its place in the list, and the order is
+  unchanged, so no machine or golden transcript changed.
+- **The rig's music changed.** `MusicSeed.rig` hashes the rig's part names,
+  so the new CPU name gives the bundled rig a different track (110 to 101
+  BPM, a gallop bass for an offbeat one). The `bundled-rig-track` snapshot
+  is regenerated. Keeping the old track would need a seed that does not read
+  part names, which is a separate decision.

@@ -2,7 +2,7 @@
 /// say, and what each spec does to this breach. Words only: no rule reads
 /// them.
 extension BreachEngine {
-    /// The player's rig, one line per part: `CPU M486DX2/66: 3 ENERGY`.
+    /// The player's rig, one line per part: `CPU TETRA 66: 3 ENERGY`.
     public func rigSpecs() -> [BreachSpec] {
         content.rig.parts.map { part in
             BreachSpec(label: part.slot, value: part.name, effect: part.sets.map(effect(of:)) ?? "")

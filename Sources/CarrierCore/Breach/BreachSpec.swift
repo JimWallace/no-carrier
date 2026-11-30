@@ -1,4 +1,4 @@
-/// One line of a rig panel: `CPU  M486DX2/66  3 ENERGY`. A nil value is a
+/// One line of a rig panel: `CPU  TETRA 66  3 ENERGY`. A nil value is a
 /// spec the player has not learned yet (`??`); the effect says what the
 /// spec does to this breach.
 public struct BreachSpec: Sendable, Equatable {

@@ -175,7 +175,7 @@ Seeds are hierarchical (run → network → node → filesystem), and everything
 | OpenVAULT (ROOT only) | 6.2 | SOCIAL | OVERFLOW, PRIVESC | `SYS$SYSTEM:`, `[USERS.*]` |
 
 ### Hardware
-- **CPU** (tier → ICE intents/turn: T1 = 1, T2 = 1 with stronger ICE, T3 = 2): M486DX2/66, Pentagon 90, PowerChip 601, 68040/33, SPARK-10, Omega 21064
+- **CPU** (tier → ICE intents/turn: T1 = 1, T2 = 1 with stronger ICE, T3 = 2): Tetra 66, Pentagon 90, PowerChip 601, 68040/33, SPARK-10, Omega 21064
 - **RAM** 4–64 MB → number of ICE programs (1 + RAM/24, max 3) and scales layer HP
 - **Modem** 2400 / 9600 / 14.4K / 28.8K baud → multiplier on TRACE intents (×1, ×1, ×1.5, ×2)
 - **Hostname / org**: generated from org templates (University, Bank, ISP, Corp) that also drive filesystem flavour

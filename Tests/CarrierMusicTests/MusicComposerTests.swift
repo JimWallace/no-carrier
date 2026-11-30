@@ -43,7 +43,7 @@ import Testing
     @Test func aChangedRigChangesTheSeed() throws {
         let rig = try #require(try BundledContent.load().breach?.rig)
         var faster = rig.parts
-        faster[0].name = "M486DX4/100"
+        faster[0].name = "TETRA 100"
         #expect(MusicSeed.rig(rig.parts) == MusicSeed.rig(rig.parts))
         #expect(MusicSeed.rig(faster) != MusicSeed.rig(rig.parts))
     }

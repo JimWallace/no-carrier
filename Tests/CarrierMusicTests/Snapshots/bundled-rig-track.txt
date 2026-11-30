@@ -1,33 +1,33 @@
 {
   "arp" : [
     0,
-    2,
-    4,
+    5,
+    0,
     6
   ],
   "arpRatchets" : [
     1,
-    4,
-    7,
-    9
+    2,
+    5,
+    9,
+    11
   ],
   "arpRests" : [
-    0,
     5,
-    8,
-    11,
-    14
+    11
   ],
-  "bass" : "offbeat",
+  "bass" : "gallop",
   "bassAccents" : [
-    0,
+    1,
+    2,
     3,
+    5,
     6,
-    8,
-    9,
-    14
+    10,
+    14,
+    15
   ],
-  "bpm" : 110,
+  "bpm" : 101,
   "chords" : [
     [
       0,
@@ -36,10 +36,10 @@
       10
     ],
     [
-      3,
-      7,
-      10,
-      14
+      5,
+      8,
+      12,
+      15
     ],
     [
       8,
@@ -55,56 +55,56 @@
     ]
   ],
   "hats" : [
-    9,
-    72,
-    25,
-    19,
-    87,
-    79,
-    9,
-    2,
-    81,
-    20,
-    42,
-    20,
-    73,
-    21,
+    22,
+    97,
+    75,
+    90,
+    68,
     94,
-    42
+    17,
+    47,
+    63,
+    38,
+    80,
+    10,
+    87,
+    87,
+    44,
+    46
   ],
   "leadNotes" : [
     [
-      4,
-      null,
-      4,
-      5,
-      null,
-      4,
-      null,
       2,
       null,
+      4,
       null,
-      3,
       null,
+      null,
+      5,
+      null,
+      6,
+      null,
+      null,
+      5,
       4,
       null,
       null,
       null
     ],
     [
-      4,
+      6,
       null,
-      4,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
       5,
       null,
       4,
       null,
-      2,
-      null,
-      null,
-      3,
-      null,
-      4,
+      5,
       null,
       null,
       null
@@ -113,15 +113,11 @@
   "metal" : [
     2,
     3,
-    4,
-    5,
-    10,
-    11,
-    15
+    13
   ],
   "mode" : "aeolian",
-  "name" : "0x2FB9598177AD1B4C",
-  "root" : 41,
+  "name" : "0xA81F68AD327F2B7F",
+  "root" : 38,
   "tenseChords" : [
     [
       0,
