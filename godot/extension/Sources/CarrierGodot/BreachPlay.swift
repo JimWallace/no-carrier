@@ -20,14 +20,14 @@ struct BreachPlay {
         let (state, events) = engine.start(
             seed: seed, roleID: roleID, deck: deck, owned: owned, regions: regions, rig: rig)
         self.state = state
-        log = events.map(\.line)
+        log = events.map(\.line).filter { !$0.isEmpty }
     }
 
     mutating func send(_ action: BreachAction) {
         let (next, events) = engine.apply(action, to: state)
         state = next
         lastEvents = events
-        log += events.map(\.line)
+        log += events.map(\.line).filter { !$0.isEmpty }
     }
 
     /// A click on hand card `index`: runs it; in a region breach, picks it

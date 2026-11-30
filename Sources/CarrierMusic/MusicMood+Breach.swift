@@ -10,7 +10,7 @@ extension MusicMood {
             switch state.outcome {
             case nil: .playing
             case .rooted: .won
-            case .traced: .lost
+            case .traced, .timeUp: .lost
             case .jackedOut: .gone
             }
         let max = engine.content.alarm.max
@@ -50,7 +50,7 @@ extension MusicCue {
             case .sysopActs(let label, _, _):
                 content.sysop.intents.first { $0.label == label }.map(MusicMood.isHarsh) ?? true ? .strike : .knock
             case .ended(.rooted, _): .resolve
-            case .ended(.traced, _): .collapse
+            case .ended(.traced, _), .ended(.timeUp, _): .collapse
             case .ended(.jackedOut, _): .jackOut
             default: nil
             }

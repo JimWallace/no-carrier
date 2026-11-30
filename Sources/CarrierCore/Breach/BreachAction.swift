@@ -19,6 +19,9 @@ public enum BreachOutcome: Codable, Sendable, Equatable {
     case rooted
     /// The alarm filled. Only a banked prize is kept.
     case traced
+    /// Region breach: the last turn ended with too few regions held. Only a
+    /// banked prize is kept.
+    case timeUp(held: Int)
 }
 
 /// Why the engine refused an action. The action changes nothing.
@@ -47,7 +50,7 @@ public enum BreachRejectReason: String, Codable, Sendable, Equatable {
         case .needsOwned: "NEEDS AN OWNED NEIGHBOUR"
         case .needsSetup: "NEEDS A SETUP THIS TURN"
         case .ramFull: "RAM FULL"
-        case .needsRegion: "DROP IT ON A REGION"
+        case .needsRegion: "CLICK A REGION"
         case .regionFull: "REGION FULL"
         case .tooLoud: "ONLY QUIET CARDS HERE"
         }

@@ -116,7 +116,7 @@ final class BreachTimeline {
             banner("ROOT ACCESS", Phosphor.amber, size: 88, hold: 1.2)
         case .ended(.jackedOut, let prize):
             banner("JACKED OUT\n" + (prize ?? "NOTHING"), Phosphor.bright, size: 60, hold: 1.0)
-        case .ended(.traced, _):
+        case .ended(.traced, _), .ended(.timeUp, _):
             time = CrackAnimator.traced(stage: stage, at: time)
         case .aftermath(let lines):
             for line in lines {

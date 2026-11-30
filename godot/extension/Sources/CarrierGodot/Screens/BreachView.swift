@@ -77,7 +77,8 @@ enum BreachView {
         let row = Phosphor.hbox(separation: 24)
         let role = play.content.role(state.server.roleID)?.name ?? ""
         row.addChild(node: Phosphor.label("\(role): \(state.server.name)", color: Phosphor.bright, size: 22))
-        row.addChild(node: Phosphor.label("TURN \(state.turn)"))
+        // The region breach has its own turn row.
+        if state.board == nil { row.addChild(node: Phosphor.label("TURN \(state.turn)")) }
         row.addChild(node: Phosphor.spacer())
         let max = play.content.alarm.max
         let title = Phosphor.label("ALARM", color: Phosphor.green)
@@ -198,7 +199,14 @@ enum BreachView {
     /// JACK OUT, with what it would keep.
     static func jackOutButton(_ play: BreachPlay, refs: Refs, input: @escaping (Input) -> Void) -> Control {
         let prize = play.engine.prize(of: play.state)
-        let jack = Phosphor.button(prize.map { "JACK OUT WITH \($0.name)" } ?? "JACK OUT EMPTY-HANDED") {
+        let label: String
+        if play.state.board != nil {
+            let held = play.engine.heldRegions(play.state).count
+            label = prize.map { "JACK OUT NOW: KEEP \($0.name) (\(held) HELD)" } ?? "JACK OUT NOW: KEEP NOTHING"
+        } else {
+            label = prize.map { "JACK OUT WITH \($0.name)" } ?? "JACK OUT EMPTY-HANDED"
+        }
+        let jack = Phosphor.button(label) {
             input(.jackOut)
         }
         jack.customMinimumSize = Vector2(x: 360, y: 52)
@@ -206,7 +214,10 @@ enum BreachView {
         jack.addThemeColorOverride(name: "font_color", color: Phosphor.amber)
         jack.addThemeStyleboxOverride(
             name: "normal", stylebox: Phosphor.box(fill: Phosphor.panel, border: Phosphor.amber, width: 2))
-        jack.tooltipText = "LEAVE NOW AND KEEP THIS. A TRACE KEEPS ONLY WHAT IS BANKED."
+        jack.tooltipText =
+            play.state.board != nil
+            ? "LEAVE NOW. HOLD \(play.content.regions?.hold ?? 2) WHEN THE LAST TURN ENDS FOR ROOT."
+            : "LEAVE NOW AND KEEP THIS. A TRACE KEEPS ONLY WHAT IS BANKED."
         jack.sizeFlagsHorizontal = .shrinkCenter
         refs.jackOut = jack
         return jack
@@ -254,9 +265,9 @@ enum BreachView {
         }
         let rules = play.engine.regionRules(card)
         return BreachCardView.Model(
-            card: card, rules: selected ? "PICKED UP: CLICK A REGION. " + rules : rules,
+            card: card, rules: selected ? "CLICK A REGION. " + rules : rules,
             refusal: state.isOver ? nil : play.engine.contestRefusal(card, in: state)?.label,
-            showNoise: play.engine.alarmCounts(state), compact: true)
+            showNoise: play.engine.alarmCounts(state), power: card.power, compact: true)
     }
 
     /// The hand as `HandLayer` shows it: each card's face, and the piles.

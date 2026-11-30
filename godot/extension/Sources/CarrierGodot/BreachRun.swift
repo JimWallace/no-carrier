@@ -30,6 +30,7 @@ struct BreachRun {
     /// the last server of the ladder.
     func endsRun(_ outcome: BreachOutcome?, content: BreachContent) -> Bool {
         if case .traced = outcome { return true }
+        if case .timeUp = outcome { return true }
         return fixedRole == nil && rung + 1 >= content.run.servers.count
     }
 

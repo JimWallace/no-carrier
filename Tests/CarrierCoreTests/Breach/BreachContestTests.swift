@@ -180,7 +180,7 @@ import Testing
         var one = state.placing("r-brute", 0, engine)
         one.turn = contest.window
         one.board?.sysopNext = []
-        #expect(engine.apply(.endTurn, to: one).0.outcome == .traced)
+        #expect(engine.apply(.endTurn, to: one).0.outcome == .timeUp(held: 1))
     }
 
     @Test func theSysopRigStartsHidden() throws {
@@ -190,7 +190,8 @@ import Testing
         #expect(board.traits.count == contest.sysopRig("corporate")?.traits)
         // Only LAZY ADMIN shows on turn 1: it fires by sleeping.
         #expect(board.knownTraits.allSatisfy { $0 == "lazy-admin" })
-        #expect(engine.sysopSpecs(state).first { $0.label == "HAND" }?.value == "??")
+        // Every part of its machine starts unknown.
+        #expect(engine.sysopSpecs(state).allSatisfy { $0.value == nil })
         let hidden = engine.sysopTraitLines(state).filter { $0.text == nil }.count
         #expect(hidden == board.traits.count - board.knownTraits.count)
     }
@@ -210,6 +211,17 @@ import Testing
         #expect(after.board?.knownTraits == ["ids"])
     }
 
+    @Test func bothRigsListTheirHardware() {
+        let (engine, state) = start(["r-sniffer"])
+        let mine = engine.rigSpecs(for: state)
+        #expect(mine.map(\.label) == content.rig.parts.map(\.slot))
+        #expect(mine.first?.effect.hasPrefix("ENERGY") == true)
+        let after = engine.apply(.playInto(handIndex: 0, region: 0), to: state).0
+        let theirs = engine.sysopSpecs(after)
+        #expect(theirs.allSatisfy { $0.value != nil })
+        #expect(theirs.contains { $0.effect.hasPrefix("DECK") })
+    }
+
     @Test func snifferRevealsTheRig() {
         let (engine, state) = start(["r-sniffer"])
         let after = engine.apply(.playInto(handIndex: 0, region: 0), to: state).0
@@ -221,7 +233,7 @@ import Testing
         let watched = withTrait("ids", state)
         let loud = engine.apply(.playInto(handIndex: 0, region: 0), to: watched)
         #expect(engine.power(of: 0, player: false, in: loud.0) == 1)
-        #expect(loud.1.contains { if case .traitFound("IDS", _, "IT FIRED") = $0 { true } else { false } })
+        #expect(loud.1.contains { if case .traitFound("TRIPWIRE", _, "IT FIRED") = $0 { true } else { false } })
         let quiet = engine.apply(.playInto(handIndex: 1, region: 1), to: watched).0
         #expect(engine.power(of: 1, player: false, in: quiet) == 0)
     }

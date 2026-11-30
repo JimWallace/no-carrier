@@ -106,8 +106,10 @@ extension BreachEngine {
     /// What a card does in the region breach, as its face reads.
     public func regionRules(_ card: BreachCard) -> String {
         guard let power = card.power else { return rules(card) }
-        guard let ability = card.ability else { return "PWR \(power)." }
-        return "PWR \(power). \(ability.keyword): \(ability.text)"
+        // The power is the card's badge, not its text.
+        _ = power
+        guard let ability = card.ability else { return "" }
+        return "\(ability.keyword): \(ability.text)"
     }
 
     /// What playing hand card `handIndex` into `region` would do, as the
@@ -115,6 +117,10 @@ extension BreachEngine {
     /// or why it cannot go there.
     public func preview(_ handIndex: Int, into region: Int, in state: BreachState) -> String {
         if let reason = contestRejection(of: .playInto(handIndex: handIndex, region: region), in: state) {
+            // A full region under 2400 BAUD says so by its rule.
+            if reason == .regionFull, let rule = activeRule(of: region, in: state), rule.op == .cap {
+                return "ONLY \(rule.amount ?? 0) FIT HERE"
+            }
             return reason.label
         }
         guard let instance = state.hand[safe: handIndex], let card = content.card(instance.cardID),
@@ -131,11 +137,11 @@ extension BreachEngine {
             switch rule.op {
             case .bonus: notes.append("\(rule.name) +\(rule.amount ?? 0)")
             case .double where card.ability?.keyword == "ON PLAY": notes.append("\(rule.name): TWICE")
-            case .loud where card.loud > 0: notes.append("\(rule.name): LOUDER")
+            case .loud where card.loud > 0: notes.append("\(rule.name): LOUD X\((rule.amount ?? 100) / 100)")
             default: break
             }
         }
-        let text = "PWR \(unitPower(unit, in: region, state: trial))"
+        let text = "\(unitPower(unit, in: region, state: trial))"
         return notes.isEmpty ? text : text + " (" + notes.joined(separator: ", ") + ")"
     }
 
@@ -299,7 +305,8 @@ extension BreachEngine {
         guard var board = state.board, let card = content.regions?.sysopCard(play.card.cardID) else { return }
         board.sysopHand.removeAll { $0.uid == play.card.uid }
         let regionName = play.region.map { board.regions[$0].name }
-        events.append(.sysopPlays(card: card.name, region: regionName))
+        // A card that adds to the sysop's side tells its own story (iceUp).
+        if card.op != .ice { events.append(.sysopPlays(card: card.name, region: regionName)) }
         let amount = card.amount ?? 0
         if let region = play.region, let name = regionName {
             switch card.op {
@@ -398,8 +405,9 @@ extension BreachEngine {
         let held = heldRegions(state)
         let needed = content.regions?.hold ?? 0
         events.append(.windowClosed(held: held, needed: needed))
-        state.outcome = held.count >= needed ? .rooted : .traced
-        events.append(.ended(state.outcome ?? .traced, prize: prize(of: state)?.name))
+        let outcome: BreachOutcome = held.count >= needed ? .rooted : .timeUp(held: held.count)
+        state.outcome = outcome
+        events.append(.ended(outcome, prize: prize(of: state)?.name))
         finish(&state, &events)
     }
 }
