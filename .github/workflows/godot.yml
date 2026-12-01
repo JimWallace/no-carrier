@@ -279,10 +279,13 @@ jobs:
           hash -r
           swift --version
 
-      - name: Build the extension for iOS
+      # The editor that exports the project loads the extension on this
+      # Mac; without it, it cannot read the scene's classes.
+      - name: Build the extension for iOS, and for this Mac
         run: |
           . "$HOME/.swiftly/env.sh"
           godot/scripts/build-ios.sh
+          godot/scripts/build.sh release
 
       - name: Check the framework
         run: |
