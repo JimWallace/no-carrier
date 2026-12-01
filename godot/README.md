@@ -19,9 +19,10 @@ what it means.
 | Path | Holds |
 |---|---|
 | `project/` | The Godot project. Open this folder in Godot. `bin/` (the built library) and `content/` (a copy of the content JSON) are filled by the build and are not in git. |
-| `project/export_presets.cfg` | The macOS app export, which CI runs. |
+| `project/export_presets.cfg` | The macOS app and iOS Xcode project exports, which CI runs. |
 | `project/fonts/` | The desk's faces, with their licences beside them: Caveat (SIL OFL 1.1), Special Elite and Permanent Marker (Apache 2.0). |
 | `extension/` | The Swift package that builds `libCarrierGodot`: the components in `Components/` (each takes plain values, so the gallery can show any state), the screens in `Screens/` that compose them, the soundtrack in `Audio/`, the gallery (`Gallery`) and the root node (`NoCarrierGame`). |
+| `scripts/build-ios.sh` | Builds the extension for iPhone and iPad as `project/bin/ios/CarrierGodot.framework`, for the iOS export. Needs a Mac with Xcode. |
 | `scripts/build.sh` | Fetches SwiftGodot, builds the library and copies it and the content into `project/`. |
 | `scripts/fetch-swiftgodot.sh` | Fetches the pinned SwiftGodot into `extension/vendor/`. |
 | `scripts/gallery.sh` | Saves a screenshot of each component sheet: every UI component in every state, for designing them one at a time. |
@@ -65,6 +66,32 @@ executable, `NO CARRIER.app/Contents/MacOS/NO CARRIER`.
 
 4. In Godot, choose **Import**, pick `project.godot` in that folder, and
    press **Run** (F5).
+
+## Play it on an iPhone or iPad
+
+CI exports an Xcode project for iOS 17 and later; you build it on a Mac
+with Xcode and run it on your phone. A free Apple ID works, but iOS stops
+an app signed that way after 7 days: run it from Xcode again. TestFlight
+needs a paid Apple Developer Program membership.
+
+1. Download the `no-carrier-ios-xcode` artifact from the latest
+   **Godot frontend** run, and unzip it and `NO-CARRIER-ios-xcode.zip`
+   inside it.
+2. Open `NoCarrier.xcodeproj` in Xcode. Select the `NoCarrier` target,
+   then **Signing & Capabilities**: tick **Automatically manage
+   signing**, choose your **Personal Team**, and change the **Bundle
+   Identifier** to one of your own (the team ID in the project is a
+   placeholder).
+3. Plug in the phone, pick it as the run destination, and press **Run**.
+4. The first time, on the phone: **Settings → General → VPN & Device
+   Management**, trust your developer certificate, and turn on
+   **Developer Mode** if iOS asks.
+
+The game was laid out for a mouse: a tap is a click, and the tooltips
+that wait for the mouse to rest do not show.
+
+To build the project yourself: `godot/scripts/build-ios.sh`, then export
+the **iOS** preset from Godot.
 
 ## Build it yourself
 
