@@ -145,6 +145,69 @@ jobs:
       - name: Smoke-test in Godot
         run: godot/scripts/smoke.sh "$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot"
 
+      # A self-contained NO CARRIER.app, so a playtester needs no Godot.
+      # The export templates are pinned by the SHA-512 in Godot's
+      # SHA512-SUMS.txt; only the macOS template is installed.
+      - name: Export the macOS app
+        run: |
+          set -euo pipefail
+          tpz="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          curl -fsSLO "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${tpz}"
+          echo "afcc83d8d3d298038f19c58744a0d660fa75dd4baa33cb55d1011bb2565a2a8c2381728924564cb909e37c205a23f21b521b23bd057993afd43ae4da0b2f9d47  ${tpz}" | shasum -a 512 --check --strict
+          templates="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION/-/.}"
+          mkdir -p "$templates"
+          unzip -q -j "$tpz" templates/macos.zip templates/version.txt -d "$templates"
+          rm "$tpz"
+          "$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" --headless --path godot/project --import >/dev/null 2>&1 || true
+          mkdir -p dist/app
+          "$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" --headless --path godot/project \
+            --export-release macOS "$GITHUB_WORKSPACE/dist/app/NO CARRIER.zip"
+          cd dist/app
+          unzip -q "NO CARRIER.zip"
+          rm "NO CARRIER.zip"
+          ls -la "NO CARRIER.app/Contents/MacOS" "NO CARRIER.app/Contents/Frameworks" "NO CARRIER.app/Contents/Resources"
+          codesign --verify --deep --verbose=2 "NO CARRIER.app"
+
+      # The exported app, not the project: it must find its extension and
+      # its content inside the bundle.
+      - name: Smoke-test the app
+        run: |
+          set -euo pipefail
+          app="dist/app/NO CARRIER.app/Contents/MacOS/NO CARRIER"
+          output="$("$app" --headless -- --mode contract --seed 1994 --actions attack:1 --quit 2>&1)" || {
+            printf '%s\n' "$output" | tail -20
+            exit 1
+          }
+          if ! printf '%s\n' "$output" | grep -q "^NO CARRIER: .* PHASE FIGHT$"; then
+            echo "::error::The exported app did not reach the fight."
+            printf '%s\n' "$output" | tail -20
+            exit 1
+          fi
+          echo "The exported app reached the fight."
+
+      - name: Package the app
+        run: |
+          set -euo pipefail
+          cd dist/app
+          cat > README.txt <<'TXT'
+          NO CARRIER for macOS 14 and later (Intel and Apple Silicon). No Godot needed.
+
+          The app is not notarized, so macOS blocks it the first time. Either:
+            - Right-click NO CARRIER.app, choose Open, then Open again; or
+            - In Terminal, in this folder:  xattr -dr com.apple.quarantine "NO CARRIER.app"
+          TXT
+          ditto -c -k --keepParent "NO CARRIER.app" ../NO-CARRIER-macos.zip
+          cp README.txt ..
+
+      - name: Upload the app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: no-carrier-macos-app
+          path: |
+            dist/NO-CARRIER-macos.zip
+            dist/README.txt
+          retention-days: 30
+
       - name: Package
         run: |
           set -euo pipefail
@@ -167,4 +230,131 @@ jobs:
           name: no-carrier-godot-macos
           path: dist/no-carrier-godot
           include-hidden-files: true
+          retention-days: 30
+
+  # An Xcode project for iPhone and iPad, iOS 17 and later. A playtester
+  # signs it with their own Apple ID in Xcode and runs it on their phone
+  # (godot/README.md). Building it here, unsigned, proves that it compiles
+  # and links with the extension embedded.
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select the newest Xcode
+        run: |
+          set -euo pipefail
+          best="" best_sdk=""
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            sdk="$(DEVELOPER_DIR="$app/Contents/Developer" xcrun --sdk macosx --show-sdk-version 2>/dev/null || true)"
+            [ -n "$sdk" ] || continue
+            if [ -z "$best_sdk" ] || [ "$(printf '%s\n%s\n' "$best_sdk" "$sdk" | sort -V | tail -1)" = "$sdk" ]; then
+              best="$app" best_sdk="$sdk"
+            fi
+          done
+          if [ -z "$best" ]; then
+            echo "::error::No Xcode with a macOS SDK on this runner."
+            exit 1
+          fi
+          sudo xcode-select --switch "$best/Contents/Developer"
+
+      # Pinned by version and checksum, as in swift-tests.yml.
+      - name: Install Swift
+        run: |
+          set -euo pipefail
+          version="$(sed -n '1s/^\/\/ *swift-tools-version: *\([0-9.]*\).*/\1/p' Package.swift)"
+          swiftly_version=1.2.0
+          swiftly_sha256=a1b48692b00ea6902957423473c87bee7c7f3e18c015a4a09317102f6820b987
+          swiftly_pkg="swiftly-${swiftly_version}.pkg"
+          curl -fsSLO "https://download.swift.org/swiftly/darwin/${swiftly_pkg}"
+          echo "${swiftly_sha256}  ${swiftly_pkg}" | shasum -a 256 --check --strict
+          installer -pkg "${swiftly_pkg}" -target CurrentUserHomeDirectory
+          "$HOME/.swiftly/bin/swiftly" init -y --skip-install --quiet-shell-followup
+          . "$HOME/.swiftly/env.sh"
+          swiftly install "$version" --use
+          hash -r
+          swift --version
+
+      # The editor that exports the project loads the extension on this
+      # Mac; without it, it cannot read the scene's classes.
+      - name: Build the extension for iOS, and for this Mac
+        run: |
+          . "$HOME/.swiftly/env.sh"
+          godot/scripts/build-ios.sh
+          godot/scripts/build.sh release
+
+      - name: Check the framework
+        run: |
+          set -euo pipefail
+          binary=godot/project/bin/ios/CarrierGodot.framework/CarrierGodot
+          lipo -info "$binary"
+          otool -l "$binary" | grep -A4 LC_BUILD_VERSION
+          otool -D "$binary"
+          otool -L "$binary"
+
+      - name: Download Godot and the iOS export template
+        run: |
+          set -euo pipefail
+          zip="Godot_v${GODOT_VERSION}_macos.universal.zip"
+          curl -fsSLO "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${zip}"
+          echo "a5c6443e193829de9a3237b57ef5e01c23839888900e241543da0dd4bac1050125e19469f0cca9a9958ac346070d98cab8e5d6aee16b181c6d06cda86bd07224  ${zip}" | shasum -a 512 --check --strict
+          unzip -q "$zip" -d "$RUNNER_TEMP/godot"
+          tpz="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          curl -fsSLO "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${tpz}"
+          echo "afcc83d8d3d298038f19c58744a0d660fa75dd4baa33cb55d1011bb2565a2a8c2381728924564cb909e37c205a23f21b521b23bd057993afd43ae4da0b2f9d47  ${tpz}" | shasum -a 512 --check --strict
+          templates="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION/-/.}"
+          mkdir -p "$templates"
+          unzip -q -j "$tpz" templates/ios.zip templates/version.txt -d "$templates"
+          rm "$tpz" "$zip"
+
+      - name: Export the Xcode project
+        run: |
+          set -euo pipefail
+          godot="$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot"
+          "$godot" --headless --path godot/project --import >/dev/null 2>&1 || true
+          mkdir -p dist/ios
+          "$godot" --headless --path godot/project --export-release iOS "$GITHUB_WORKSPACE/dist/ios/NoCarrier.ipa"
+          ls -la dist/ios
+          xcodebuild -list -project dist/ios/NoCarrier.xcodeproj
+
+      # Unsigned, for a device: what Xcode builds when the playtester
+      # presses Run, short of the signature.
+      - name: Build the Xcode project
+        run: |
+          set -euo pipefail
+          xcodebuild -project dist/ios/NoCarrier.xcodeproj -scheme NoCarrier \
+            -configuration Release -destination generic/platform=iOS \
+            -derivedDataPath "$RUNNER_TEMP/ios-build" \
+            CODE_SIGNING_ALLOWED=NO build | tail -30
+          app="$(find "$RUNNER_TEMP/ios-build/Build/Products" -name '*.app' -maxdepth 2 | head -1)"
+          echo "Built $app"
+          ls -la "$app" "$app/Frameworks"
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          cat > dist/ios/README.txt <<'TXT'
+          NO CARRIER for iPhone and iPad, iOS 17 and later, as an Xcode project.
+          With a free Apple ID the app runs for 7 days, then Run it from Xcode again.
+
+          1. Open NoCarrier.xcodeproj in Xcode.
+          2. Select the NoCarrier target, then Signing and Capabilities.
+             Tick Automatically manage signing, choose your Personal Team,
+             and change the Bundle Identifier to something unique to you.
+          3. Plug in your phone, pick it as the run destination, press Run.
+          4. On the phone, the first time: Settings, General, VPN and Device
+             Management, trust your developer certificate. Turn on Developer
+             Mode if iOS asks (Settings, Privacy and Security).
+          TXT
+          ditto -c -k --keepParent dist/ios dist/NO-CARRIER-ios-xcode.zip
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: no-carrier-ios-xcode
+          path: dist/NO-CARRIER-ios-xcode.zip
           retention-days: 30
